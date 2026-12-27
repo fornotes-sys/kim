@@ -34,15 +34,14 @@
   de.setAttribute('data-season', s);
   l.rel = 'preload'; l.as = 'image'; l.type = 'image/webp'; l.href = src; l.setAttribute('fetchpriority', 'high');
   document.head.appendChild(l);
-  try { de.style.setProperty('--hero-img', 'url("' + new URL(src, document.baseURI).href + '")'); } catch (e) {}
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
-<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="stylesheet" href="assets/css/styles.css?v=20261228p">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261228c">
-<link rel="stylesheet" href="assets/css/parish.css">
+<link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
 </head>
 <body>
 
@@ -101,11 +100,14 @@
 <!-- ============ ПЕРВЫЙ ЭКРАН ============ -->
 <section class="hero" id="top" aria-label="Храм, который строится сердцами">
 
-  <div class="hero__glow" aria-hidden="true"></div>
   <div class="hero__media">
-    <figure class="hero__slide is-active" data-slide><img data-hero-img width="1444" height="1089" alt="Образ будущего храма" fetchpriority="high">
-      <script>(function (i, k) { i.src = k ? k.src : 'assets/img/hero.webp'; if (k && window.KIM_ALT) i.alt = KIM_ALT[k.name]; })(document.querySelector('[data-hero-img]'), window.KIM_SEASON);</script>
-      <noscript><img src="assets/img/hero.webp" width="1444" height="1089" alt="Образ будущего храма в осеннем закатном свете"></noscript>
+    <figure class="hero__slide is-active" data-slide>
+      <div class="hero__park" aria-hidden="true"></div>
+      <div class="hero__view">
+        <img data-hero-img width="1444" height="1089" alt="Образ будущего храма" fetchpriority="high">
+        <script>(function (i, k) { i.src = k ? k.src : 'assets/img/hero.webp'; if (k && window.KIM_ALT) i.alt = KIM_ALT[k.name]; })(document.querySelector('[data-hero-img]'), window.KIM_SEASON);</script>
+        <noscript><img src="assets/img/hero.webp" width="1444" height="1089" alt="Образ будущего храма в осеннем закатном свете"></noscript>
+      </div>
     </figure>
     <blockquote class="hero__quote">
       <p>«Где двое или трое собраны во имя Мое, там Я посреди них»</p>
@@ -122,7 +124,7 @@
         <button class="btn btn--gold" type="button" data-modal-open="donate">Поддержать строительство <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         <a class="play-link" href="about.html#project">
           <span class="play-link__icon"><svg aria-hidden="true"><use href="#i-images"/></svg></span>
-          <span>Смотреть<br>проект храма</span>
+          <span>Смотреть <br>проект храма</span>
         </a>
       </div>
     </div>
@@ -860,7 +862,7 @@
   ]
 }
 </script>
-<script src="assets/js/hero-life.js" defer></script>
+<script src="assets/js/hero-life.js?v=20261228p" defer></script>
 <script src="assets/js/main.js" defer></script>
 <script src="assets/js/parchment-select.js" defer></script>
 <script src="assets/js/merch.js" defer></script>

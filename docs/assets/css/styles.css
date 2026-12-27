@@ -124,7 +124,7 @@ p { margin: 0; }
 
 /* ---------- Первый экран ---------- */
 .hero { position: relative; height: min(clamp(600px, 51.4vw, 860px), calc(100vh - var(--cal-h, 145px))); height: min(clamp(600px, 51.4vw, 860px), calc(100svh - var(--cal-h, 145px))); min-height: 480px; overflow: hidden; background: var(--milk); }
-.hero__media { position: absolute; top: 83px; bottom: 0; right: 0; width: auto; aspect-ratio: 1444 / 1089; max-width: 60%; }
+.hero__media { position: absolute; top: 83px; bottom: 0; right: 0; overflow: hidden; }
 .hero__slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .9s ease; }
 .hero__slide.is-active { opacity: 1; }
 /* снимок всегда виден по высоте целиком (кресты не обрезаются); если колонка уже снимка, срезаются только края по бокам */
@@ -423,7 +423,6 @@ p { margin: 0; }
   .nav { display: none; }
   .header-actions { margin-left: auto; }
   .hero__copy { width: min(44%, 460px); }
-  .hero__media { max-width: 50%; }
   .hero__quote { display: none; }
   .calendar-strip__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--pad); }
   .cal-cell { border-left: 0; border-top: 1px solid var(--line); padding-inline: 0; }
@@ -689,9 +688,6 @@ main > section, body > footer { position: relative; }
 .about > .joint:not(.joint--bottom) { display: none; }
 @media (max-width: 760px) { .saints { --spill: 110px; } }
 
-/* Фото храма на первом экране: левые углы мягко скруглены */
-.hero__media { border-radius: 32px 0 0 32px; overflow: hidden; }
-@media (max-width: 760px) { .hero__media { border-radius: 0; } }
 /* панель направлений без своего фона: тот же цвет, что у всего блока «О храме»,
    и буквы паттерна из «Святых» доходят и сюда */
 .directions { background: transparent; }
@@ -1025,20 +1021,53 @@ main > section, body > footer { position: relative; }
 /* шапка: глубокая мягкая тень — меню отчётливо «парит» над страницей */
 .site-header { box-shadow: 0 2px 6px rgba(33, 31, 26, .10), 0 12px 28px rgba(33, 31, 26, .16), 0 28px 60px rgba(33, 31, 26, .14), inset 0 -1px 0 rgba(220, 207, 184, .6); }
 
-/* ---------- Первый экран: свечение от фото, как Ambilight ----------
-   За фото лежит его же сильно размытая копия: цвета листвы и неба мягко
-   расходятся по бумаге влево. Размер и положение — те же, что у .hero__media. */
-.hero__glow { position: absolute; top: 83px; bottom: 0; right: 0; aspect-ratio: 1444 / 1089; max-width: 60%; z-index: 0; pointer-events: none;
-  background: var(--hero-img, url("../img/hero.webp")) 50% 0 / cover;
-  transform-origin: 100% 50%; transform: translateX(-110px) scale(1.14);
-  filter: blur(80px) saturate(1.7); opacity: .75; }
+/* Панорама. Парк слева продолжает исходный кадр, у которого остаются свои
+   пропорции, маски крыши, листвы и неба. На телефонах нужен только сам храм. */
 .hero__media { z-index: 1; }
-@media (max-width: 1200px) { .hero__glow { max-width: 50%; } }
-@media (max-width: 760px) { .hero__glow { display: none; } }
+.hero__view { position: absolute; inset: 0; }
+.hero__park { display: none; }
+@media (min-width: 761px) {
+  .hero__media {
+    width: calc(100% * 2 / 3); max-width: none; aspect-ratio: auto;
+    border-radius: 0; container-type: size;
+  }
+  .hero__slide {
+    --frame: calc(100cqh * 1444 / 1089);
+    --fade: clamp(4%, calc((100% - var(--frame)) * .74), 17%);
+    --edge: linear-gradient(90deg, transparent, #0002 calc(var(--fade) * .22),
+                           #000b calc(var(--fade) * .67), #000 var(--fade));
+    -webkit-mask-image: var(--edge);
+    mask-image: var(--edge);
+  }
+  .hero__view {
+    left: auto; right: min(0px, calc((100% - var(--frame)) * .88));
+    width: auto; aspect-ratio: 1444 / 1089;
+  }
+  /* Запас по краям каждого из пяти кадров исключает соседние пиксели. */
+  [data-season="winter"] { --park-x: .25%; }
+  [data-season="spring"]      { --park-x: 25.125%; }
+  [data-season="summer"]      { --park-x: 50%; }
+  [data-season="early-autumn"] { --park-x: 74.875%; }
+  [data-season="late-autumn"] { --park-x: 99.75%; }
+  @container (aspect-ratio > 1444/1089) {
+    .hero__park {
+      position: absolute; inset: 0 auto 0 0; display: block;
+      width: max(47cqh, calc(100% - var(--frame) + 20cqh));
+      background: url("../img/seasons/park.webp") var(--park-x, 74.875%) 0 / 510% 100% no-repeat;
+    }
+    .hero__view {
+      --join: linear-gradient(90deg, transparent 0, #000 4.7%),
+              radial-gradient(ellipse 16% 53% at top left, transparent 0%, #000 92%);
+      -webkit-mask-image: var(--join); -webkit-mask-composite: source-in;
+      mask-image: var(--join); mask-composite: intersect;
+    }
+  }
+}
 
 /* ---------- Времена года на картинке (assets/js/hero-life.js) ---------- */
-.hero__slide img:not([src]) { visibility: hidden; }
-.hero__slide .hero__img-next { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: 0; transition: opacity 3s ease-in-out; }
+.hero__slide img:not([src]) { display: none; }
+.hero__slide .hero__img-next { position: absolute; inset: 0; }
+.hero__img-next, .hero__park--next { opacity: 0; transition: opacity 3s ease-in-out; }
 /* переключатель: маленькие кружки в правом верхнем углу фото, на стекле как у цитаты */
 .hero__seasons { position: absolute; z-index: 3; top: clamp(12px, 1.6vw, 20px); right: clamp(12px, 1.6vw, 20px); display: flex; gap: 2px; padding: 3px;
   border-radius: 999px; background: rgba(247, 242, 233, .34); -webkit-backdrop-filter: blur(7px) saturate(1.3); backdrop-filter: blur(7px) saturate(1.3);
@@ -1202,24 +1231,6 @@ main > section, body > footer { position: relative; }
 .questions__art--photo img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 0;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%); mask-image: linear-gradient(180deg, transparent 0, #000 12%); }
 
-/* ---------- Первый экран: скругление «внутрь» ----------
-   Скруглены углы не у фото, а у светлого блока с текстом: фото лежит фоном и заходит
-   под его правые углы. Фото чуть шире (на радиус) и обрезано маской: слева — полоса
-   шириной в радиус, кроме двух уголков сверху и снизу. */
-@media (min-width: 761px) {
-  .hero { --hr: 32px; }
-  .hero__media { border-radius: 0; overflow: visible; }
-  .hero__slide { left: calc(-1 * var(--hr));
-    --hm: linear-gradient(90deg, transparent var(--hr), #000 var(--hr)),
-          radial-gradient(circle at 0 100%, transparent calc(var(--hr) - .5px), #000 var(--hr)),
-          radial-gradient(circle at 0 0, transparent calc(var(--hr) - .5px), #000 var(--hr));
-    -webkit-mask: var(--hm); mask: var(--hm);
-    -webkit-mask-size: 100% 100%, var(--hr) var(--hr), var(--hr) var(--hr);
-            mask-size: 100% 100%, var(--hr) var(--hr), var(--hr) var(--hr);
-    -webkit-mask-position: 0 0, 0 0, 0 100%; mask-position: 0 0, 0 0, 0 100%;
-    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-}
-
 /* ---------- Мерч на телефоне: компактная витрина, по два товара в ряд ----------
    Только узкие экраны; на компьютере ничего не меняется. */
 @media (max-width: 760px) {
@@ -1334,10 +1345,6 @@ main > section, body > footer { position: relative; }
 
 /* ---------- Компьютер ---------- */
 @media (min-width: 761px) {
-  /* первый экран: скругление маленькое и не прячет левый край снимка */
-  .hero { --hr: 10px; }
-  .hero__slide { left: 0; -webkit-mask: none; mask: none; border-radius: var(--hr) 0 0 var(--hr); overflow: hidden; }
-
   /* стыки «светлое ↔ зелёное» чуть плотнее */
   .saints { padding-top: calc(var(--fade) * .6); }
   .questions__grid { padding-block: calc(var(--fade) * .6); }
