@@ -39,7 +39,7 @@ def layout(source,slug,content):
     head = head.replace('<body>', '<body class="inside" id="top">')
     foot = source[source.index('<footer class='):source.index('<!-- Данные календаря:')]
     if slug == 'calendar':
-        foot += source[source.index('<!-- Данные календаря:'):source.index('<script src="assets/js/hero-life.js"')]
+        foot += source[source.index('<!-- Данные календаря:'):source.index('<script src="assets/js/hero-life.js')]
     def decorate(markup):
         return markup.replace('class="brand" href="#top"','class="brand" href="index.html"').replace(
             f'<a href="{slug}.html"',f'<a aria-current="page" href="{slug}.html"')
