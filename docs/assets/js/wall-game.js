@@ -1,17 +1,8 @@
 /* ==========================================================================
    «Сложи часовню» — игра про стройку газобетонной часовни.
 
-   На сцене — бледный контур будущего храма (вид сбоку, по рендеру проекта).
-   Подсвечен текущий ряд с местами под блоки. Блок тянут с поддона и
-   отпускают рядом с местом — он встаёт ровно (с допуском). Ряд заполнен —
-   он превращается в настоящую стену: штукатурка, цоколь, окна с кирпичными
-   арками. Следующий ряд — только после текущего, на пустоту блок не встанет.
-   Потом кровля, барабан с куполом и последним — крест.
-
-   Простой режим: крупные блоки, три ряда, окна одним проёмом.
-   Сложный: блоки мельче, рядов больше, узкие простенки, допуск точнее.
-   Компьютер: простой режим — в блоке «Строим вместе», сложный — на его месте.
-   Телефон: кнопка под картинкой и игра на весь экран. Без библиотек.
+   Обложка на главной, игровое поле в диалоге. В простом режиме блоки
+   подгоняются автоматически, в сложном нужны кран, рулетка и киянка.
    ========================================================================== */
 (function () {
   'use strict';
@@ -19,7 +10,6 @@
   var media = document.querySelector('.build__media');
   var section = document.querySelector('.build');
   if (!media || !section || !window.matchMedia || !window.requestAnimationFrame) return;
-  var DESKTOP = window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------- Режимы ----------
@@ -104,12 +94,16 @@
     var root = h('div', 'wg wg--' + mode);
     root.innerHTML =
       '<div class="wg-hud" data-wg-hud></div>' +
-      '<p class="wg-say" data-wg-say role="status" aria-live="polite"></p>' +
-      '<div class="wg-card" data-wg-card hidden></div>';
+      '<div class="wg-stage"><div class="wg-card" data-wg-card hidden></div></div>' +
+      '<div class="wg-coach"><div class="wg-messages"><p class="wg-hint"></p>' +
+      '<p class="wg-say" role="status" aria-live="polite"></p></div>' +
+      '<button class="wg-assist" type="button">Взять блок</button></div>';
     host.appendChild(root);
-    var ui = { hud: root.querySelector('[data-wg-hud]'), say: root.querySelector('[data-wg-say]'), card: root.querySelector('[data-wg-card]') };
-    var svg = sv('svg', { 'class': 'wg-svg', role: 'img', 'aria-label': 'Контур будущей часовни; ряды стены заполняют газобетонными блоками' });
-    root.insertBefore(svg, root.firstChild);
+    var ui = { hud: root.querySelector('[data-wg-hud]'), say: root.querySelector('.wg-say'), card: root.querySelector('[data-wg-card]'),
+      stage: root.querySelector('.wg-stage'), hint: root.querySelector('.wg-hint'), assist: root.querySelector('.wg-assist') };
+    ui.assist.hidden = mode === 'hard';
+    var svg = sv('svg', { 'class': 'wg-svg', role: 'img', 'aria-label': 'Игровое поле. Контур часовни и поддон с деталями.' });
+    ui.stage.insertBefore(svg, ui.card);
     var id = 'wg' + mode + Math.floor(Math.random() * 1e6);
 
     sv('defs', null, svg,
@@ -129,7 +123,7 @@
     Lr.slots = sv('g', null, svg);                                                     // места под блоки
     Lr.top = sv('g', null, svg);                                                       // кровля, купол, крест
     Lr.pallet = sv('g', null, svg);
-    Lr.drag = sv('g', null, svg);
+    Lr.drag = sv('g', { 'class':'wg-moving' }, svg);
     Lr.meter = sv('g', null, svg);
     Lr.fx = sv('g', null, svg);
 
@@ -256,24 +250,149 @@
 
     /* ---------- Раскладка ---------- */
     var portrait = false, view = null, PAL = { x: 0, y: 0 }, UK = 1;   // UK — единиц чертежа в одном пикселе экрана
+    var beamX = -175, beamY, mastX;
     function layout() {
-      var r = host.getBoundingClientRect();
+      var r = ui.stage.getBoundingClientRect();
       if (!r.width || !r.height) return;
       portrait = r.width / r.height < 1.05;
-      var box = portrait ? { x: -250, y: -620, w: 960, h: 790 } : { x: -250, y: -620, w: 1200, h: 660 };
-      PAL = portrait ? { x: 230, y: 90 } : { x: 830, y: -30 };
-      var k = Math.max(box.w / r.width, box.h / r.height), vw = r.width * k, vh = r.height * k;
-      view = { x: box.x - (vw - box.w) / 2, y: box.y - (vh - box.h) / 2, w: vw, h: vh };
+      mastX = portrait ? 735 : 976;
+      beamY = portrait ? -773 : -701;
+      var box = portrait ? { x:-239, y:-930, w:1056, h:1300 } : { x:-270, y:-844, w:1370, h:943 };
+      PAL = portrait ? { x:276, y:225 } : { x:840, y:-8 };
+      var w = r.width, h = r.height;
+      if (S && S.phase === 'final') {
+        // Отводим место для результата, сохраняя всю часовню в кадре.
+        var card = ui.card.getBoundingClientRect();
+        if (card.left - r.left < w * .32) h = Math.max(1,card.top - r.top);
+        else w = card.left - r.left;
+        box = { x:-260, y:-670, w:1000, h:786 };
+      }
+      var k = Math.max(box.w / w, box.h / h);
+      view = { x: box.x - (w*k - box.w)/2, y: box.y - (h*k - box.h)/2, w:r.width*k, h:r.height*k };
+      // На высоком телефоне используем свободное место между небом и поддоном.
+      if (portrait && S.phase !== 'final') {
+        var extra = Math.max(0, view.h - box.h);
+        PAL.y += Math.min(140, extra*.32);
+        beamY -= Math.round(Math.min(96, extra*.24));
+      }
       UK = k;
+      PAL.y = Math.min(PAL.y,view.y + view.h - 22 - 42*UK);
       svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].map(f1).join(' '));
-      drawBg(); renderPallet(); renderSlots(); if (S) renderRaw();
+      drawBg();
+      if (S && S.phase !== 'intro' && !S.locked && !S.drag) { renderSlots(); renderRaw(); renderPallet(); updateHint(); }
+    }
+    // Стрела выше креста (y = -596) и доходит до крайнего левого блока.
+    // Высота меняется вместе с доступным пространством над часовней.
+    function tower() {
+      var x = mastX, base = -12, top = beamY - 30, tip = top - 92;
+      var tail = x + (portrait ? 60 : 94);
+      var rig = sv('g', { 'class':'wg-tower', fill:'none', stroke:'#62452a', 'stroke-width':2, 'stroke-linejoin':'round' }, Lr.bg);
+      function line(parent, d, color, size) {
+        sv('path', {d:d,stroke:color,'stroke-width':size},parent);
+      }
+      var steel = '#9b5b20', sun = '#edb450', cable = '#615952';
+      var mast = sv('g',{transform:'translate(' + x + ' 0)'},rig);
+      var i, bracing = '', count = Math.ceil((base-beamY)/44), step = (base-beamY)/count;
+      for (i=0;i<count;i++) {
+        var y = f1(base-i*step);
+        bracing += 'M-17 ' + y + 'l34 -' + f1(step) + 'h-34l34 ' + f1(step);
+      }
+      line(mast,bracing,steel,4.4);
+      line(mast,bracing,sun,2.4);
+      var rails = 'M-18 ' + base + 'V' + beamY + 'M18 ' + base + 'V' + beamY;
+      line(mast,rails,steel,7); line(mast,rails,sun,3.8);
+      sv('path',{d:'M-40 0v-19h80V0ZM-29 -19v-12h58v12Z',fill:'#98846b'},mast);
+      var arm = sv('g',{'class':'wg-arm'},rig);
+      var wires = 'M' + (beamX+24) + ' ' + top + 'L' + x + ' ' + tip + 'L' + (tail-10) + ' ' + top +
+        'M' + f1((beamX+x)/2) + ' ' + top + 'L' + x + ' ' + tip;
+      line(arm,wires,cable,2);
+      var crown = 'M' + (x-28) + ' ' + top + 'L' + x + ' ' + tip + 'L' + (x+24) + ' ' + top;
+      line(arm,crown,steel,7); line(arm,crown,sun,3.5);
+      var jib = 'M' + beamX + ' ' + beamY + 'V' + top + 'H' + tail + 'V' + beamY + 'Z';
+      count = Math.round((tail-beamX)/52); step = (tail-beamX)/count;
+      bracing = 'M' + beamX + ' ' + beamY;
+      for (i=0;i<count;i++) bracing += 'l' + f1(step/2) + ' -30 ' + f1(step/2) + ' 30';
+      line(arm,bracing,steel,4); line(arm,bracing,sun,2.2);
+      line(arm,jib,steel,7); line(arm,jib,sun,3.5);
+      // Кабина, площадка и противовес.
+      var cab = sv('g',{transform:'translate(' + x + ' ' + beamY + ')'},rig);
+      sv('g',null,cab,
+        '<path d="M-31 2H30V24H-31Z" fill="#795332"/><path d="M-72 47h102v9H-72Z" fill="#cb832e"/>' +
+        '<path d="M-21 2H-60l-6 28v17h45Z" fill="#de9832"/><path d="M-28 7h-27l-5 23h32Z" fill="#345461"/>' +
+        '<path d="M-50 9l-5 18" stroke="#a9c7bf"/><path d="M-43 7v23" stroke="#d8913a"/>');
+      sv('rect',{x:tail-35,y:beamY+2,width:35,height:40,rx:2,fill:'#71695d'},rig);
+      line(rig,'M'+(tail-17)+' '+(beamY+2)+'v40','#a49883',3);
+      var parked = sv('g',{'class':'wg-parked'},rig);
+      hoist(parked)(52,beamY+195);
+    }
+    // Каретка движется по стреле вместе с грузом. Если курсор выходит за
+    // пределы стрелы, канат начинается у ближайшего ограничителя.
+    function hoist(parent) {
+      var cart = sv('g',{'class':'wg-trolley',stroke:'#67482a','stroke-width':2},parent,
+        '<rect x="-20" y="-8" width="40" height="17" rx="3" fill="#bc7f38"/><path d="M-14 -7v14M14 -7v14" stroke="#edb450" stroke-width="4"/>');
+      var ropes = sv('path',{'class':'wg-crane__rope'},parent);
+      var hook = sv('g',{stroke:'#614528','stroke-width':2,fill:'none'},parent,
+        '<path d="M-10 -21h20L6 -6H-6Z" fill="#e6a438"/><path d="M-6 -8l7 -12m-1 14 8 -13M0 -6v10a6 6 0 1 0 6 6" stroke-width="3"/>');
+      return function (x,y) {
+        var tx = clamp(x,beamX+22,mastX-24);
+        cart.setAttribute('transform','translate('+f1(tx)+' '+beamY+')');
+        ropes.setAttribute('d','M'+f1(tx-6)+' '+(beamY+9)+'L'+f1(x-6)+' '+f1(y-20)+' M'+f1(tx+6)+' '+(beamY+9)+'L'+f1(x+6)+' '+f1(y-20));
+        hook.setAttribute('transform','translate('+f1(x)+' '+f1(y)+')');
+      };
+    }
+    function autumnTree(x,y,scale) {
+      var tree = sv('g',{transform:'translate(' + x + ' ' + y + ') scale(' + scale + ')',stroke:'none'},Lr.bg);
+      sv('g',null,tree,
+        '<path d="M-6 0L-3 -146H4L6 0Z" fill="#82603a"/>' +
+        '<path d="M0 -48L-44 -106M0 -65L42 -116" fill="none" stroke="#84552e" stroke-width="5"/>');
+      for (var n = 0; n < 21; n++) {
+        var a = n * 2.4, r = Math.sqrt(n / 21);
+        sv('circle',{cx:52*r*Math.cos(a),cy:-140+67*r*Math.sin(a),r:24-(n%6),
+          fill:['#b97d40','#ce9143','#a57044','#c88c48','#dbb262'][n%5]},tree);
+      }
+    }
+    function scenery() {
+      var left = view.x, width = view.w;
+      var scene = sv('g', { 'class':'wg-hills', stroke:'none' }, Lr.bg);
+      function hills(color,y,range,offset) {
+        var d = 'M' + left + ' 4';
+        for (var x = left; x <= left + width + 40; x += 32) {
+          d += 'L' + f1(x) + ' ' + f1(y + range * (.59 * Math.sin(x / 188 + offset) + .41 * Math.cos(x / 74 - offset)));
+        }
+        sv('path', { fill:color, d:d + 'V4Z' }, scene);
+      }
+      hills('#d0d6bb',-104,45,2); hills('#aec09e',-68,32,1);
+      hills('#91aa86',-28,19,3);
+      for (var j = 0; j < 46; j++) {
+        var px = left + width * (j + .5)/46;
+        var ht = 28 + (j*23 % 48);
+        if ((px > -195 && px < 710) || (!portrait && Math.abs(px - 830) < 124)) continue;
+        var tree = sv('g', {transform:'translate(' + f1(px) + ' -14) scale(' + (ht/60) + ')'},scene);
+        sv('path', {d:'M-2 0V-40H2V0Z',fill:'#8c8062'},tree);
+        sv('path', {d:'M0-76 -13-44 -8-45 -20-24 -13-27 -25-8 22-8 12-27 18-24 8-46 12-43Z',
+          fill:['#60817a','#557367','#c59b50','#779888'][j%4]},tree);
+      }
+      autumnTree(-201,-28,1.3);
+      if (S && S.phase === 'final') autumnTree(735,-10,1.12);
+      else tower();
+      sv('ellipse', {cx:260,cy:9,rx:520,ry:14,fill:'#765c30',opacity:.14},scene);
+    }
+    function guide(nx) {
+      if (S.placed || S.drag || !nx || !view || S.locked) return;
+      var x = nx.x + nx.w/2, y = nx.y - 16;
+      var startX = PAL.x, startY = PAL.y - 110;
+      var d = portrait
+        ? 'M' + (startX - 115) + ' ' + (PAL.y-50) + 'Q' + x + ' ' + (PAL.y-45) + ' ' + x + ' ' + (nx.y + nx.h + 12)
+        : 'M' + startX + ' ' + startY + 'C' + (startX-55) + ' -290 ' + (x+50) + ' -290 ' + x + ' ' + y;
+      sv('path', { 'class':'wg-guide', d:d }, Lr.slots);
+      sv('path', { 'class':'wg-tip', transform: 'translate(' + x + ' ' + (portrait ? nx.y+nx.h+12 : y) + ') rotate(' + (portrait ? 180 : 15) + ')', d:'M-12-17 0 1 12-17'},Lr.slots);
     }
     function drawBg() {
-      clear(Lr.bg);
-      var gx0 = view.x - 40, gx1 = view.x + view.w + 40, sx = view.x + view.w - 90, sy = view.y + 80;
+      clear(Lr.bg); scenery();
+      var gx0 = view.x - 40, gx1 = view.x + view.w + 40, sx = view.x + 98, sy = view.y + 62;
       sv('g', null, Lr.bg,
         '<circle cx="' + f1(sx) + '" cy="' + f1(sy) + '" r="30" stroke="#B88A3E"/><g stroke="#C9A35C" stroke-width="1.6"><path d="M' + f1(sx) + ' ' + f1(sy - 44) + 'v-12M' + f1(sx) + ' ' + f1(sy + 44) + 'v12M' + f1(sx - 44) + ' ' + f1(sy) + 'h-12M' + f1(sx + 44) + ' ' + f1(sy) + 'h12"/></g>' +
-        '<path d="M' + f1(view.x + 40) + ' ' + f1(view.y + 90) + 'c30-10 60-10 90 0M' + f1(view.x + view.w * .5) + ' ' + f1(view.y + 50) + 'c26-9 52-9 78 0" stroke="#C9B48E" stroke-width="1.4"/>' +
+        '<path d="M' + f1(view.x + 182) + ' ' + f1(view.y + 90) + 'c30-10 60-10 90 0M' + f1(view.x + view.w * .42) + ' ' + f1(view.y + 34) + 'c26-9 52-9 78 0" stroke="#C9B48E" stroke-width="1.4"/>' +
         '<path d="M' + f1(gx0) + ' 2c' + f1((gx1 - gx0) * .3) + ' 4 ' + f1((gx1 - gx0) * .6) + ' -3 ' + f1(gx1 - gx0) + ' 1"/>' +
         '<g stroke="#7E7A4E" stroke-width="1.4"><path d="M' + f1(gx0 + 60) + ' 12l4-10M' + f1(gx0 + 90) + ' 13l3-9M' + f1(gx1 - 120) + ' 12l4-10M' + f1(gx1 - 80) + ' 13l3-9"/></g>');
     }
@@ -284,19 +403,23 @@
     function tween(dur, fn, done) { tweens.push({ t0: performance.now(), dur: dur, fn: fn, done: done }); kick(); }
 
     function reset() {
+      clearTimeout(sayT); ui.say.className = 'wg-say';
+      Lr.ghost.style.opacity = '';
+      root.classList.remove('is-picked');
+      falls.length = 0; ptr = null; clear(Lr.meter);
       timers.forEach(clearTimeout); timers = []; tweens = [];
       parts.forEach(function (p) { p.el.remove(); }); parts = [];
       [Lr.ghost, Lr.done, Lr.raw, Lr.slots, Lr.top, Lr.pallet, Lr.drag, Lr.fx].forEach(clear);
-      S = { phase: 'intro', rows: buildRows(), row: 0, stage: 0, placed: 0, miss: 0, redo: 0, over: 0, drag: null, t0: 0, sel: null, carry: null, piece: null, tips: {} };
+      S = { phase: 'intro', rows: buildRows(), row: 0, stage: 0, placed: 0, miss: 0, redo: 0, over: 0, drag: null, sel: null, carry: null, piece: null, tips: {} };
       // бледный контур будущего храма
-      sv('g', { opacity: .16 }, Lr.ghost, wallsArt() + roofArt() + drumArt() + domeArt() + crossArt());
+      sv('g', { opacity: .37 }, Lr.ghost, wallsArt() + roofArt() + drumArt() + domeArt() + crossArt());
       sv('g', { 'class': 'wg-outline' }, Lr.ghost,
         '<path d="M' + PORCH.x0 + ' 0V' + PORCH.top + 'H0V' + MAIN.top + 'H' + (APSE.x1 - 40) + 'Q' + APSE.x1 + ' ' + APSE.top + ' ' + APSE.x1 + ' ' + (APSE.top + 40) + 'V0"/>' +
         '<path d="M-12 -298L60 -390H540L612 -298M228 -390V-460M372 -390V-460M220 -460C228 -528 372 -528 380 -460M300 -529V-596"/>');
       sv('g', null, Lr.done, wallsArt());
       clipRect.setAttribute('y', '0'); clipRect.setAttribute('height', '0');
       root.classList.remove('is-final'); svg.classList.remove('is-final');
-      if (view) { renderSlots(); renderPallet(); renderRaw(); }
+      layout();
       hud();
     }
 
@@ -309,11 +432,16 @@
     function curRow() { return S.rows[S.row]; }
     function nextSlot() { var sl = curRow().slots; for (var i = 0; i < sl.length; i++) if (!sl[i].block) return sl[i]; return null; }
     function prevOf(s) { var sl = curRow().slots, i = sl.indexOf(s); return i > 0 && sl[i - 1].seg === s.seg ? sl[i - 1] : null; }
-    function prevEnd(s) { var p = prevOf(s); return p && p.block ? p.block.x + p.block.w : s.segStart; }
+    function prevEnd(s) {
+      var p = prevOf(s);
+      // Пока сосед снят для перекладки, сохраняем границу его места.
+      if (p && !p.block) return s.block ? s.block.x : s.x;
+      return p ? p.block.x + p.block.w : s.segStart;
+    }
     function gapOf(b) { return b.x - prevEnd(b.slot); }
     function endGapOf(b) { return b.slot.last ? b.slot.segEnd - (b.x + b.w) : 0; }
     function okOf(b) {
-      return gapOf(b) <= C.tolGap + .01 && Math.abs(b.dz) <= C.tolH + .01 &&
+      return Math.abs(gapOf(b)) <= C.tolGap + .01 && Math.abs(b.dz) <= C.tolH + .01 &&
         (!b.slot.last || (endGapOf(b) <= C.tolGap * 1.5 + .01 && endGapOf(b) >= -C.tolGap - .01));
     }
     // нужен ли подрезанный блок и какой длины
@@ -330,6 +458,7 @@
         var zw = S.drag.piece.w;
         sv('rect', { x: f1(nx.x - C.bw * .8), y: f1(row.y - C.bh * 1.2), width: f1(C.bw * 1.6 + zw), height: f1(C.bh * 2.2), rx: 6, 'class': 'wg-zone' + (S.drag.target ? ' is-on' : '') }, Lr.slots);
       }
+      guide(nx);
       row.slots.forEach(function (s) {
         if (s.block) return;
         sv('rect', { x: f1(s.x + 3), y: f1(s.y + 3), width: f1(s.w - 6), height: f1(s.h - 6), rx: 3, 'class': 'wg-slot' + (s === nx ? ' is-next' : '') + (S.drag && S.drag.target === s ? ' is-target' : '') }, Lr.slots);
@@ -355,6 +484,7 @@
       var s = b.slot, gap = gapOf(b), eg = endGapOf(b), y = s.y - b.dz, cx = b.x + b.w / 2;
       // мерка: щель слева и высота
       var bits = [];
+      if (gap < -C.tolGap - .01) bits.push('нахлёст ' + Math.round(-gap));
       if (gap > C.tolGap + .01) bits.push('щель ' + Math.round(gap));
       if (b.dz > C.tolH + .01) bits.push('выше на ' + Math.round(b.dz));
       if (b.dz < -C.tolH - .01) bits.push('ниже на ' + Math.round(-b.dz));
@@ -362,17 +492,20 @@
       if (s.last && eg < -C.tolGap - .01) bits.push('выступает на ' + Math.round(-eg));
       var ok = okOf(b);
       // мерка и кнопки — постоянного экранного размера, при любом масштабе сцены
-      var tag = sv('g', { 'class': 'wg-tag' + (ok ? ' is-ok' : ''), transform: 'translate(' + f1(cx) + ' ' + f1(y + s.h + 6 * UK) + ') scale(' + UK.toFixed(3) + ')' }, Lr.raw);
+      var tag = sv('g', { 'class': 'wg-tag' + (ok ? ' is-ok' : '') }, Lr.raw);
       var txt = ok ? 'ровно ✓' : bits.join(' · ');
       var tw = Math.max(58, txt.length * 7 + 18);
+      function safeX(pad) { return clamp(cx, view.x + pad * UK, view.x + view.w - pad * UK); }
+      tag.setAttribute('transform', 'translate(' + f1(safeX(tw/2 + 5)) + ' ' + f1(Math.min(y+s.h+6*UK,view.y+view.h-24*UK)) + ') scale(' + UK.toFixed(3) + ')');
       sv('rect', { x: f1(-tw / 2), y: 0, width: f1(tw), height: 22, rx: 11 }, tag);
       sv('text', { x: 0, y: 15.5, 'text-anchor': 'middle' }, tag).textContent = txt;
       if (gap > .5) sv('path', { d: 'M' + f1(b.x - gap) + ' ' + f1(y + s.h / 2) + 'H' + f1(b.x), 'class': 'wg-gapline' }, Lr.raw);
       // кнопки киянки над блоком
+      if (mode === 'easy') return;
       var bs = [['side', '◀', 'подбить'], ['top', '▼', 'осадить'], ['undo', '↺', 'переложить']];
-      var r = 15, gapb = 38, by = y - (r + 8) * UK;
+      var r = 18, gapb = 42, by = y - (r + 8) * UK;
       bs.forEach(function (d, i) {
-        var bg = sv('g', { 'class': 'wg-btn wg-btn--' + d[0], 'data-act': d[0], transform: 'translate(' + f1(cx + (i - 1) * gapb * UK) + ' ' + f1(by) + ') scale(' + UK.toFixed(3) + ')' }, Lr.raw);
+        var bg = sv('g', { 'class': 'wg-btn wg-btn--' + d[0], 'data-act': d[0], transform: 'translate(' + f1(safeX(65) + (i - 1) * gapb * UK) + ' ' + f1(by) + ') scale(' + UK.toFixed(3) + ')' }, Lr.raw);
         sv('circle', { r: r }, bg);
         sv('text', { y: 5.5, 'text-anchor': 'middle', style: 'font-size:15px' }, bg).textContent = d[1];
         sv('title', null, bg).textContent = d[0] === 'undo' ? d[2] : d[2] + ': зажмите для замаха';
@@ -392,11 +525,12 @@
       var pv = prevOf(s);
       if (pv && pv.block && lnd.vx < -60 && x - p < 4) { pv.block.dz += clamp(-lnd.vx / 80, .8, 3); msg = 'Задели соседний блок — его приподняло'; S.over++; }
       else if (Math.abs(lnd.th) > .12 && !msg) msg = 'Блок качался — встал с перекосом';
+      if (mode === 'easy') { x = s.x; w = s.w; dz = 0; msg = null; }
       var b = { slot: s, x: x, w: w, dz: dz, cut: piece.cut };
       s.block = b; S.sel = b; S.placed++;
       sfx.place(); buzz(10); dust(x + w / 2, s.y + s.h, 4);
       if (msg) say(msg, 'warn', 2600);
-      else if (!S.tips.mallet) { S.tips.mallet = 1; say('Блок лёг. Зажмите ◀ или ▼ — растёт сила удара, отпустите в зелёной зоне', null, 4200); }
+      else if (mode === 'hard' && !okOf(b) && !S.tips.mallet) { S.tips.mallet = 1; say('Блок лёг. Зажмите ◀ или ▼ — растёт сила удара, отпустите в зелёной зоне', null, 4200); }
       afterChange();
     }
     function firstBad() { var sl = curRow().slots; for (var i = 0; i < sl.length; i++) if (sl[i].block && !okOf(sl[i].block)) return sl[i].block; return null; }
@@ -406,7 +540,7 @@
       if (bad && (!S.sel || okOf(S.sel)) && bad !== S.sel) { S.sel = bad; say('Этот блок сбился — поправьте его', 'warn', 2200); }
       renderRaw(); renderSlots(); renderPallet(); hud();
       var row = curRow();
-      if (row.slots.every(function (q) { return q.block && okOf(q.block); })) { S.sel = null; renderRaw(); later(rowDone, 380); }
+      if (row.slots.every(function (q) { return q.block && okOf(q.block); })) { S.sel = null; S.locked = true; renderRaw(); updateHint(); later(rowDone, 270); }
     }
     function act(kind, pw) {
       var b = S.sel; if (!b || S.phase !== 'play') return;
@@ -433,7 +567,7 @@
       } else if (kind === 'undo') {
         s.block = null; S.sel = null; S.redo++; S.placed--;
         // целый блок возвращается на поддон; неудачно подрезанный — в обрезки, пилим новый
-        S.carry = b.cut ? null : { w: b.w, cut: false };
+        S.carry = null;
         if (b.cut) say('Обрезок — в сторону. Возьмите новый блок и отпилите заново', null, 2600);
         sfx.err();
       }
@@ -450,7 +584,7 @@
       clear(Lr.meter);
       if (!S.wind || !S.sel) return;
       var b = S.sel, p = power(t), id = idealOf(S.wind.kind), W = 140, H = 14;
-      var g = sv('g', { 'class': 'wg-meter', transform: 'translate(' + f1(b.x + b.w / 2) + ' ' + f1(b.slot.y - b.dz - 62 * UK) + ') scale(' + UK.toFixed(3) + ')' }, Lr.meter);
+      var g = sv('g', { 'class': 'wg-meter', transform: 'translate(' + f1(clamp(b.x + b.w / 2, view.x + 76*UK, view.x + view.w - 76*UK)) + ' ' + f1(b.slot.y - b.dz - 72 * UK) + ') scale(' + UK.toFixed(3) + ')' }, Lr.meter);
       sv('rect', { x: -W / 2, y: -H / 2, width: W, height: H, rx: 7, 'class': 'wg-meter__bg' }, g);
       if (id && id.c > 0) {
         var a = clamp(id.c - id.tol, 0, 1), z = clamp(id.c + id.tol * .6, 0, 1);
@@ -472,33 +606,32 @@
       }, function () { clear(Lr.raw); });
       sfx.good();
       S.row++; S.carry = null;
+      var complete = S.row === S.rows.length;
+      if (complete) S.phase = 'top';
       hud();
-      if (S.row >= S.rows.length) {
-        S.phase = 'top'; renderSlots();
-        later(function () { say('Стены готовы! Теперь верх — по частям, начиная с кровли', 'ok', 3000); renderPallet(); }, 650);
-      } else {
-        say(S.row === 1 ? 'Ряд готов! Следующий — только на него' : 'Ряд ' + S.row + ' готов', 'ok', 1700);
-        later(function () { renderSlots(); renderPallet(); }, 660);
-        // на середине стройки — пауза: видите, как непросто
-        if (!S.midShown && S.row === Math.max(1, Math.floor(S.rows.length / 2))) { S.midShown = true; later(function () { S.phase = 'pause'; renderSlots(); renderPallet(); showCard('mid'); }, 1300); }
-      }
+      say(complete ? 'Первая звезда! Стены готовы.' : 'Ряд ' + S.row + ' готов!', 'ok', 1650);
+      later(function () {
+        S.locked = false;
+        renderSlots(); renderPallet(); updateHint();
+      }, 680);
     }
 
     /* ---------- Поддон: блок (или его подрезка), потом части верха ---------- */
-    var palScale = 1, palBox = null;
+    var palScale = 1;
     function renderPallet() {
       clear(Lr.pallet);
       S && (S.palHit = null, S.sawHit = null, S.recutHit = null);
-      if (!S || !view) return;
+      if (!S || !view || S.phase === 'final' || S.stage >= STAGES.length) return;
       var g = sv('g', { transform: 'translate(' + f1(PAL.x) + ' ' + f1(PAL.y) + ')' }, Lr.pallet);
       sv('g', { fill: 'none', stroke: '#3E3122', 'stroke-width': 2 }, g, '<rect x="-90" y="0" width="180" height="8" fill="#CDB289"/><rect x="-90" y="13" width="180" height="6" fill="#CDB289"/><path d="M-80 8v5M0 8v5M80 8v5" stroke="#A88A5C" stroke-width="5"/>');
-      var label = sv('text', { x: 0, y: f1(22 + 14 * UK), 'text-anchor': 'middle', 'class': 'wg-pal-label', style: 'font-size:' + f1(13 * UK) + 'px' }, g);
+      var lx = clamp(0, view.x + 86*UK - PAL.x, view.x + view.w - 86*UK - PAL.x);
+      var label = sv('text', { x: f1(lx), y: f1(22 + 14 * UK), 'text-anchor': 'middle', 'class': 'wg-pal-label', style: 'font-size:' + f1(13 * UK) + 'px' }, g);
       if (S.phase === 'play') {
         var nx = nextSlot();
         if (!nx) return;
         if (S.falling) { label.textContent = 'несут новый блок…'; return; }
-        if (firstBad()) { label.textContent = 'сначала уложите блок ровно'; g.classList.add('is-wait'); return; }
-        var piece = S.carry;
+        if (firstBad()) { label.textContent = 'выровняйте блок'; g.classList.add('is-wait'); return; }
+        var piece = mode === 'easy' ? { w:nx.w, cut:false } : S.carry;
         if (!piece) {
           if (nx.half) piece = { w: C.bw / 2, cut: false };
           else if (!needsCut(nx)) piece = { w: C.bw, cut: false };
@@ -507,14 +640,16 @@
         if (piece) {
           var w = piece.w * palScale, hh = C.bh * palScale;
           sv('g', { transform: 'translate(' + f1(-w / 2) + ' ' + f1(-hh - 2) + ')' }, g, blockMarkup(w, hh));
-          S.palHit = { x: PAL.x - w / 2 - 12, y: PAL.y - hh - 14, w: w + 24, h: hh + 28 };
+          // Вокруг мелких деталей оставляем область для касания пальцем.
+          var halfW = Math.max(22*UK,w/2 + 12), halfH = Math.max(22*UK,hh/2 + 14);
+          S.palHit = { x:PAL.x-halfW, y:PAL.y-hh/2-halfH, w:2*halfW, h:2*halfH };
           S.piece = piece;
           g.classList.add('wg-take');
-          label.textContent = piece.cut ? 'подрезанный блок' : nx.half ? 'половинка' : 'возьмите блок';
+          label.textContent = S.picked ? 'блок выбран' : piece.cut ? 'подрезанный блок' : nx.half ? 'половинка' : 'возьмите блок';
           if (piece.cut) {
-            var re = sv('text', { x: 0, y: f1(22 + 32 * UK), 'text-anchor': 'middle', 'class': 'wg-recut', style: 'font-size:' + f1(12 * UK) + 'px' }, g);
+            var re = sv('text', { x: f1(lx), y: f1(22 + 32 * UK), 'text-anchor': 'middle', 'class': 'wg-recut', style: 'font-size:' + f1(12 * UK) + 'px' }, g);
             re.textContent = '↺ отпилить заново';
-            S.recutHit = { x: PAL.x - 60 * UK, y: PAL.y + 22 + 20 * UK, w: 120 * UK, h: 18 * UK };
+            S.recutHit = { x: PAL.x + lx - 60 * UK, y: PAL.y + 22 + 20 * UK, w: 120 * UK, h: 18 * UK };
           }
         } else {
           // подрезка: щёлкните по блоку там, где пилить; рулетка показывает нужную длину
@@ -526,8 +661,8 @@
           sv('text', { x: f1(bx + need * palScale / 2), y: f1(by - 18), 'text-anchor': 'middle', style: 'font-size:' + f1(13 * UK) + 'px' }, t).textContent = 'нужно ' + Math.round(need);
           S.sawHit = { x: PAL.x + bx, y: PAL.y + by - 20, w: W0, h: H0 + 24, need: need };
           g.classList.add('wg-saw');
-          label.textContent = 'щёлкните, где пилить';
-          if (!S.tips.saw) { S.tips.saw = 1; say('До края не хватает целого блока — подрежьте: щёлкните по блоку на поддоне', null, 3600); }
+          label.textContent = 'где отпилить?';
+          if (!S.tips.saw) { S.tips.saw = 1; say('Нажмите на блок под концом красной линии.', null, 3600); }
         }
       } else if (S.phase === 'top') {
         var st = STAGES[S.stage], sc = st.sc || .5;
@@ -535,7 +670,7 @@
         mini.style.pointerEvents = 'none';
         S.palHit = { x: PAL.x - 110, y: PAL.y - 120, w: 220, h: 130 };
         g.classList.add('wg-take');
-        label.textContent = st.name.toLowerCase();
+        label.textContent = S.picked ? 'деталь выбрана' : st.name.toLowerCase();
         clear(Lr.slots);
         sv('g', { 'class': 'wg-spot', opacity: .55 }, Lr.slots, st.art());
       }
@@ -548,7 +683,7 @@
       var err = cutAt - h0.need;
       if (Math.abs(err) > C.tolGap * 1.5) say(err > 0 ? 'Отпилили ' + Math.round(cutAt) + ' — длинновато, может не влезть' : 'Отпилили ' + Math.round(cutAt) + ' — коротковато, будет щель', 'warn', 2400);
       else say('Отпилили ' + Math.round(cutAt) + ' — в самый раз', 'ok', 1600);
-      renderPallet();
+      renderPallet(); updateHint();
     }
 
     /* ---------- Перетаскивание и киянка ---------- */
@@ -557,15 +692,66 @@
       var m = svg.getScreenCTM(); return m ? p.matrixTransform(m.inverse()) : { x: 0, y: 0 };
     }
     function inBox(b, wp) { return b && wp.x >= b.x && wp.x <= b.x + b.w && wp.y >= b.y && wp.y <= b.y + b.h; }
+    function nearTop(wp, st) {
+      return Math.hypot(wp.x - st.a.ax, wp.y - st.a.ay) <= Math.max(C.tolTop, UK * (mode === 'easy' ? 30 : 14));
+    }
     function nearSlot(wp, w) {
       var s = nextSlot(); if (!s) return null;
       var left = wp.x - w / 2;
       return Math.abs(left - s.x) <= C.tolX && Math.abs(wp.y - (s.y + s.h / 2)) <= s.h / 2 + C.tolY ? s : null;
     }
+    // Простой режим поддерживает перенос, два касания и кнопки с клавиатуры.
+    function pick() {
+      if (mode !== 'easy' || S.locked || S.drag || !S.palHit) return;
+      S.picked = !S.picked;
+      root.classList.toggle('is-picked', S.picked);
+      sfx.knock(); renderPallet(); updateHint();
+    }
+    function install() {
+      if (!S.picked || S.locked || !S.palHit) return;
+      S.picked = false; S.locked = true; S.installing = true;
+      root.classList.remove('is-picked');
+      var wall = S.phase === 'play', slot = wall && nextSlot(), st = STAGES[S.stage];
+      var from = { x: PAL.x, y: PAL.y - (wall ? C.bh / 2 : st.lift) };
+      var to = wall ? { x: slot.x + slot.w / 2, y: slot.y + slot.h / 2 } : { x: st.a.ax, y: st.a.ay };
+      var load = sv('g',null,Lr.drag);
+      var liftHook = hoist(load);
+      var item = sv('g', { 'class': 'wg-held' }, load);
+      var sprite = sv('g', null, item, wall ? blockMarkup(slot.w, slot.h) : st.art());
+      var rope = sv('path', { 'class': 'wg-crane__sling' }, item);
+      var lift = Math.min(from.y, to.y) - (wall ? 155 : 35);
+      clear(Lr.pallet); S.palHit = null; updateHint();
+      tween(REDUCED.matches ? 1 : 820, function (eased) {
+        var t = 1 - Math.cbrt(1 - eased);
+        var x = lerp(from.x, to.x, (1 - Math.cos(Math.PI * t)) / 2);
+        var y = t < .5 ? lerp(from.y,lift,Math.sin(t*Math.PI)) : lerp(to.y,lift,Math.sin(t*Math.PI));
+        var size = wall ? 1 : lerp(st.sc,1,t);
+        item.setAttribute('transform', 'translate(' + f1(x) + ' ' + f1(y) + ')');
+        sprite.setAttribute('transform', wall ? 'translate(' + (-slot.w/2) + ' ' + (-slot.h/2) + ')' :
+          'scale(' + size + ') translate(' + (-to.x) + ' ' + (-to.y) + ')');
+        var hook = wall ? -slot.h/2 : -24 * size;
+        var spread = wall ? slot.w*.29 : (st.key === 'cross' ? 5 : 29)*size;
+        liftHook(x,y+hook-54);
+        rope.setAttribute('d', 'M0 ' + (hook-42) + 'l-' + spread + ' 42m' + (spread*2) + ' 0l-' + spread + ' -42');
+      }, function () {
+        load.remove(); S.locked = false; S.installing = false;
+        if (wall) landBlock(slot,slot.x,S.piece); else topPlaced(st);
+      });
+    }
+    ui.assist.addEventListener('click', function () { if (S.picked) install(); else pick(); });
     var ptr = null;
     svg.addEventListener('pointerdown', function (e) {
-      if (!S || ptr || (S.phase !== 'play' && S.phase !== 'top')) return;
+      if (!S || ptr || S.locked || (S.phase !== 'play' && S.phase !== 'top')) return;
       var wp = wpt(e), btn = e.target.closest && e.target.closest('[data-act]');
+      if (S.picked) {
+        e.preventDefault();
+        if (inBox(S.palHit, wp)) { pick(); renderPallet(); return; }
+        var dest = S.phase === 'play' ? nextSlot() : STAGES[S.stage].a;
+        var hit = S.phase === 'play' ? inBox({ x:dest.x-16*UK, y:dest.y-16*UK, w:dest.w+32*UK, h:dest.h+32*UK }, wp)
+          : Math.hypot(wp.x-dest.ax,wp.y-dest.ay) < Math.max(75,48*UK) || e.target.closest('.wg-spot');
+        if (hit) install(); else say('Нажмите на золотую отметку на часовне.', null, 1500);
+        return;
+      }
       if (btn) {
         e.preventDefault();
         var k = btn.getAttribute('data-act');
@@ -576,9 +762,9 @@
         return;
       }
       var bel = e.target.closest && e.target.closest('[data-blk]');
-      if (bel && S.phase === 'play') {         // выбрать уложенный блок текущего ряда
+      if (bel && mode === 'hard' && S.phase === 'play') {         // выбрать уложенный блок текущего ряда
         var i = +bel.getAttribute('data-blk').split(':')[1], s = curRow().slots[i];
-        if (s && s.block) { S.sel = s.block; renderRaw(); renderPallet(); }
+        if (s && s.block) { S.sel = s.block; renderRaw(); renderPallet(); updateHint(); }
         return;
       }
       if (S.phase === 'play' && S.sawHit && inBox(S.sawHit, wp)) { e.preventDefault(); saw(wp); return; }
@@ -586,42 +772,53 @@
       if (!inBox(S.palHit, wp)) return;
       e.preventDefault();
       try { svg.setPointerCapture(e.pointerId); } catch (er) { /* */ }
-      ptr = { id: e.pointerId };
+      ptr = { id: e.pointerId, x:e.clientX, y:e.clientY };
       if (S.phase === 'play') {
         var pc = S.piece;
         // блок цепляют краном: тележка идёт за рукой, блок висит на стропах и качается
         var cr = sv('g', { 'class': 'wg-crane' }, Lr.drag);
         S.drag = { kind: 'block', piece: pc, target: null, crane: cr,
-          rope: sv('path', { 'class': 'wg-crane__rope' }, cr), slings: sv('path', { 'class': 'wg-crane__sling' }, cr),
-          hook: sv('path', { d: 'M0 -9v6a5 5 0 1 0 6 5', 'class': 'wg-crane__hook' }, cr),
+          liftHook: hoist(cr), slings: sv('path', { 'class': 'wg-crane__sling' }, cr),
           el: sv('g', { 'class': 'wg-held' }, cr, blockMarkup(pc.w, C.bh)),
           off: C.sling + C.bh / 2 + (e.pointerType === 'mouse' ? 0 : 70 * UK),
           px: wp.x, py: wp.y, tx: wp.x, hy: wp.y - C.sling - C.bh / 2, th: 0, om: 0, vs: 0, vp: 0, lx: wp.x, ly: wp.y, vx: 0, vy: 0, bumpT: 0, lifted: false };
         kick();
       } else {
         var st = STAGES[S.stage];
-        S.drag = { kind: 'top', st: st, el: sv('g', { 'class': 'wg-held' }, Lr.drag, st.art()) };
+        var upper = sv('g', null, Lr.drag);
+        S.drag = { kind:'top', st:st, el:upper, liftHook:hoist(upper),
+          sling:sv('path',{'class':'wg-crane__sling'},upper),
+          detail:sv('g',{'class':'wg-held'},upper,st.art()) };
       }
       sfx.knock();
-      moveDrag(wp);
+      root.classList.add('is-lifting'); updateHint(); moveDrag(wp);
     });
     function moveDrag(wp) {
       var d = S.drag; if (!d) return;
       if (d.kind === 'block') { d.px = wp.x; d.py = wp.y; return; }
       else {
-        var dx = wp.x - d.st.a.ax, dy = wp.y - d.st.a.ay, near = Math.hypot(dx, dy) <= C.tolTop;
-        d.el.setAttribute('transform', 'translate(' + f1(near ? dx * .25 : dx) + ' ' + f1(near ? dy * .25 : dy) + ')');
+        var dx = wp.x - d.st.a.ax, dy = wp.y - d.st.a.ay, near = nearTop(wp,d.st);
+        if (near) { dx *= .25; dy *= .25; }
+        dy = Math.max(dy, beamY + 120 - d.st.a.ay);
+        var x = d.st.a.ax + dx, y = d.st.a.ay + dy, spread = d.st.key === 'cross' ? 5 : 29;
+        d.liftHook(x,y-78);
+        d.sling.setAttribute('d','M'+f1(x)+' '+f1(y-66)+'l-'+spread+' 42m'+(spread*2)+' 0l-'+spread+' -42');
+        d.detail.setAttribute('transform', 'translate(' + f1(dx) + ' ' + f1(dy) + ')');
         Lr.slots.classList.toggle('is-near', near);
       }
     }
     svg.addEventListener('pointermove', function (e) {
       var wp = wpt(e);
-      if (ptr && e.pointerId === ptr.id) { moveDrag(wp); return; }
+      if (ptr && e.pointerId === ptr.id) {
+        if (S.drag && Math.hypot(e.clientX-ptr.x,e.clientY-ptr.y) >= 9) S.drag.moved = true;
+        moveDrag(wp); return;
+      }
       if (S) svg.style.cursor = inBox(S.palHit, wp) ? 'grab' : inBox(S.sawHit, wp) ? 'crosshair' : '';
     });
     function endDrag(e, cancel) {
       if (!ptr || e.pointerId !== ptr.id) return;
-      ptr = null;
+      var initial = ptr; ptr = null;
+      root.classList.remove('is-lifting');
       if (S.wind) {                                       // удар киянкой
         var pw = power(performance.now()), kind = S.wind.kind;
         S.wind = null; clear(Lr.meter);
@@ -629,10 +826,17 @@
         return;
       }
       var d = S.drag; S.drag = null;
-      if (!d) return;
+      if (!d) { updateHint(); return; }
       var wp = wpt(e);
+      if (!cancel && mode === 'easy' && !d.moved && Math.hypot(e.clientX-initial.x,e.clientY-initial.y)<9) {
+        (d.crane || d.el).remove(); Lr.slots.classList.remove('is-near'); renderSlots(); pick(); renderPallet(); return;
+      }
+      updateHint();
       if (d.crane) {                                      // отпустили — блок падает со строп на своё место
-        if (cancel || d.left == null) { d.crane.remove(); renderSlots(); return; }
+        if (!cancel && mode === 'easy' && overSlot(wp.x - d.piece.w/2)) {
+          placeFromCrane(d, wp.x - d.piece.w/2, 0); return;
+        }
+        if (cancel || d.left == null || !d.moved) { d.crane.remove(); renderSlots(); return; }
         // место горит зелёным — блок встаёт; иначе: подняли и бросили — падает, нет — тихо вернулся
         if (overSlot(d.left)) placeFromCrane(d, d.left, Math.max(0, curRow().yb - d.bottom));
         else if (d.lifted) placeFromCrane(d, d.left, 0);
@@ -666,7 +870,7 @@
           }
         }
       } else {
-        if (Math.hypot(wp.x - d.st.a.ax, wp.y - d.st.a.ay) <= C.tolTop) topPlaced(d.st);
+        if (nearTop(wp,d.st)) topPlaced(d.st);
         else if (!inBox(S.palHit, wp)) { S.miss++; sfx.err(); say('Не на месте — совместите с контуром', 'warn', 2000); }
       }
     }
@@ -682,20 +886,63 @@
       sfx.place(); shake();
       S.stage++;
       hud();
-      if (S.stage >= STAGES.length) { clear(Lr.slots); clear(Lr.pallet); S.palHit = null; later(finale, 500); return; }
-      say(st.name + ' — на месте. Дальше: ' + STAGES[S.stage].name.toLowerCase(), 'ok', 2000);
-      renderPallet();
+      if (S.stage >= STAGES.length) { clear(Lr.slots); clear(Lr.pallet); S.palHit = null; S.locked = true; later(finale, 430); return; }
+      say(S.stage === 3 ? 'Вторая звезда! Кровля готова.' : st.name + ' на месте!', 'ok', 1300);
+      renderPallet(); updateHint();
     }
 
-    /* ---------- Панель, подсказки, карточки ---------- */
+    /* Звезда за каждый законченный этап. Отсчёт только пока окно открыто. */
+    var elapsed = 0, runningSince = null;
+    function resume() {
+      if (runningSince === null && S.phase !== 'final') runningSince = performance.now();
+      layout();
+    }
+    function pause() {
+      if (runningSince !== null) elapsed += performance.now() - runningSince;
+      runningSince = null;
+      if (ptr) endDrag({ pointerId: ptr.id, clientX: 0, clientY: 0 }, true);
+    }
+    function progress() {
+      var total = S.rows.reduce(function (n, row) { return n + row.slots.length; }, 0);
+      var upper = S.row >= S.rows.length;
+      var stars = Number(upper) + Number(S.stage >= 3) + Number(S.stage === STAGES.length);
+      var label = upper ? 'Верх ' + S.stage + ' из ' + STAGES.length : 'Блоки ' + S.placed + ' из ' + total;
+      var done = S.phase === 'final';
+      var fraction = (S.placed + S.stage) / (total + STAGES.length);
+      return { label:label, total:total, stars:stars, fraction:fraction, done:done, upper:upper };
+    }
+    function starsHtml(n) {
+      var marks = '<div class="wg-stars" role="img" aria-label="Звёзд ' + n + ' из 3">';
+      for (var i = 0; i < 3; i++) marks += '<svg aria-hidden="true" class="' + (i < n ? 'is-on' : '') + '" viewBox="0 0 24 24"><path d="m12 2 3.1 6.6 7.3 1-5.3 5 .9 7.1-6-3.5-6 3.5.9-7.1-5.3-5 7.3-1Z"/></svg>';
+      return marks + '</div>';
+    }
     function hud() {
-      if (!S) return;
-      var total = 0; S.rows.forEach(function (r) { total += r.slots.length; });
-      ui.hud.innerHTML = S.phase === 'intro' || S.phase === 'final' ? '' :
-        '<span><b>Ряд</b>' + Math.min(S.row + 1, S.rows.length) + ' / ' + S.rows.length + '</span>' +
-        '<span><b>Блоки</b>' + S.placed + ' / ' + total + '</span>' +
-        (S.phase === 'top' ? '<span><b>Верх</b>' + S.stage + ' / ' + STAGES.length + '</span>' : '') +
-        (S.redo ? '<span><b>Переложено</b>' + S.redo + '</span>' : '');
+      if (!S || S.phase === 'intro') return;
+      var p = progress();
+      ui.hud.innerHTML = (p.upper
+        ? '<span><b>Верх</b> ' + S.stage + ' / ' + STAGES.length + '</span>'
+        : '<span><b>Ряд</b> ' + (S.row + 1) + ' / ' + S.rows.length + '</span>') +
+        '<span><b>Блоки</b> ' + S.placed + ' / ' + p.total + '</span>' +
+        '<progress max="1" value="' + p.fraction + '" aria-label="Постройка часовни"></progress>' + starsHtml(p.stars);
+      updateHint();
+    }
+    function updateHint() {
+      if (!S || S.phase === 'intro') return;
+      var t, easy = mode === 'easy';
+      if (S.phase === 'final' || S.stage === STAGES.length) t = 'Часовня готова!';
+      else if (S.picked) t = 'Теперь нажмите на выделенное место на часовне.';
+      else if (S.installing) t = S.phase === 'top' ? 'Кран поднимает деталь.' : 'Кран переносит блок.';
+      else if (S.phase === 'top') t = STAGES[S.stage].name + '. Переместите деталь на её контур.';
+      else if (S.locked) t = 'Ряд готов!';
+      else if (!easy && firstBad()) {
+        var b = S.sel && !okOf(S.sel) ? S.sel : firstBad();
+        t = b.dz < -C.tolH || gapOf(b) < -C.tolGap || (b.slot.last && (endGapOf(b) > C.tolGap * 1.5 || endGapOf(b) < -C.tolGap) && gapOf(b) <= C.tolGap)
+          ? 'Нажмите ↺ и переложите блок.' : 'Удерживайте ' + (gapOf(b) > C.tolGap ? '◀, чтобы убрать щель' : '▼, чтобы опустить блок') + '. Отпустите в зелёной зоне.';
+      } else if (S.sawHit) t = 'Нажмите на блок под концом красной линии, чтобы отпилить его.';
+      else t = easy ? 'Перетащите блок с поддона на золотую отметку.' : 'Ведите блок плавно. Опустите его над зелёным контуром.';
+      ui.hint.textContent = t;
+      ui.assist.disabled = Boolean(S.locked || S.drag || !S.palHit || S.phase === 'final' || S.stage >= STAGES.length);
+      ui.assist.textContent = S.picked ? 'Установить' : S.phase === 'top' ? 'Взять деталь' : 'Взять блок';
     }
     var sayT = 0;
     function say(t, tone, ms) {
@@ -713,62 +960,36 @@
       kick();
     }
 
-    function showCard(kind) {
-      var html;
-      if (kind === 'intro') {
-        html = '<span class="eyebrow">' + (mode === 'hard' ? 'Сложный режим' : 'Мини-игра') + '</span><h3>Сложи часовню</h3>' +
-          '<ul class="wg-rules">' +
-            '<li><b>Кран:</b> возьмите блок с поддона — он повиснет на стропах. Несите плавно: раскачаете — сорвётся. Над подсвеченным местом отпустите — блок встанет. Чем ниже и спокойнее, тем ровнее.</li>' +
-            '<li><b>Киянка:</b> зажмите ◀ (подбить) или ▼ (осадить) — растёт сила удара; отпустите в зелёной зоне. Перебьёте — сдвинете соседний.</li>' +
-            '<li><b>У края и у окна</b> блок подрежьте по рулетке. Ряд ровный — он становится стеной часовни.</li>' +
-            '<li><b>Потом верх</b> — кровля, барабан, купол и крест по частям.</li>' +
-            (mode === 'hard' ? '<li><b>Сложнее:</b> ветер раскачивает блок, шкала удара быстрее, допуск в 1–2 единицы.</li>' : '') +
-          '</ul>' +
-          '<button class="btn btn--gold btn--small" type="button" data-wg="start">Начать <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>';
-      } else if (kind === 'mid') {
-        html = '<span class="eyebrow">Половина стены</span><h3>Видите, как непросто?</h3>' +
-          '<p class="wg-card__lead">Каждый блок — это точность, терпение и руки мастера. Настоящую часовню построят профессиональные каменщики, а помочь может каждый.</p>' +
-          '<p>Если хотите участвовать — деньгами или своими руками на стройке, — присоединяйтесь. А можно достроить часовню здесь.</p>' +
-          '<div class="wg-actions"><button class="btn btn--gold btn--small" type="button" data-wg="help">Как помочь <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>' +
-          '<button class="wg-link wg-link--strong" type="button" data-wg="resume">Продолжить игру →</button></div>';
-      } else {
-        var secs = Math.round((performance.now() - S.t0) / 1000), mm = Math.floor(secs / 60), ss = secs % 60;
-        html = '<h3>Часовня готова!</h3>' +
-          '<p class="wg-card__meta">' + S.placed + ' ' + plural(S.placed, ['блок', 'блока', 'блоков']) + ' · ' + (mm ? mm + ' мин ' : '') + ss + ' с' + (S.redo ? ' · переложено ' + S.redo : '') + (S.over ? ' · перебито ' + S.over : '') + '</p>' +
-          '<figure class="wg-render"><img src="assets/img/chapel-render.jpg" alt="Проект часовни: белые стены, три арочных окна, медная кровля и купол с крестом" loading="lazy"><figcaption>Так будет выглядеть часовня</figcaption></figure>' +
-          '<p class="wg-card__lead">В игре — несколько минут. В жизни — месяцы работы каменщиков и тысячи настоящих блоков. Если есть возможность — подключайтесь.</p>' +
-          '<div class="wg-actions"><button class="btn btn--gold btn--small" type="button" data-wg="donate">Поддержать строительство <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>' +
-          '<button class="wg-link" type="button" data-wg="again">Сложить заново</button>' +
-          (mode === 'easy' && opts.onMode ? '<button class="wg-link" type="button" data-wg="hard">Сложный режим</button>' : '') + '</div>';
-      }
-      ui.card.innerHTML = html;
-      ui.card.className = 'wg-card wg-card--' + kind;
-      ui.card.hidden = false;
+    function start() {
+      elapsed = 0; runningSince = performance.now();
+      S.phase = 'play';
+      ui.card.hidden = true;
+      renderSlots(); renderPallet(); hud();
     }
-    function start() { ui.card.hidden = true; S.phase = 'play'; S.t0 = performance.now(); renderSlots(); renderPallet(); hud(); say('Возьмите блок с поддона — кран подхватит его. Опустите на подсвеченное место', null, 3400); }
-    ui.card.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-wg]'); if (!b) return;
-      var a = b.getAttribute('data-wg');
-      if (a === 'start') start();
-      else if (a === 'again') { reset(); start(); }
-      else if (a === 'resume') { ui.card.hidden = true; S.phase = 'play'; renderSlots(); renderPallet(); renderRaw(); hud(); say('Продолжаем — следующий ряд', null, 1600); }
-      else if (a === 'help') {                      // к разделу «Как помочь» на странице
-        if (opts.onDonate) opts.onDonate();
-        var hs = document.getElementById('help');
-        if (hs) hs.scrollIntoView({ behavior: REDUCED.matches ? 'auto' : 'smooth', block: 'start' });
-      }
-      else if (a === 'volunteer') { var vb = document.querySelector('[data-modal-open="volunteer"]'); if (opts.onDonate) opts.onDonate(); if (vb) vb.click(); }
-      else if (a === 'donate') { var d = document.querySelector('[data-modal-open="donate"]'); if (opts.onDonate) opts.onDonate(); if (d) d.click(); }
-      else if (a === 'hard' && opts.onMode) opts.onMode('hard');
-    });
-
     function finale() {
       S.phase = 'final';
+      pause();
       root.classList.add('is-final'); svg.classList.add('is-final');
       Lr.ghost.style.opacity = 0;
+      var seconds = Math.max(1, Math.round(elapsed / 1000));
+      var improved = saveBest(mode, seconds);
       sfx.bell(); hud();
-      later(function () { showCard('final'); }, 1100);
+      ui.card.innerHTML = starsHtml(3) + '<h3>Часовня готова!</h3>' +
+        '<p>' + S.placed + ' ' + plural(S.placed, ['блок', 'блока', 'блоков']) +
+        ' · 6 деталей · ' + clock(seconds) + (improved ? ' · Новый рекорд' : '') + '</p>' +
+        '<div class="wg-actions"><button class="btn btn--gold" type="button" data-wg="again">Ещё раз</button>' +
+        (mode === 'easy' ? '<button class="wg-link" type="button" data-wg="hard">Сложный режим</button>' : '') +
+        '<a href="build.html">О строительстве храма</a></div>';
+      ui.card.hidden = false;
+      layout();
+      if (!root.hidden && host.open && !instructions.open) ui.card.querySelector('button').focus({preventScroll:true});
+      cover();
     }
+    ui.card.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wg]'); if (!b) return;
+      if (b.dataset.wg === 'again') { reset(); start(); close.focus({preventScroll:true}); cover(); }
+      else if (b.dataset.wg === 'hard') opts.onMode('hard');
+    });
 
     /* ---------- Физика крана ----------
        Рука ведёт тележку крана (с запаздыванием) и крюк (лебёдка вниз — не быстрее
@@ -800,7 +1021,7 @@
         }
         f.el.setAttribute('transform', 'translate(' + f1(f.x) + ' ' + f1(f.y) + ') rotate(' + f1(f.r) + ' ' + f1(f.w / 2) + ' ' + f1(C.bh / 2) + ')');
         if (f.t > 1.3) f.el.style.opacity = Math.max(0, 1 - (f.t - 1.3) / .4);
-        if (f.t > 1.7) { f.el.remove(); falls.splice(i, 1); if (!falls.length) { S.falling = false; renderPallet(); } }
+        if (f.t > 1.7) { f.el.remove(); falls.splice(i, 1); if (!falls.length) { S.falling = false; renderPallet(); updateHint(); } }
       }
     }
     function placeFromCrane(d, left, h) {
@@ -824,7 +1045,7 @@
       var k = Math.min(1, dt * 9), ntx = lerp(d.tx, d.px, k);
       var v = (ntx - d.tx) / dt; d.vs += (v - d.vs) * Math.min(1, dt * 12);
       var ax = clamp((d.vs - d.vp) / dt, -8000, 8000); d.vp = d.vs; d.tx = ntx;
-      var want = d.py - d.off, maxDown = C.winch * dt;
+      var want = Math.max(beamY+45, d.py - d.off), maxDown = C.winch * dt;
       d.hy = want > d.hy ? Math.min(want, d.hy + maxDown) : lerp(d.hy, want, Math.min(1, dt * 12));
       // ветер (сложный режим): порывы раскачивают блок
       S.windT = (S.windT || 0) + dt;
@@ -840,7 +1061,7 @@
       var support = row.yb;
       // задели уложенный блок текущего ряда
       d.bumpT -= dt;
-      if (bottom > row.y + 4) {
+      if (mode === 'hard' && d.moved && bottom > row.y + 4) {
         row.slots.forEach(function (q) {
           var bk = q.block; if (!bk || d.bumpT > 0) return;
           if (left < bk.x + bk.w - 1 && left + bw > bk.x + 1) {
@@ -855,14 +1076,14 @@
         });
       }
       // сильно раскачали — блок срывается со строп
-      if (d.lifted && Math.abs(d.th) > C.slip) {
+      if (mode === 'hard' && d.lifted && Math.abs(d.th) > C.slip) {
         S.miss++; sfx.err();
         say('Сорвался со строп — несите плавнее', 'warn', 2800);
         d.left = left; d.top = top; fallBlock(d, left); return;
       }
       // ниже основания ряда — нельзя: либо посадка, либо упор
       if (bottom >= support) {
-        if (overSlot(left)) { placeFromCrane(d, left, 0); return; }
+        if (overSlot(left) && d.moved && d.py - d.off + C.sling + bh <= support + 36 * UK) { placeFromCrane(d, left, 0); return; }
         d.hy = support - bh - L * Math.cos(d.th);
         if (d.lifted && (!d.warnT || S.windT - d.warnT > 2.5)) { d.warnT = S.windT; say(d.py < row.y - C.tolY ? 'Сначала закончите этот ряд' : 'Сюда нельзя — опускайте на подсвеченное место', 'warn', 2000); }
         top = d.hy + L * Math.cos(d.th); bottom = top + bh;
@@ -874,9 +1095,8 @@
       d.left = left; d.bottom = bottom;
       if (tg !== d.target || !d.zoneDrawn) { d.target = tg; d.zoneDrawn = true; renderSlots(); }
       // рисуем: трос до крюка, стропы, блок с наклоном по качке
-      var vtop = view ? view.y - 20 : -800, rot = d.th * 57.3 * .5;
-      d.rope.setAttribute('d', 'M' + f1(d.tx) + ' ' + f1(vtop) + 'V' + f1(d.hy));
-      d.hook.setAttribute('transform', 'translate(' + f1(d.tx) + ' ' + f1(d.hy + 6) + ')');
+      var rot = d.th * 57.3 * .5;
+      d.liftHook(d.tx,d.hy);
       var c = Math.cos(rot / 57.3), sn = Math.sin(rot / 57.3);
       function pt(px, py) { return f1(cx + (px - bw / 2) * c - py * sn) + ' ' + f1(top + (px - bw / 2) * sn + py * c); }
       d.slings.setAttribute('d', 'M' + f1(d.tx) + ' ' + f1(d.hy + 12) + 'L' + pt(bw * .15, 0) + 'M' + f1(d.tx) + ' ' + f1(d.hy + 12) + 'L' + pt(bw * .85, 0));
@@ -888,7 +1108,7 @@
     var lastT = 0;
     function loop(t) {
       raf = 0; if (!alive) return;
-      var dt = Math.min(.05, lastT ? (t - lastT) / 1000 : .016); lastT = t;
+      var dt = Math.max(.001, Math.min(.05, lastT ? (t - lastT) / 1000 : .016)); lastT = t;
       for (var i = tweens.length - 1; i >= 0; i--) {
         var tw = tweens[i], k = clamp((t - tw.t0) / tw.dur, 0, 1);
         tw.fn(easeOut(k)); if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
@@ -902,35 +1122,23 @@
       if (S && S.drag && S.drag.crane) craneTick(dt);
       if (falls.length) fallTick(dt);
       if (S && S.wind) renderMeter(t);
-      if (tweens.length || parts.length || falls.length || (S && ((S.drag && S.drag.crane) || S.wind))) raf = requestAnimationFrame(loop); else lastT = 0;
+      if (tweens.length || parts.length || falls.length || (S && ((S.drag && S.drag.crane) || S.wind))) kick(); else lastT = 0;
     }
 
     var ro = window.ResizeObserver ? new ResizeObserver(function () { layout(); }) : null;
-    if (ro) ro.observe(host); else window.addEventListener('resize', layout);
+    if (ro) { ro.observe(ui.stage); ro.observe(ui.card); } else window.addEventListener('resize', layout);
     reset();
-    layout();
-    showCard('intro');
+    start();
 
     return {
-      destroy: function () { alive = false; cancelAnimationFrame(raf); timers.forEach(clearTimeout); if (ro) ro.disconnect(); root.remove(); },
+      destroy: function () { alive = false; cancelAnimationFrame(raf); timers.forEach(clearTimeout); clearTimeout(sayT); if (ro) ro.disconnect(); else window.removeEventListener('resize',layout); root.remove(); },
       root: root,
-      _state: function () { return S; }
+      progress: progress,
+      pause: pause,
+      resume: resume
     };
   }
 
-  /* ==========================================================================
-     Встраивание на страницу
-     ========================================================================== */
-  var easy = null, hard = null, overlay = null, launcher = null;
-  function switcher(active, onEasy, onHard) {
-    var g = h('div', 'kim-modes wg-modes');
-    g.setAttribute('role', 'group');
-    g.setAttribute('aria-label', 'Режим игры');
-    g.innerHTML = '<button type="button" aria-pressed="' + (active === 'easy') + '">Простой режим</button><button type="button" aria-pressed="' + (active === 'hard') + '">Сложный режим</button>';
-    g.children[0].addEventListener('click', function () { if (active !== 'easy') onEasy(); });
-    g.children[1].addEventListener('click', function () { if (active !== 'hard') onHard(); });
-    return g;
-  }
   function soundBtn() {
     var b = h('button', 'wg-icon', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="wg-wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="wg-mute" d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>');
     b.type = 'button'; b.setAttribute('aria-label', 'Звук'); b.setAttribute('aria-pressed', String(!muted)); b.classList.toggle('is-muted', muted);
@@ -938,99 +1146,112 @@
     return b;
   }
 
-  /* --- компьютер: простой режим в блоке, сложный — на месте блока --- */
-  var easyHost = null, easyBar = null, hardBox = null;
-  function mountDesktop() {
-    media.classList.add('is-wall');
-    easyHost = h('div', 'wg-host wg-host--easy');
-    easyBar = h('div', 'wg-bar');
-    easyBar.appendChild(switcher('easy', function () {}, openHard));
-    media.appendChild(easyHost); media.appendChild(easyBar);
-    easy = Game(easyHost, 'easy', { onMode: function (m) { if (m === 'hard') openHard(); } });
-  }
-  function unmountDesktop() {
-    closeHard();
-    if (easy) { easy.destroy(); easy = null; }
-    if (easyHost) { easyHost.remove(); easyBar.remove(); easyHost = easyBar = null; }
-    media.classList.remove('is-wall');
-  }
-  function openHard() {
-    if (hard) return;
-    hardBox = h('div', 'wg-hard');
-    hardBox.setAttribute('role', 'region');
-    hardBox.setAttribute('aria-label', 'Игра «Сложи часовню», сложный режим');
-    var head = h('header', 'wg-hard__head', '<div><span class="eyebrow">Строим вместе</span><h2>Сложи часовню</h2></div>');
-    var tools = h('div', 'wg-hard__tools');
-    tools.appendChild(switcher('hard', closeHard, function () {}));
-    tools.appendChild(soundBtn());
-    var x = h('button', 'wg-icon', '<svg aria-hidden="true"><use href="#i-close"/></svg>'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', closeHard);
-    tools.appendChild(x);
-    head.appendChild(tools);
-    var host = h('div', 'wg-host wg-host--hard');
-    hardBox.appendChild(head); hardBox.appendChild(host);
-    section.insertBefore(hardBox, section.querySelector('.stages'));
-    section.classList.add('is-hard');
-    hard = Game(host, 'hard', {});
-    var y = section.getBoundingClientRect().top + window.pageYOffset - 20;
-    window.scrollTo({ top: y, behavior: REDUCED.matches ? 'auto' : 'smooth' });
-  }
-  function closeHard() {
-    if (!hard) return;
-    hard.destroy(); hard = null;
-    hardBox.remove(); hardBox = null;
-    section.classList.remove('is-hard');
-  }
+  /* Обложка и игровое окно. Отдельная партия для каждого режима до перезагрузки. */
+  var poster = media.querySelector('.wg-poster');
+  if (!poster || typeof HTMLDialogElement === 'undefined') return;
+  var mode = 'easy', sessions = {}, current = null;
+  var play = poster.querySelector('.wg-play'), goal = poster.querySelector('.wg-goal');
+  var record = poster.querySelector('.wg-record');
+  var levels = poster.querySelectorAll('[data-level]');
+  var windowEl = h('dialog', 'wg-window');
+  windowEl.setAttribute('aria-labelledby', 'wg-name');
+  var controls = h('div', 'wg-controls',
+    '<h2 id="wg-name">Сложи часовню</h2><span class="wg-level-name"></span>' +
+    '<button class="wg-help" type="button" aria-label="Как играть" aria-haspopup="dialog"><b>?</b><span>Как играть</span></button>');
+  controls.appendChild(soundBtn());
+  var close = h('button', 'wg-icon', '<svg aria-hidden="true"><use href="#i-close"/></svg>');
+  close.type = 'button'; close.setAttribute('aria-label', 'Закрыть игру');
+  controls.appendChild(close);
+  windowEl.appendChild(controls);
+  document.body.appendChild(windowEl);
 
-  /* --- телефон и планшет: кнопка под картинкой, игра на весь экран --- */
-  function mountMobile() {
-    launcher = h('button', 'wg-launch',
-      '<span class="wg-launch__icon"><svg aria-hidden="true"><use href="#i-hammer"/></svg></span>' +
-      '<span class="wg-launch__text"><b>Сложи часовню сам</b><small>Мини-игра · газобетон</small></span>' +
-      '<svg class="wg-launch__arrow" aria-hidden="true"><use href="#i-arrow"/></svg>');
-    launcher.type = 'button';
-    launcher.setAttribute('aria-haspopup', 'dialog');
-    launcher.addEventListener('click', function () { openOverlay('easy'); });
-    media.appendChild(launcher);
+  var instructions = h('dialog', 'wg-instructions');
+  instructions.setAttribute('aria-labelledby', 'wg-rules-title');
+  document.body.appendChild(instructions);
+  function howTo() {
+    current.pause();
+    var easy = mode === 'easy';
+    instructions.innerHTML =
+      '<span class="eyebrow">' + (easy ? 'Простой' : 'Сложный') + ' режим</span>' +
+      '<h3 id="wg-rules-title">Как играть</h3><ol>' +
+      (easy
+        ? '<li><b>Кран.</b> Перетащите блок с поддона на золотую отметку. Можно нажать на блок, а затем на его место.</li>' +
+          '<li><b>Кладка.</b> Блоки сами подгоняются по размеру. Соберите три ряда снизу вверх.</li>'
+        : '<li><b>Кран.</b> Ведите плавно. Когда контур станет зелёным, опустите блок как можно ниже и отпустите. Сильная раскачка сорвёт груз.</li>' +
+          '<li><b>Киянка.</b> Зажмите ◀, чтобы убрать щель, или ▼, чтобы опустить блок. Отпустите на зелёной отметке. Кнопка ↺ снимает блок.</li>' +
+          '<li><b>Рулетка.</b> Нажмите на блок там, где заканчивается красная линия. Подрезанный блок можно поднимать.</li>') +
+      '<li><b>Верх.</b> Совместите каждую деталь с контуром. Крест ставится последним.</li></ol>' +
+      '<p>Звёзды даются за готовые стены, кровлю и завершённую часовню.</p>' +
+      '<button class="btn btn--gold" type="button">Вернуться к игре</button>';
+    instructions.querySelector('button').onclick = function () { instructions.close(); };
+    instructions.showModal();
   }
-  function unmountMobile() { closeOverlay(); if (launcher) { launcher.remove(); launcher = null; } }
-  var overGame = null;
-  function openOverlay(m) {
-    if (!overlay) {
-      overlay = h('div', 'wg-over');
-      overlay.setAttribute('role', 'dialog');
-      overlay.setAttribute('aria-modal', 'true');
-      overlay.setAttribute('aria-label', 'Игра «Сложи часовню»');
-      document.body.appendChild(overlay);
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay && !overlay.hidden && !document.querySelector('.modal:not([hidden])')) closeOverlay(); });
+  controls.querySelector('.wg-help').onclick = howTo;
+  instructions.addEventListener('close', function () { if (windowEl.open) current.resume(); });
+  function clock(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+  function best(m) {
+    try { return Number(localStorage.getItem('kim.chapel.time.v1.' + m)) || 0; } catch (_) { return 0; }
+  }
+  function saveBest(m, seconds) {
+    var prev = best(m);
+    if (prev && prev <= seconds) return false;
+    try { localStorage.setItem('kim.chapel.time.v1.' + m, String(seconds)); return true; }
+    catch (_) { return false; }
+  }
+  function cover() {
+    var game = sessions[mode], progress = game && game.progress();
+    var ongoing = progress && !progress.done;
+    levels.forEach(function (b) { b.setAttribute('aria-pressed', String(mode === b.dataset.level)); });
+    play.querySelector('span').textContent = ongoing ? 'Продолжить' : 'Играть';
+    goal.textContent = ongoing ? progress.label : mode === 'easy' ? '3 ряда кладки и купол' : '5 рядов, ветер и подрезка';
+    var time = best(mode);
+    record.hidden = !time;
+    record.textContent = time ? 'Ваш рекорд  ' + clock(time) : '';
+  }
+  function openGame(m) {
+    mode = m;
+    var game = sessions[m];
+    if (game && game.progress().done) {
+      game.destroy();
+      if (game === current) current = null;
+      game = null;
     }
-    clear(overlay);
-    var head = h('header', 'wg-over__head', '<h2>Сложи часовню</h2>');
-    head.appendChild(switcher(m, function () { openOverlay('easy'); }, function () { openOverlay('hard'); }));
-    var x = h('button', 'wg-icon', '<svg aria-hidden="true"><use href="#i-close"/></svg>'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть'); x.addEventListener('click', closeOverlay);
-    head.appendChild(x);
-    var host = h('div', 'wg-host wg-host--over');
-    overlay.appendChild(head); overlay.appendChild(host);
-    overlay.hidden = false;
-    document.documentElement.classList.add('wg-open');
-    if (overGame) overGame.destroy();
-    overGame = Game(host, m, { onMode: function (mm) { openOverlay(mm); }, onDonate: closeOverlay });
+    if (current && current !== game) { current.pause(); current.root.hidden = true; }
+    controls.querySelector('.wg-level-name').textContent = mode === 'easy' ? 'Простой' : 'Сложный';
+    if (!windowEl.open) {
+      windowEl.showModal();
+      document.documentElement.classList.add('wg-open');
+    }
+    if (!game) {
+      game = sessions[m] = Game(windowEl, m, { onMode: openGame });
+    }
+    current = game;
+    game.root.hidden = false;
+    game.resume();
+    cover();
+    ac();
+    close.focus({ preventScroll: true });
   }
-  function closeOverlay() {
-    if (!overlay || overlay.hidden) return;
-    if (overGame) { overGame.destroy(); overGame = null; }
-    overlay.hidden = true;
+  function exitGame() {
+    if (!windowEl.open) return;
+    current.pause();
+    windowEl.close();
     document.documentElement.classList.remove('wg-open');
-    if (launcher) launcher.focus({ preventScroll: true });
+    cover();
+    play.focus({ preventScroll:true });
   }
-
-  var mounted = null;
-  function mount() {
-    var want = DESKTOP.matches ? 'desktop' : 'mobile';
-    if (want === mounted) return;
-    if (mounted === 'desktop') unmountDesktop(); else if (mounted === 'mobile') unmountMobile();
-    if (want === 'desktop') mountDesktop(); else mountMobile();
-    mounted = want;
-  }
-  mount();
-  if (DESKTOP.addEventListener) DESKTOP.addEventListener('change', mount); else if (DESKTOP.addListener) DESKTOP.addListener(mount);
+  close.onclick = exitGame;
+  windowEl.addEventListener('cancel', function (e) { e.preventDefault(); exitGame(); });
+  document.addEventListener('visibilitychange', function () {
+    if (windowEl.open && !instructions.open) {
+      if (document.hidden) current.pause(); else current.resume();
+    }
+  });
+  levels.forEach(function (b) { b.onclick = function () { mode = b.dataset.level; cover(); }; });
+  play.onclick = function () { openGame(mode); };
+  cover();
+  poster.hidden = false;
+  media.classList.add('is-game');
 })();

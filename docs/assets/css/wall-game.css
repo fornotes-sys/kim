@@ -1,121 +1,166 @@
-/* ==========================================================================
-   «Сложи стену» (assets/js/wall-game.js) — газобетонная часовня.
-   Компьютер: простой режим в блоке «Строим вместе», сложный — на его месте.
-   Телефон: кнопка под картинкой и игра на весь экран.
-   ========================================================================== */
+/* Обложка игры. Размеры зависят от ширины иллюстрации в сетке прихода. */
+.build__media.is-game {
+  container: chapel / inline-size;
+  background: #042f36;
+  margin-right: clamp(24px, 3.4vw, 72px);
+  display: grid;
+  min-width: 0;
+  aspect-ratio: auto;
+  border-radius: 0 16px 16px 0;
+}
+.wg-poster {
+  position: relative; isolation: isolate; overflow: hidden;
+  color: #fff3dc; background: radial-gradient(ellipse at 34% 50%, #154753, transparent 70%), #082b37;
+  display: flex; align-items:center; min-height: max(352px, 51cqi);
+}
+.wg-poster::before {
+  content: ""; position: absolute; inset:0; z-index:-1;
+  background:url("../img/pattern-letters.webp") 28% 50% / 950px;
+  opacity:.3; mix-blend-mode:luminosity;
+}
+.wg-model {
+  position:absolute; inset:0; z-index:-1; pointer-events:none; container-type:size;
+  display:flex; align-items:center; justify-content:flex-end;
+}
+.wg-model img {
+  width:min(72%,124.95cqh); height:auto; max-height:100%; object-fit:cover; object-position:bottom right;
+  mask-image:linear-gradient(to right,transparent, #0004 8%, #000 26%);
+}
+.wg-invite { display:flex; flex-direction:column; align-items:flex-start; padding:32px 0 32px 6.4%; }
+.wg-kicker { display:inline-flex; gap:9px; align-items:center; color:#f4cd83; font: 400 1.1rem/1.1 var(--font-slav); letter-spacing:.06em; text-transform:uppercase; }
+.wg-kicker svg { width:26px; height:24px; }
+.wg-invite h3 { margin:20px 0 0; font-size:clamp(2.6rem,7.8cqi,5.25rem); letter-spacing:-.03em; line-height:.97; }
+.wg-goal { margin-top:12px; color:#ecdfc9; font-size:clamp(.875rem,2cqi,1.05rem); line-height:1.35; }
+.wg-level { display:flex; padding:3px; border:1px solid #d5cca659; border-radius:99px; gap:2px; margin-top:24px; background:#041f2457; }
+.wg-level button, .wg-play, .wg-help, .wg-icon, .wg-assist, .wg-link {
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; border:0; background:none;
+}
+.wg-level button { min-height:34px; min-width:86px; padding:0 12px; font-size:.83rem; color:#e7dfd1; border-radius:99px; }
+.wg-level button[aria-pressed=true] { color:#14363a; background:#fff1d7; }
+.wg-level button[aria-pressed=false]:hover { color:white; background:#ffffff19; }
+.wg-play {
+  margin-top:16px; height:54px; min-width:184px; gap:13px;
+  color:#342006; font-size:1.06rem; font-weight:700;
+  background:linear-gradient(#ffe8af,#e9b55e); border:1px solid #ffdc94; border-radius:99px;
+  box-shadow: inset 0 2px 0 #fff2ce99, 0 4px 0 #976022, 0 10px 24px #0004;
+  transition:transform .18s, filter .18s, box-shadow .18s;
+}
+.wg-play svg { width:16px; height:16px; }
+.wg-play:hover { filter:brightness(1.06); transform:translateY(-2px); }
+.wg-play:active { transform:translateY(3px); box-shadow:0 1px 0 #976022; }
+.wg-record { margin-top:16px; color:var(--gold-light); font-variant-numeric:tabular-nums; }
+.wg-poster button:focus-visible, .wg-controls button:focus-visible { outline-color:#fcde99; }
+@container chapel (min-width:1050px) {
+  .wg-poster { min-height:min(51cqi,620px); }
+  .wg-invite { padding-left:10%; }
+}
+@container chapel (min-width:501px) and (max-width:739px) {
+  .wg-invite { padding-left:5%; }
+  .wg-model img {
+    width:69%; max-height:none;
+    mask-image:linear-gradient(to right,transparent, #0004 9%, #000 28%),linear-gradient(to bottom,transparent,#000 5%,#000 92%,transparent);
+    mask-composite:intersect;
+  }
+}
+@container chapel (max-width:500px) {
+  .wg-poster { display:grid; grid-template-columns:minmax(0,1fr); text-align:center; justify-items:center; padding:18px 0 25px; }
+  .wg-invite { display:contents; }
+  .wg-kicker { grid-row:1; font-size:1rem; }
+  .wg-kicker svg { width:23px; }
+  .wg-invite h3 { grid-row:2; margin-top:8px; font-size:clamp(2.05rem,9cqi,2.7rem); }
+  .wg-invite h3 br { display:none; }
+  .wg-model { grid-row:3; position:relative; width:100%; margin:10px auto 6px; aspect-ratio:1402/1122; }
+  .wg-model img { width:100%; mask-image:linear-gradient(to bottom,transparent,#000 4%,#000 89%,transparent); }
+  .wg-goal { grid-row:4; margin:0; }
+  .wg-level { grid-row:5; margin-top:12px; }
+  .wg-level button { min-width:95px; min-height:36px; }
+  .wg-play { grid-row:6; height:48px; margin-top:12px; min-width:200px; }
+  .wg-record { grid-row:7; }
+}
+@media (max-width:760px) {
+  .build__media.is-game { margin:0 var(--pad); border-radius:14px; }
+}
 
-/* ---------- Переключатель режимов ---------- */
-.kim-modes { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: rgba(250,247,240,.94); box-shadow: 0 0 0 1px var(--line); }
-.kim-modes button { border: 0; background: transparent; padding: 7px 14px; border-radius: var(--radius-pill); font: inherit; font-size: .8125rem; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background-color .2s ease, color .2s ease; }
-.kim-modes button:hover { color: var(--ink); }
-.kim-modes button[aria-pressed="true"] { background: var(--gold-btn); color: var(--white); cursor: default; }
-
-/* ---------- Сцена ---------- */
-.wg { position: absolute; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.wg-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-tap-highlight-color: transparent; }
-.wg-svg text { font-family: var(--font-body); stroke: none; }
+/* Поле занимает собственное окно, остаётся достаточно места и для подсказок. */
+html.wg-open, html.wg-open body { overflow:hidden; }
+.wg-window, .wg-instructions { padding:0; margin:auto; border:0; color:var(--ink); background:var(--milk-light); border-radius:18px; box-shadow:0 22px 110px #03191b55; }
+.wg-window::backdrop,.wg-instructions::backdrop { background:#011e23bf; backdrop-filter:blur(4px); }
+.wg-window { width:min(1420px,97vw); height:min(1140px,97vh); height:min(1140px,97dvh); max-width:none; max-height:none; overflow:hidden; }
+.wg-window[open] { display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1fr); }
+.wg-controls { display:flex; align-items:center; padding:6px 18px 6px 26px; gap:10px; background:#07343a; color:#fff5e3; }
+.wg-controls h2 { font-size:clamp(1.34rem,2.4vw,1.9rem); }
+.wg-level-name { margin-left:6px; padding-left:16px; border-left:1px solid #ffebc54a; color:#eccc90; font-size:.85rem; }
+.wg-help { gap:8px; margin-left:auto; padding:0 10px; min-height:44px; font-size:.9rem; }
+.wg-help b { border:1.5px solid currentColor; border-radius:50%; width:20px; height:20px; line-height:17px; }
+.wg-icon,.wg-help { border-radius:99px; }
+.wg-icon { width:44px; height:44px; flex:none; }
+.wg-icon svg { width:23px; height:23px; }
+.wg-mute,.wg-icon.is-muted .wg-wave { display:none; }
+.wg-icon.is-muted .wg-mute { display:inline; }
+.wg-controls button:hover { background:#ffffff18; }
+.wg { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); user-select:none; -webkit-user-select:none; }
+.wg-hud { display:flex; align-items:center; gap:20px; font-size:1rem; padding:9px 28px; color:#183e41; font-weight:600; font-variant-numeric:tabular-nums; border-bottom:1px solid var(--line); }
+.wg-hud span { white-space:nowrap; }
+.wg-hud b { font-size:.875rem; font-weight:400; margin-right:5px; color:var(--muted); }
+.wg-hud progress { flex:1; height:9px; min-width:0; appearance:none; border:none; border-radius:100px; background:#e4d7bf; overflow:hidden; }
+.wg-hud progress::-webkit-progress-bar { background:#e4d7bf; }
+.wg-hud progress::-webkit-progress-value { background:linear-gradient(to right,#b77923,#ebbb53); transition: width .32s ease; border-radius:100px; }
+.wg-hud progress::-moz-progress-bar { background:#c88735; }
+.wg-stars { display:flex; align-items:center; justify-content:center; gap:4px; }
+.wg-stars svg { width:24px; height:24px; fill:#e7dac2; stroke:#ba9f74; stroke-width:1.1px; stroke-linejoin:round; }
+.wg-stars .is-on { fill:#ffcb54; stroke:#995811; filter:drop-shadow(0 1px 2px #c0995655); }
+.wg-coach { display:flex; align-items:center; justify-content:center; gap:20px; padding:12px 26px; border-top:1px solid var(--line); background:var(--milk-light); min-height:68px; }
+.wg-messages { display:grid; flex:1; text-align:center; align-items:center; color:#173e42; font-size:1rem; line-height:1.36; }
+.wg-hint,.wg-say { grid-area:1 / 1; }
+.wg-say { visibility:hidden; position:absolute; background:var(--milk-light); }
+.wg-say.is-on { visibility:visible; position:relative; }
+.wg-messages:has(.is-on) .wg-hint { visibility:hidden; }
+.wg-say--warn { color:var(--cinnabar); }
+.wg-say--ok { color:#386235; font-weight:700; }
+.wg-assist { border-radius:24px; color:white; background:var(--olive); padding:8px 18px; font-size:.9rem; min-height:44px; min-width:138px; }
+.wg-assist:hover { background:#1b444a; }
+.wg-assist:disabled { opacity:.5; cursor:default; }
+.wg-stage { position:relative; overflow:hidden; background:linear-gradient(180deg,#c7dfdeaa, #fff1da88 58%, #e8c89c55),url("../img/paper.webp") center/512px var(--milk); background-blend-mode:normal,multiply; }
+.wg-svg { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.wg-svg text { font-family: var(--font-body); stroke:none; }
 .wg-svg.is-shake { animation: wg-shake .3s ease; }
-@keyframes wg-shake { 25% { transform: translate(1.5px, 1px); } 50% { transform: translate(-1.5px, 0); } 75% { transform: translate(1px, -1px); } }
-.wg-string { stroke: #9E2B32; stroke-width: 1; stroke-dasharray: 2 3; fill: none; opacity: .75; }
-.wg-block.is-live { cursor: pointer; }
-.wg-held { filter: drop-shadow(0 6px 5px rgba(62,49,34,.22)); }
-.wg-piece { cursor: grab; }
-.wg-piece.is-cut { cursor: crosshair; }
-.wg-piece-label { font-size: 11px; fill: #85642C; font-weight: 500; }
-.wg-ruler text, .wg-tape text { font-size: 7.5px; fill: #5A3F22; }
-.wg-tape { pointer-events: none; }
-.wg-mark text { font-size: 9px; font-weight: 600; }
-.wg-mark--warn text { fill: #85642C; }
-.wg-mark--bad text { fill: #9E2B32; }
-.wg-crack { fill: none; stroke: #5A3F22; stroke-width: 1.4; stroke-linejoin: round; }
-.wg-mallet { pointer-events: none; }
-.wg-svg.is-final .wg-sun circle { fill: rgba(246,223,164,.25); }
-
-.wg-hud { position: absolute; left: 12px; top: 10px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
-.wg-hud span { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 9px; background: rgba(247,242,233,.92); box-shadow: 0 0 0 1px var(--line); font-family: var(--font-display); font-size: 1rem; font-variant-numeric: lining-nums tabular-nums; }
-.wg-hud b { font-family: var(--font-sc); font-weight: 400; font-size: .6875rem; color: var(--gold-ink); }
-.wg-hud .is-bad { box-shadow: 0 0 0 1px var(--cinnabar); color: var(--cinnabar); }
-.wg-hud .is-warn b { color: var(--muted); }
-
-.wg-say { position: absolute; left: 50%; top: 52px; z-index: 3; max-width: calc(100% - 28px); margin: 0; padding: 8px 16px; border-radius: 20px; background: var(--olive); color: var(--on-dark); font-size: .875rem; line-height: 1.35; text-align: center; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; box-shadow: 0 8px 20px rgba(0,0,0,.16); }
-.wg-say.is-on { opacity: 1; transform: translate(-50%, 0); }
-.wg-say--warn { background: var(--cinnabar); }
-.wg-say--ok { background: #4F6B3A; }
-
-.wg-card { position: absolute; left: 50%; top: 50%; z-index: 4; width: min(470px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px 24px 20px; border-radius: 14px; background: rgba(250,247,240,.97); box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgba(33,31,26,.18); animation: wg-rise .35s cubic-bezier(.2,.7,.2,1); }
-@keyframes wg-rise { from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); } }
-.wg-card h3 { font-size: 1.875rem; line-height: 1; }
-.wg-card p { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--muted); }
-.wg-card--final { top: auto; left: auto; right: 14px; bottom: 14px; transform: none; width: min(380px, calc(100% - 28px)); animation-name: wg-rise2; }
-@keyframes wg-rise2 { from { opacity: 0; transform: translateY(10px); } }
-.wg-card__meta { font-family: var(--font-sc); color: var(--gold-ink) !important; font-size: .8125rem !important; }
-.wg-card__lead { color: var(--ink) !important; }
-.wg-card__block { padding-left: 12px; border-left: 2px solid var(--gold); }
-.wg-rules { margin: 0; padding: 0 0 0 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: .84rem; line-height: 1.45; color: var(--muted); }
-.wg-rules li::marker { font-family: var(--font-display); color: var(--gold-ink); }
-.wg-rules b { color: var(--ink); font-weight: 500; }
-.wg-stars { display: flex; gap: 6px; font-size: 1.25rem; color: var(--line); }
-.wg-stars .is-on { color: var(--gold); }
-.wg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 2px; }
-.wg-link { border: 0; background: none; padding: 3px 0; font-size: .84rem; color: var(--gold-ink); border-bottom: 1px solid currentColor; cursor: pointer; }
-.wg-link:hover { color: var(--ink); }
-.wg-icon { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.wg-icon:hover { background: var(--paper); color: var(--ink); }
-.wg-icon svg { width: 22px; height: 22px; }
-.wg-mute { display: none; }
-.wg-icon.is-muted .wg-mute { display: inline; }
-.wg-icon.is-muted .wg-wave { display: none; }
-
-/* ---------- Компьютер: простой режим в блоке ---------- */
-.build__media.is-wall { position: relative; }
-.build__media.is-wall > img { display: none; }
-.wg-host { position: relative; }
-.wg-host--easy { position: absolute; inset: 0 0 52px 0; }
-.wg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; padding: 0 14px; }
-
-/* сложный режим — разворачивается на месте блока */
-.build.is-hard .build__grid { display: none; }
-.wg-hard { margin: 0 var(--pad); border-radius: 16px; overflow: hidden; background: var(--milk); box-shadow: 0 0 0 1px var(--line), 0 16px 44px rgba(33,31,26,.10); animation: wg-unfold .45s cubic-bezier(.2,.7,.2,1); }
-@keyframes wg-unfold { from { opacity: 0; transform: translateY(10px); } }
-.wg-hard__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px 10px 28px; border-bottom: 1px solid var(--line); }
-.wg-hard__head h2 { font-size: clamp(1.6rem, 2.2vw, 2.1rem); }
-.wg-hard__tools { display: flex; align-items: center; gap: 6px; }
-.wg-host--hard { height: clamp(520px, calc(100vh - 230px), 720px); background: var(--paper-mid) url("../img/paper.jpg") center / cover; }
-
-/* ---------- Телефон ---------- */
-.wg-launch { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; border: 0; border-radius: var(--radius-pill); background: rgba(250,247,240,.96); color: var(--ink); text-align: left; cursor: pointer; box-shadow: 0 0 0 1px var(--line), 0 8px 20px rgba(33,31,26,.12); -webkit-tap-highlight-color: transparent; }
-.wg-launch__icon { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--gold-btn); color: var(--white); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
-.wg-launch__icon::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--gold); opacity: 0; animation: wg-ping 2.8s ease-out infinite; }
-.wg-launch__icon svg { width: 19px; height: 19px; }
-.wg-launch__text { display: flex; flex-direction: column; line-height: 1.2; }
-.wg-launch__text b { font-family: var(--font-display); font-weight: 400; font-size: 1.0625rem; }
-.wg-launch__text small { font-size: .75rem; color: var(--muted); }
-.wg-launch__arrow { width: 15px; height: 15px; color: var(--gold-ink); }
-@keyframes wg-ping { 0% { transform: scale(.9); opacity: .9; } 70%, 100% { transform: scale(1.35); opacity: 0; } }
-
-html.wg-open, html.wg-open body { overflow: hidden; }
-.wg-over { position: fixed; inset: 0; z-index: 76; display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--milk); overscroll-behavior: contain; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.wg-over[hidden] { display: none; }
-.wg-over__head { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 6px 8px 16px; border-bottom: 1px solid var(--line); }
-.wg-over__head h2 { flex: 1; font-size: 1.375rem; white-space: nowrap; }
-.wg-over__head .kim-modes button { padding: 6px 10px; font-size: .75rem; }
-.wg-host--over { flex: 1; min-height: 0; background: var(--paper-mid) url("../img/paper.jpg") center / cover; padding-bottom: env(safe-area-inset-bottom, 0px); }
-@media (max-width: 380px) { .wg-over__head h2 { display: none; } .wg-over__head { justify-content: space-between; } }
-
-@media (prefers-reduced-motion: reduce) { .wg-launch__icon::after { animation: none; } .wg-card, .wg-hard { animation: none; } }
-
-/* простой режим в блоке: финальная карточка компактнее, часовня видна целиком */
-.wg-host--easy .wg-card--final { width: min(300px, 42%); padding: 16px 18px 14px; gap: 7px; }
-.wg-host--easy .wg-card--final h3 { font-size: 1.5rem; }
-.wg-host--easy .wg-card--final p { font-size: .8125rem; line-height: 1.45; }
-.wg-host--easy .wg-card--final .wg-card__block { display: none; }
-.wg-host--easy .wg-card--intro { width: min(430px, calc(100% - 24px)); padding: 16px 20px 14px; gap: 8px; }
-.wg-host--easy .wg-card--intro h3 { font-size: 1.5rem; }
-.wg-render { margin: 2px 0 0; width: 100%; }
-.wg-render img { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
-.wg-render figcaption { margin-top: 4px; font-size: .75rem; color: var(--muted); }
-.wg-host--easy .wg-render { display: none; }
-
+@keyframes wg-shake { 25% { transform: translate(1.5px,1px); } 50% { transform: translate(-1.5px,0); } 75% { transform: translate(1px,-1px); } }
+.wg-instructions { width:min(436px,92vw); max-height:92dvh; padding:clamp(20px,4vw,32px); }
+.wg-instructions h3,.wg-card h3 { font-size:2rem; margin-top:10px; }
+.wg-instructions ol { list-style:decimal; padding-left:1.25em; }
+.wg-instructions li { margin-bottom:.75em; }
+.wg-instructions li::marker { color:var(--gold-ink); }
+.wg-instructions p { font-size:.92rem; color:var(--muted); }
+.wg-instructions button { margin-top:18px; }
+.wg-card { position:absolute; right:3%; bottom:6%; width:min(34%,345px); text-align:center; background:#fffbf2f7; border-radius:16px; padding:24px 14px; box-shadow:0 10px 30px #42321c2b; }
+.wg-card p { color:var(--gold-ink); font-size:.93rem; margin:10px 0; }
+.wg-actions { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 14px; }
+.wg-actions a,.wg-link { font-size:.87rem; text-decoration:underline; text-underline-offset:.2em; color:var(--olive); }
+.wg.is-final .wg-coach { display:none; }
+@media (max-width:760px), (max-height:620px) {
+  .wg-window { width:100vw; height:100vh; height:100dvh; border-radius:0; }
+  .wg-controls { padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px 14px; gap:0; }
+  .wg-help span,.wg-level-name { display:none; }
+  .wg-hud { gap:10px; padding:10px 14px; font-size:.875rem; }
+  .wg-hud b { font-size:.78rem; margin-right:0; }
+  .wg-stars { gap:2px; }
+  .wg-stars svg { width:18px; height:18px; }
+  .wg-coach { gap:12px; padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)); }
+  .wg-messages { font-size:.9rem; }
+  .wg-assist { min-width:100px; padding:8px 12px; font-size:.83rem; }
+  .wg-card { width:min(94%,365px); right:50%; transform:translateX(50%); bottom:3%; padding:16px; }
+}
+@media (max-height:520px) {
+  .wg-controls { padding-block:0; }
+  .wg-hud { padding-block:4px; }
+  .wg-coach { min-height:48px; padding-block:4px; }
+  .wg-instructions { font-size:.875rem; }
+  .wg-card { width:min(46%,310px); right:1.5%; transform:none; padding:9px; }
+  .wg-card .wg-actions { gap:5px 9px; }
+  .wg-card p { font-size:.78rem; margin:5px 0; }
+  .wg-card h3 { font-size:1.4rem; margin-top:4px; }
+  .wg-card .btn { min-height:38px; padding:0 14px; }
+}
 /* ---------- «Сложи часовню»: контур храма, ряд, места под блоки ---------- */
 .wg-ghost { transition: opacity .8s ease; pointer-events: none; }
 .wg-outline path { fill: none; stroke: #8C7A5E; stroke-width: 1.6; stroke-dasharray: 6 5; }
@@ -129,11 +174,6 @@ html.wg-open, html.wg-open body { overflow: hidden; }
 .wg-pal-label { font-size: 15px; fill: #85642C; font-style: italic; }
 .wg-held { pointer-events: none; filter: drop-shadow(0 8px 6px rgba(62,49,34,.22)); }
 .wg-svg.is-final .wg-outline { display: none; }
-/* телефон: шапка с переключателем помещается в узкий экран */
-@media (max-width: 480px) {
-  .wg-over__head h2 { font-size: 1.125rem; }
-  .wg-over .kim-modes button { padding: 6px 9px; font-size: .75rem; }
-}
 /* кладка с киянкой: ровный блок — зелёная кромка, сбившийся — красная, выбранный — золотая */
 .wg-blk .wg-blk__body { stroke: #9E2B32; stroke-width: 2.4; }
 .wg-blk.is-ok .wg-blk__body { stroke: #4F6B3A; stroke-width: 2; }
@@ -163,8 +203,63 @@ html.wg-open, html.wg-open body { overflow: hidden; }
 .wg-meter__zone { fill: rgba(79,107,58,.55); }
 .wg-meter__fill { fill: rgba(142,108,51,.75); }
 .wg-meter__lbl { font-size: 11px; fill: #3E3122; font-weight: 600; }
-.wg-link--strong { font-weight: 600; color: var(--ink); }
 /* зона над местом, где отпущенный блок встанет */
 .wg-zone { fill: rgba(167,131,69,.06); stroke: #A78345; stroke-width: 1.4; stroke-dasharray: 4 6; pointer-events: none; }
 .wg-zone.is-on { fill: rgba(79,107,58,.10); stroke: #4F6B3A; stroke-dasharray: none; }
 .wg-fall { pointer-events: none; }
+.wg-slot.is-next:not(.is-target) { fill:#ffdc81a8; stroke:#94580d; stroke-width:3; stroke-dasharray:8 4; }
+.wg-guide,.wg-tip { pointer-events:none; stroke:#8a5318; stroke-width:2.8; stroke-linecap:round; fill:none; }
+.wg-guide { stroke-dasharray:7 9; animation:wg-flow 1s linear infinite; }
+@keyframes wg-flow { to { stroke-dashoffset:-32px; } }
+.wg-take { filter:drop-shadow(0px 4px 5px #66390b38); }
+.wg-take g:last-child rect { stroke:#905316; stroke-width:3; }
+.wg-pal-label,.wg-recut { fill:#593916; font-weight:600; font-style:normal; }
+.is-lifting .wg-take, .is-lifting .wg-guide,.is-lifting .wg-tip { visibility:hidden; }
+.wg.is-picked .wg-slot.is-next,.wg.is-picked .wg-spot { cursor:pointer; pointer-events:all; stroke:#9c4a0e; fill:#ffcc56a8; }
+.wg-spot { opacity:1; }
+.wg-spot circle[r="70"] { display:none; }
+.wg-spot * { fill:#ffdc8180; stroke:#985817; stroke-width:3px; stroke-dasharray:6 5; }
+.is-near .wg-spot circle[r="70"] { display:none; }
+.wg-spot * { fill:#a8da8599; stroke:#457335; stroke-dasharray:none; }
+.wg-blk.is-ok.is-sel .wg-blk__body { stroke:#4f6b3a; stroke-width:3; }
+.wg--easy .wg-blk { cursor:default; }
+.wg-svg.is-final path[fill="#4F5F68"] { fill:#ffda8b; }
+.wg-svg.is-final path[stroke="#C9A35C"] { stroke:#88522f; }
+.wg-svg:has(.wg-moving:not(:empty)) .wg-parked { visibility:hidden; }
+.wg-crane__rope,.wg-crane__sling { pointer-events:none; }
+.wg-meter { pointer-events:none; }
+@media (prefers-reduced-motion: reduce) {
+  .wg-window *, .wg-poster * { animation:none !important; transition:none !important; }
+}
+
+/* В альбомной ориентации телефона полю нужна вся высота экрана. */
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .wg-window[open] { --rail:clamp(170px,25vw,235px); display:block; }
+  .wg-controls {
+    position:absolute; top:0; right:0; width:var(--rail);
+    padding:4px 8px; justify-content:space-between;
+  }
+  .wg-controls h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .wg-help { margin:0; }
+  .wg { height:100%; grid-template-columns:minmax(0,1fr) var(--rail); grid-template-rows:52px auto minmax(0,1fr); }
+  .wg-stage { grid-area:1 / 1 / 4 / 2; }
+  .wg-hud { grid-area:2 / 2; font-size:.8rem; flex-wrap:wrap; justify-content:space-between; gap:9px 5px; padding:14px 9px; }
+  .wg-hud b { font-size:.73rem; }
+  .wg-hud progress { flex-basis:40%; }
+  .wg-coach {
+    grid-area:3 / 2; flex-direction:column; align-items:stretch; justify-content:center;
+    padding:8px 11px; gap:12px; overflow:auto;
+  }
+  .wg-messages { flex:none; font-size:.86rem; }
+  .wg-say:not(.is-on) { display:none; }
+  .wg-assist { width:100%; }
+  .wg.is-final .wg-stage { overflow:visible; }
+  .wg.is-final .wg-card {
+    left:100%; right:auto; width:var(--rail); top:114px; bottom:0; overflow-y:auto;
+    padding:8px; border-radius:0; box-shadow:none; background:var(--milk-light);
+  }
+  .wg.is-final .wg-card h3 { font-size:1.15rem; }
+  .wg.is-final .wg-card .wg-stars { display:none; }
+  .wg.is-final .wg-card p { margin:5px 0 8px; }
+  .wg-card .wg-actions { column-gap:6px; }
+}
