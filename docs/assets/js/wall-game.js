@@ -123,7 +123,7 @@
     Lr.slots = sv('g', null, svg);                                                     // места под блоки
     Lr.top = sv('g', null, svg);                                                       // кровля, купол, крест
     Lr.pallet = sv('g', null, svg);
-    Lr.drag = sv('g', null, svg);
+    Lr.drag = sv('g', { 'class':'wg-moving' }, svg);
     Lr.meter = sv('g', null, svg);
     Lr.fx = sv('g', null, svg);
 
@@ -250,12 +250,15 @@
 
     /* ---------- Раскладка ---------- */
     var portrait = false, view = null, PAL = { x: 0, y: 0 }, UK = 1;   // UK — единиц чертежа в одном пикселе экрана
+    var beamX = -175, beamY, mastX;
     function layout() {
       var r = ui.stage.getBoundingClientRect();
       if (!r.width || !r.height) return;
       portrait = r.width / r.height < 1.05;
-      var box = portrait ? { x: -250, y: -647, w: 1020, h: 1030 } : { x: -285, y: -640, w: 1310, h: 755 };
-      PAL = portrait ? { x: 245, y: 228 } : { x: 840, y: -8 };
+      mastX = portrait ? 735 : 976;
+      beamY = portrait ? -773 : -701;
+      var box = portrait ? { x:-239, y:-930, w:1056, h:1300 } : { x:-270, y:-844, w:1370, h:943 };
+      PAL = portrait ? { x:276, y:225 } : { x:840, y:-8 };
       var w = r.width, h = r.height;
       if (S && S.phase === 'final') {
         // Отводим место для результата, сохраняя всю часовню в кадре.
@@ -266,32 +269,76 @@
       }
       var k = Math.max(box.w / w, box.h / h);
       view = { x: box.x - (w*k - box.w)/2, y: box.y - (h*k - box.h)/2, w:r.width*k, h:r.height*k };
+      // На высоком телефоне используем свободное место между небом и поддоном.
+      if (portrait && S.phase !== 'final') {
+        var extra = Math.max(0, view.h - box.h);
+        PAL.y += Math.min(140, extra*.32);
+        beamY -= Math.round(Math.min(96, extra*.24));
+      }
       UK = k;
+      PAL.y = Math.min(PAL.y,view.y + view.h - 22 - 42*UK);
       svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].map(f1).join(' '));
       drawBg();
       if (S && S.phase !== 'intro' && !S.locked && !S.drag) { renderSlots(); renderRaw(); renderPallet(); updateHint(); }
     }
-    // Башенный кран остаётся за рабочей областью, чтобы не перекрывать подсказки.
+    // Стрела выше креста (y = -596) и доходит до крайнего левого блока.
+    // Высота меняется вместе с доступным пространством над часовней.
     function tower() {
-      var x = portrait ? 719 : 953, span = portrait ? 252 : 406;
-      var rig = sv('g', {transform:'translate(' + x + ' -14)', opacity:.86, stroke:'#a16522', 'stroke-width':3, fill:'none'}, Lr.bg);
-      var net = '', i;
-      for (i = 0; i < 10; i++) net += 'M-17 ' + (-i * 44) + 'l34 -44h-34l34 44';
-      for (i = 0; i < span + 20; i += 44) net += 'M' + (47-i) + ' -446l-22 -22 -22 22';
-      sv('path', {d:net, stroke:'#d59035','stroke-width':3.5}, rig);
-      sv('g', null, rig,
-        '<path d="M-17 0V-446M17 0V-446" stroke="#bc7a2c" stroke-width="8"/>' +
-        '<path d="M-15 0V-446M19 0V-446" stroke="#ffd170" stroke-width="3"/>' +
-        '<path d="M45 -466L-5 -546 -52 -466M-5 -546L-' + (span-10) + ' -466M-5 -546L-' + (span/2) + ' -466" stroke="#71604a" stroke-width="2"/>' +
-        '<path d="M-20 -467L-5 -545 10 -467M-' + span + ' -446H52V-468H-' + span + 'Z" stroke="#c27f28" stroke-width="6"/>' +
-        '<path d="M-' + span + ' -469H52M-' + span + ' -448H52" stroke="#ffd686" stroke-width="3"/>' +
-        '<path d="M-38 0h76v-18h-76zM25 -442h34v42H25z" fill="#746859" stroke="#574837"/>' +
-        '<path d="M-22 -442h-39l-6 28v21h45Z" fill="#e9a23c"/><path d="M-29 -436h-26l-5 24h31Z" fill="#385a60" stroke="none"/>' +
-        '<path d="M-52 -435l-4 18" stroke="#a9c7bf"/>');
-      var hoist = sv('g', {transform:'translate(' + (40-span) + ' -445)', stroke:'#554434','stroke-width':2, 'class':'wg-hook'},rig);
-      sv('g', null, hoist,
-        '<path d="M-6 0v90M6 0v90"/><rect x="-18" y="-3" width="36" height="13" rx="3" fill="#685443"/>' +
-        '<path d="M-11 86h22l-5 16h-12Z" fill="#edae48"/><path d="M0 103v6a7 7 0 1 0 8 7" stroke-width="4"/>');
+      var x = mastX, base = -12, top = beamY - 30, tip = top - 92;
+      var tail = x + (portrait ? 60 : 94);
+      var rig = sv('g', { 'class':'wg-tower', fill:'none', stroke:'#62452a', 'stroke-width':2, 'stroke-linejoin':'round' }, Lr.bg);
+      function line(parent, d, color, size) {
+        sv('path', {d:d,stroke:color,'stroke-width':size},parent);
+      }
+      var steel = '#9b5b20', sun = '#edb450', cable = '#615952';
+      var mast = sv('g',{transform:'translate(' + x + ' 0)'},rig);
+      var i, bracing = '', count = Math.ceil((base-beamY)/44), step = (base-beamY)/count;
+      for (i=0;i<count;i++) {
+        var y = f1(base-i*step);
+        bracing += 'M-17 ' + y + 'l34 -' + f1(step) + 'h-34l34 ' + f1(step);
+      }
+      line(mast,bracing,steel,4.4);
+      line(mast,bracing,sun,2.4);
+      var rails = 'M-18 ' + base + 'V' + beamY + 'M18 ' + base + 'V' + beamY;
+      line(mast,rails,steel,7); line(mast,rails,sun,3.8);
+      sv('path',{d:'M-40 0v-19h80V0ZM-29 -19v-12h58v12Z',fill:'#98846b'},mast);
+      var arm = sv('g',{'class':'wg-arm'},rig);
+      var wires = 'M' + (beamX+24) + ' ' + top + 'L' + x + ' ' + tip + 'L' + (tail-10) + ' ' + top +
+        'M' + f1((beamX+x)/2) + ' ' + top + 'L' + x + ' ' + tip;
+      line(arm,wires,cable,2);
+      var crown = 'M' + (x-28) + ' ' + top + 'L' + x + ' ' + tip + 'L' + (x+24) + ' ' + top;
+      line(arm,crown,steel,7); line(arm,crown,sun,3.5);
+      var jib = 'M' + beamX + ' ' + beamY + 'V' + top + 'H' + tail + 'V' + beamY + 'Z';
+      count = Math.round((tail-beamX)/52); step = (tail-beamX)/count;
+      bracing = 'M' + beamX + ' ' + beamY;
+      for (i=0;i<count;i++) bracing += 'l' + f1(step/2) + ' -30 ' + f1(step/2) + ' 30';
+      line(arm,bracing,steel,4); line(arm,bracing,sun,2.2);
+      line(arm,jib,steel,7); line(arm,jib,sun,3.5);
+      // Кабина, площадка и противовес.
+      var cab = sv('g',{transform:'translate(' + x + ' ' + beamY + ')'},rig);
+      sv('g',null,cab,
+        '<path d="M-31 2H30V24H-31Z" fill="#795332"/><path d="M-72 47h102v9H-72Z" fill="#cb832e"/>' +
+        '<path d="M-21 2H-60l-6 28v17h45Z" fill="#de9832"/><path d="M-28 7h-27l-5 23h32Z" fill="#345461"/>' +
+        '<path d="M-50 9l-5 18" stroke="#a9c7bf"/><path d="M-43 7v23" stroke="#d8913a"/>');
+      sv('rect',{x:tail-35,y:beamY+2,width:35,height:40,rx:2,fill:'#71695d'},rig);
+      line(rig,'M'+(tail-17)+' '+(beamY+2)+'v40','#a49883',3);
+      var parked = sv('g',{'class':'wg-parked'},rig);
+      hoist(parked)(52,beamY+195);
+    }
+    // Каретка движется по стреле вместе с грузом. Если курсор выходит за
+    // пределы стрелы, канат начинается у ближайшего ограничителя.
+    function hoist(parent) {
+      var cart = sv('g',{'class':'wg-trolley',stroke:'#67482a','stroke-width':2},parent,
+        '<rect x="-20" y="-8" width="40" height="17" rx="3" fill="#bc7f38"/><path d="M-14 -7v14M14 -7v14" stroke="#edb450" stroke-width="4"/>');
+      var ropes = sv('path',{'class':'wg-crane__rope'},parent);
+      var hook = sv('g',{stroke:'#614528','stroke-width':2,fill:'none'},parent,
+        '<path d="M-10 -21h20L6 -6H-6Z" fill="#e6a438"/><path d="M-6 -8l7 -12m-1 14 8 -13M0 -6v10a6 6 0 1 0 6 6" stroke-width="3"/>');
+      return function (x,y) {
+        var tx = clamp(x,beamX+22,mastX-24);
+        cart.setAttribute('transform','translate('+f1(tx)+' '+beamY+')');
+        ropes.setAttribute('d','M'+f1(tx-6)+' '+(beamY+9)+'L'+f1(x-6)+' '+f1(y-20)+' M'+f1(tx+6)+' '+(beamY+9)+'L'+f1(x+6)+' '+f1(y-20));
+        hook.setAttribute('transform','translate('+f1(x)+' '+f1(y)+')');
+      };
     }
     function autumnTree(x,y,scale) {
       var tree = sv('g',{transform:'translate(' + x + ' ' + y + ') scale(' + scale + ')',stroke:'none'},Lr.bg);
@@ -301,7 +348,7 @@
       for (var n = 0; n < 21; n++) {
         var a = n * 2.4, r = Math.sqrt(n / 21);
         sv('circle',{cx:52*r*Math.cos(a),cy:-140+67*r*Math.sin(a),r:24-(n%6),
-          fill:['#db852b','#e6a438','#cb752f','#ebae3e','#f2bf57'][n%5]},tree);
+          fill:['#b97d40','#ce9143','#a57044','#c88c48','#dbb262'][n%5]},tree);
       }
     }
     function scenery() {
@@ -342,10 +389,10 @@
     }
     function drawBg() {
       clear(Lr.bg); scenery();
-      var gx0 = view.x - 40, gx1 = view.x + view.w + 40, sx = view.x + 98, sy = view.y + 96;
+      var gx0 = view.x - 40, gx1 = view.x + view.w + 40, sx = view.x + 98, sy = view.y + 62;
       sv('g', null, Lr.bg,
         '<circle cx="' + f1(sx) + '" cy="' + f1(sy) + '" r="30" stroke="#B88A3E"/><g stroke="#C9A35C" stroke-width="1.6"><path d="M' + f1(sx) + ' ' + f1(sy - 44) + 'v-12M' + f1(sx) + ' ' + f1(sy + 44) + 'v12M' + f1(sx - 44) + ' ' + f1(sy) + 'h-12M' + f1(sx + 44) + ' ' + f1(sy) + 'h12"/></g>' +
-        '<path d="M' + f1(view.x + 182) + ' ' + f1(view.y + 90) + 'c30-10 60-10 90 0M' + f1(view.x + view.w * .5) + ' ' + f1(view.y + 50) + 'c26-9 52-9 78 0" stroke="#C9B48E" stroke-width="1.4"/>' +
+        '<path d="M' + f1(view.x + 182) + ' ' + f1(view.y + 90) + 'c30-10 60-10 90 0M' + f1(view.x + view.w * .42) + ' ' + f1(view.y + 34) + 'c26-9 52-9 78 0" stroke="#C9B48E" stroke-width="1.4"/>' +
         '<path d="M' + f1(gx0) + ' 2c' + f1((gx1 - gx0) * .3) + ' 4 ' + f1((gx1 - gx0) * .6) + ' -3 ' + f1(gx1 - gx0) + ' 1"/>' +
         '<g stroke="#7E7A4E" stroke-width="1.4"><path d="M' + f1(gx0 + 60) + ' 12l4-10M' + f1(gx0 + 90) + ' 13l3-9M' + f1(gx1 - 120) + ' 12l4-10M' + f1(gx1 - 80) + ' 13l3-9"/></g>');
     }
@@ -449,7 +496,7 @@
       var txt = ok ? 'ровно ✓' : bits.join(' · ');
       var tw = Math.max(58, txt.length * 7 + 18);
       function safeX(pad) { return clamp(cx, view.x + pad * UK, view.x + view.w - pad * UK); }
-      tag.setAttribute('transform', 'translate(' + f1(safeX(tw/2 + 5)) + ' ' + f1(y+s.h+6*UK) + ') scale(' + UK.toFixed(3) + ')');
+      tag.setAttribute('transform', 'translate(' + f1(safeX(tw/2 + 5)) + ' ' + f1(Math.min(y+s.h+6*UK,view.y+view.h-24*UK)) + ') scale(' + UK.toFixed(3) + ')');
       sv('rect', { x: f1(-tw / 2), y: 0, width: f1(tw), height: 22, rx: 11 }, tag);
       sv('text', { x: 0, y: 15.5, 'text-anchor': 'middle' }, tag).textContent = txt;
       if (gap > .5) sv('path', { d: 'M' + f1(b.x - gap) + ' ' + f1(y + s.h / 2) + 'H' + f1(b.x), 'class': 'wg-gapline' }, Lr.raw);
@@ -593,7 +640,9 @@
         if (piece) {
           var w = piece.w * palScale, hh = C.bh * palScale;
           sv('g', { transform: 'translate(' + f1(-w / 2) + ' ' + f1(-hh - 2) + ')' }, g, blockMarkup(w, hh));
-          S.palHit = { x: PAL.x - w / 2 - 12, y: PAL.y - hh - 14, w: w + 24, h: hh + 28 };
+          // Вокруг мелких деталей оставляем область для касания пальцем.
+          var halfW = Math.max(22*UK,w/2 + 12), halfH = Math.max(22*UK,hh/2 + 14);
+          S.palHit = { x:PAL.x-halfW, y:PAL.y-hh/2-halfH, w:2*halfW, h:2*halfH };
           S.piece = piece;
           g.classList.add('wg-take');
           label.textContent = S.picked ? 'блок выбран' : piece.cut ? 'подрезанный блок' : nx.half ? 'половинка' : 'возьмите блок';
@@ -665,9 +714,11 @@
       var wall = S.phase === 'play', slot = wall && nextSlot(), st = STAGES[S.stage];
       var from = { x: PAL.x, y: PAL.y - (wall ? C.bh / 2 : st.lift) };
       var to = wall ? { x: slot.x + slot.w / 2, y: slot.y + slot.h / 2 } : { x: st.a.ax, y: st.a.ay };
-      var item = sv('g', { 'class': 'wg-held' }, Lr.drag);
+      var load = sv('g',null,Lr.drag);
+      var liftHook = hoist(load);
+      var item = sv('g', { 'class': 'wg-held' }, load);
       var sprite = sv('g', null, item, wall ? blockMarkup(slot.w, slot.h) : st.art());
-      var rope = sv('path', { 'class': 'wg-crane__rope' }, item);
+      var rope = sv('path', { 'class': 'wg-crane__sling' }, item);
       var lift = Math.min(from.y, to.y) - (wall ? 155 : 35);
       clear(Lr.pallet); S.palHit = null; updateHint();
       tween(REDUCED.matches ? 1 : 820, function (eased) {
@@ -678,10 +729,12 @@
         item.setAttribute('transform', 'translate(' + f1(x) + ' ' + f1(y) + ')');
         sprite.setAttribute('transform', wall ? 'translate(' + (-slot.w/2) + ' ' + (-slot.h/2) + ')' :
           'scale(' + size + ') translate(' + (-to.x) + ' ' + (-to.y) + ')');
-        var hook = wall ? -slot.h/2 : -18 * size;
-        rope.setAttribute('d', 'M0 -2400V' + (hook - 42) + 'l-24 42m48 0-24-42');
+        var hook = wall ? -slot.h/2 : -24 * size;
+        var spread = wall ? slot.w*.29 : (st.key === 'cross' ? 5 : 29)*size;
+        liftHook(x,y+hook-54);
+        rope.setAttribute('d', 'M0 ' + (hook-42) + 'l-' + spread + ' 42m' + (spread*2) + ' 0l-' + spread + ' -42');
       }, function () {
-        item.remove(); S.locked = false; S.installing = false;
+        load.remove(); S.locked = false; S.installing = false;
         if (wall) landBlock(slot,slot.x,S.piece); else topPlaced(st);
       });
     }
@@ -725,15 +778,17 @@
         // блок цепляют краном: тележка идёт за рукой, блок висит на стропах и качается
         var cr = sv('g', { 'class': 'wg-crane' }, Lr.drag);
         S.drag = { kind: 'block', piece: pc, target: null, crane: cr,
-          rope: sv('path', { 'class': 'wg-crane__rope' }, cr), slings: sv('path', { 'class': 'wg-crane__sling' }, cr),
-          hook: sv('path', { d: 'M0 -9v6a5 5 0 1 0 6 5', 'class': 'wg-crane__hook' }, cr),
+          liftHook: hoist(cr), slings: sv('path', { 'class': 'wg-crane__sling' }, cr),
           el: sv('g', { 'class': 'wg-held' }, cr, blockMarkup(pc.w, C.bh)),
           off: C.sling + C.bh / 2 + (e.pointerType === 'mouse' ? 0 : 70 * UK),
           px: wp.x, py: wp.y, tx: wp.x, hy: wp.y - C.sling - C.bh / 2, th: 0, om: 0, vs: 0, vp: 0, lx: wp.x, ly: wp.y, vx: 0, vy: 0, bumpT: 0, lifted: false };
         kick();
       } else {
         var st = STAGES[S.stage];
-        S.drag = { kind: 'top', st: st, el: sv('g', { 'class': 'wg-held' }, Lr.drag, st.art()) };
+        var upper = sv('g', null, Lr.drag);
+        S.drag = { kind:'top', st:st, el:upper, liftHook:hoist(upper),
+          sling:sv('path',{'class':'wg-crane__sling'},upper),
+          detail:sv('g',{'class':'wg-held'},upper,st.art()) };
       }
       sfx.knock();
       root.classList.add('is-lifting'); updateHint(); moveDrag(wp);
@@ -743,7 +798,12 @@
       if (d.kind === 'block') { d.px = wp.x; d.py = wp.y; return; }
       else {
         var dx = wp.x - d.st.a.ax, dy = wp.y - d.st.a.ay, near = nearTop(wp,d.st);
-        d.el.setAttribute('transform', 'translate(' + f1(near ? dx * .25 : dx) + ' ' + f1(near ? dy * .25 : dy) + ')');
+        if (near) { dx *= .25; dy *= .25; }
+        dy = Math.max(dy, beamY + 120 - d.st.a.ay);
+        var x = d.st.a.ax + dx, y = d.st.a.ay + dy, spread = d.st.key === 'cross' ? 5 : 29;
+        d.liftHook(x,y-78);
+        d.sling.setAttribute('d','M'+f1(x)+' '+f1(y-66)+'l-'+spread+' 42m'+(spread*2)+' 0l-'+spread+' -42');
+        d.detail.setAttribute('transform', 'translate(' + f1(dx) + ' ' + f1(dy) + ')');
         Lr.slots.classList.toggle('is-near', near);
       }
     }
@@ -985,7 +1045,7 @@
       var k = Math.min(1, dt * 9), ntx = lerp(d.tx, d.px, k);
       var v = (ntx - d.tx) / dt; d.vs += (v - d.vs) * Math.min(1, dt * 12);
       var ax = clamp((d.vs - d.vp) / dt, -8000, 8000); d.vp = d.vs; d.tx = ntx;
-      var want = d.py - d.off, maxDown = C.winch * dt;
+      var want = Math.max(beamY+45, d.py - d.off), maxDown = C.winch * dt;
       d.hy = want > d.hy ? Math.min(want, d.hy + maxDown) : lerp(d.hy, want, Math.min(1, dt * 12));
       // ветер (сложный режим): порывы раскачивают блок
       S.windT = (S.windT || 0) + dt;
@@ -1035,9 +1095,8 @@
       d.left = left; d.bottom = bottom;
       if (tg !== d.target || !d.zoneDrawn) { d.target = tg; d.zoneDrawn = true; renderSlots(); }
       // рисуем: трос до крюка, стропы, блок с наклоном по качке
-      var vtop = view ? view.y - 20 : -800, rot = d.th * 57.3 * .5;
-      d.rope.setAttribute('d', 'M' + f1(d.tx) + ' ' + f1(vtop) + 'V' + f1(d.hy));
-      d.hook.setAttribute('transform', 'translate(' + f1(d.tx) + ' ' + f1(d.hy + 6) + ')');
+      var rot = d.th * 57.3 * .5;
+      d.liftHook(d.tx,d.hy);
       var c = Math.cos(rot / 57.3), sn = Math.sin(rot / 57.3);
       function pt(px, py) { return f1(cx + (px - bw / 2) * c - py * sn) + ' ' + f1(top + (px - bw / 2) * sn + py * c); }
       d.slings.setAttribute('d', 'M' + f1(d.tx) + ' ' + f1(d.hy + 12) + 'L' + pt(bw * .15, 0) + 'M' + f1(d.tx) + ' ' + f1(d.hy + 12) + 'L' + pt(bw * .85, 0));
