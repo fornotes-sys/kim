@@ -24,30 +24,6 @@
     show(0);
   });
 
-  const book = one('[data-chronicle]');
-  if (book) {
-    const modes = book.querySelector('.mode');
-    function switchMode(list) {
-      book.classList.toggle('as-list',list);
-      modes.querySelectorAll('button').forEach(b => {
-        b.setAttribute('aria-pressed',String((b.dataset.mode === 'list') === list));
-      });
-    }
-    modes.hidden = false;
-    switchMode(new URLSearchParams(location.search).get('view') === 'list');
-    modes.addEventListener('click', e => {
-      const mode = e.target.dataset.mode;
-      if (!mode) return;
-      switchMode(mode === 'list');
-      try {
-        const url = new URL(location.href);
-        if (mode === 'list') url.searchParams.set('view',mode);
-        else url.searchParams.delete('view');
-        history.replaceState(null,'',url);
-      } catch (_) { /* A local preview may prohibit history changes. */ }
-    });
-  }
-
   document.querySelectorAll('[data-work] details').forEach(item => {
     const a = document.createElement('a');
     a.href = 'mailto:hram-km-pv@yandex.ru?subject=' + encodeURIComponent('Помощь приходу. ' + item.querySelector('summary').textContent);

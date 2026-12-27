@@ -3,21 +3,12 @@
   const page = document.querySelector('.ev');
   if (!page) return;
 
-  const switcher = page.querySelector('.ev-view');
   const dialog = document.querySelector('.ev-photo');
   const stories = Array.from(page.querySelectorAll('.ev-story'));
   let current = -1;
   let pushed = false;
-  function setView(view) {
-    page.classList.toggle('ev-feed', view === 'feed');
-    switcher.querySelectorAll('button').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.evView === view));
-    });
-  }
   function changeAddress(hash, push) {
     const url = new URL(location.href);
-    if (page.classList.contains('ev-feed')) url.searchParams.set('view', 'feed');
-    else url.searchParams.delete('view');
     url.hash = hash;
     try {
       if (push) history.pushState({ evPhoto: true }, '', url.href);
@@ -28,13 +19,6 @@
       return false;
     }
   }
-  switcher.hidden = false;
-  switcher.querySelectorAll('button').forEach(button => {
-    button.addEventListener('click', () => {
-      setView(button.dataset.evView);
-      changeAddress('', false);
-    });
-  });
   function show(index) {
     current = (index + stories.length) % stories.length;
     const story = stories[current];
@@ -57,7 +41,6 @@
     pushed = false;
   }
   function sync() {
-    setView(new URLSearchParams(location.search).get('view') === 'feed' || location.hash === '#feed' ? 'feed' : 'album');
     const index = stories.findIndex(item => '#' + item.id === location.hash);
     if (index >= 0 && dialog.showModal) {
       show(index);
