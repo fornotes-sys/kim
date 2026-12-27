@@ -3,12 +3,9 @@
   'use strict';
 
   /* ---------------------------------------------------------------
-     Сбор средств. Пока смета не утверждена, показываются цифры-пример
-     из макета с пометкой «пример». Когда появятся настоящие данные:
-       collected: <собрано, ₽>, goal: <цель, ₽>, isExample: false
-     Чтобы скрыть цифры совсем: collected: null, goal: null
+     Суммы публикуются только после сверки со сметой.
      --------------------------------------------------------------- */
-  var FUNDRAISING = { collected: 4850000, goal: 13000000, isExample: true };
+  var FUNDRAISING = { collected: null, goal: null, isExample: false };
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -25,16 +22,13 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, 3400);
   }
-  $$('[data-soon]').forEach(function (a) {
-    a.addEventListener('click', function (e) { e.preventDefault(); toast('Этот раздел готовится и скоро появится на сайте'); });
-  });
-
   /* ---------- Модальные окна ---------- */
   var lastFocus = null;
   function openModal(name) {
     var m = $('#modal-' + name);
     if (!m) return;
-    lastFocus = document.activeElement;
+    lastFocus = document.activeElement === document.body || (menu && menu.contains(document.activeElement))
+      ? openBtn : document.activeElement;
     m.hidden = false;
     document.body.style.overflow = 'hidden';
     var f = $('input, select, button:not([data-modal-close])', m) || $('[data-modal-close]', m);
@@ -67,7 +61,16 @@
     el.addEventListener('click', function () { if (!el.hasAttribute('data-modal-open')) setMenu(false); });
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
+    var panel = $('.modal:not([hidden]), #mobile-menu:not([hidden])');
+    if (!panel) return;
+    if (e.key === 'Tab') {
+      var items = $$('a[href],button:not(:disabled),input,select,textarea,[tabindex="0"]', panel)
+        .filter(function (el) { return el.tabIndex >= 0 && el.getClientRects().length; });
+      var first = items[0], last = items[items.length - 1];
+      if (first && e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (first && !e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    if (e.key !== 'Escape' || panel.querySelector('.ps.is-open')) return;
     closeModals();
     if (menu && !menu.hidden) setMenu(false);
   });
@@ -99,7 +102,7 @@
     if (!raw) return;
     var data;
     try { data = JSON.parse(raw.textContent); } catch (e) { return; }
-    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var today = parseIso(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date()));
     var key = iso(today);
     var os = oldStyle(today);
 
@@ -118,9 +121,12 @@
       var fd = parseIso(upcoming.date);
       setText('[data-cal-feast]', upcoming.title);
       setText('[data-cal-feast-date]', iso(fd) === key ? 'Сегодня' : fd.getDate() + ' ' + MONTHS_GEN[fd.getMonth()]);
+    } else {
+      setText('[data-cal-feast]', 'Открыть месяц в календаре');
+      setText('[data-cal-feast-date]', '');
     }
     var link = $('[data-cal-link]');
-    if (link) link.href = 'https://azbyka.ru/days/' + key;
+    if (link) link.href = 'calendar.html?date=' + key;
   })();
 
   /* ---------- Прогресс сбора ---------- */
@@ -164,19 +170,6 @@
       if (!v || v < 100) { amountInput.focus(); toast('Укажите сумму от 100 ₽'); return; }
       closeModals();
       toast('Платёж не создан: онлайн-оплата пока не подключена');
-    });
-  }
-
-  /* ---------- Фотолента событий ---------- */
-  var track = $('[data-events-track]');
-  var evNext = $('[data-events-next]');
-  if (track && evNext) {
-    evNext.addEventListener('click', function () {
-      if (track.scrollWidth <= track.clientWidth + 4) { toast('Раздел событий готовится и скоро появится на сайте'); return; }
-      var card = track.querySelector('.event-card');
-      var step = card ? card.getBoundingClientRect().width + 8 : 240;
-      var atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
-      track.scrollTo({ left: atEnd ? 0 : track.scrollLeft + step, behavior: 'smooth' });
     });
   }
 
@@ -240,7 +233,7 @@
       status.hidden = false;
       if (!text) { status.textContent = 'Напишите вопрос.'; $('#q-text').focus(); return; }
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = 'Проверьте адрес почты.'; $('#q-email').focus(); return; }
-      status.textContent = 'Приём вопросов через сайт пока не подключён, вопрос не отправлен. Задать его можно священнику в приходе.';
+      status.textContent = 'Вопрос заполнен. Передайте его настоятелю лично по ссылке в описании. Сайт ничего не отправил.';
     });
   }
 
@@ -250,8 +243,7 @@
     volForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!$('#vol-contact').value.trim()) { $('#vol-contact').focus(); toast('Оставьте телефон или почту для связи'); return; }
-      closeModals();
-      toast('Заявка не отправлена: приём через сайт пока не подключён');
+      toast('Предложение можно передать по телефону или по почте. Заявка не отправлена.');
     });
   }
 
