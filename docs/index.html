@@ -6,7 +6,7 @@
 <title>Храм Кирилла и Мефодия на Пулковских высотах</title>
 <meta name="description" content="Приход строящегося храма святых равноапостольных Кирилла и Мефодия, учителей Словенских, на Пулковских высотах в Санкт-Петербурге.">
 <meta name="theme-color" content="#F3EBDD">
-<link rel="icon" type="image/png" href="assets/img/emblem-small.webp">
+<link rel="icon" type="image/webp" href="assets/img/emblem-small.webp">
 <meta property="og:title" content="Храм Кирилла и Мефодия на Пулковских высотах">
 <meta property="og:description" content="Храм, который строится сердцами.">
 <meta property="og:image" content="assets/img/hero.webp">
@@ -42,6 +42,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
 <link rel="stylesheet" href="assets/css/styles.css">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261117b">
+<link rel="stylesheet" href="assets/css/parish.css">
 </head>
 <body>
 
@@ -51,7 +52,7 @@
   <symbol id="i-next" viewBox="0 0 18 18"><path d="M7 3.5 12.5 9 7 14.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-burger" viewBox="0 0 28 28"><path d="M4 8h20M4 14h20M4 20h20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
   <symbol id="i-close" viewBox="0 0 26 26"><path d="M6 6l14 14M20 6 6 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-play" viewBox="0 0 14 14"><path d="M2.5 1.5v11L12 7z" fill="currentColor"/></symbol>
+  <symbol id="i-images" viewBox="0 0 14 14"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><rect x="1" y="2" width="12" height="10" rx="1.3"/><circle cx="4.7" cy="5.3" r="1"/><path d="m1 10 3-2 2 1 3.5-3.5L13 9"/></g></symbol>
   <symbol id="i-meal" viewBox="0 0 34 34"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v10a3.2 3.2 0 0 0 6.4 0V4M12.2 4v26"/><path d="M12.2 4v9M24.5 30V4c-3.2 2-4.6 6-4.6 11.4h4.6"/></g></symbol>
   <symbol id="i-church" viewBox="0 0 34 34"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M17 2v5M15 4h4"/><path d="M12 13a5 5 0 0 1 10 0"/><path d="M11 13h12v18H11z"/><path d="M8 31V18h3M26 31V18h-3M6 31h22"/><path d="M15 31v-5a2 2 0 0 1 4 0v5"/></g></symbol>
   <symbol id="i-cross" viewBox="0 0 40 64"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 3v58M12 12h16M5 23h30M12 39l16 6"/><circle cx="20" cy="23" r="3"/><path d="M20 3l-2.5 3M20 3l2.5 3M5 23l3-2.5M5 23l3 2.5M35 23l-3-2.5M35 23l-3 2.5M20 61l-2.5-3M20 61l2.5-3"/></g></symbol>
@@ -79,13 +80,13 @@
     </a>
     <nav class="nav" aria-label="Основное меню">
       <ul class="nav__list">
-        <li><a href="#chronicle"><span class="cap">О</span> храме</a></li>
-        <li><a href="#saints"><span class="cap">С</span>вятые</a></li>
-        <li><a href="#calendar"><span class="cap">К</span>алендарь</a></li>
-        <li><a href="#events"><span class="cap">С</span>обытия</a></li>
-        <li><a href="#merch"><span class="cap">М</span>ерч</a></li>
-        <li><a href="#help"><span class="cap">К</span>ак помочь</a></li>
-        <li><a href="#contacts"><span class="cap">К</span>онтакты</a></li>
+        <li><a href="about.html"><span class="cap">О</span> храме</a></li>
+        <li><a href="saints.html"><span class="cap">С</span>вятые</a></li>
+        <li><a href="calendar.html"><span class="cap">К</span>алендарь</a></li>
+        <li><a href="events.html"><span class="cap">С</span>обытия</a></li>
+        <li><a href="merch.html"><span class="cap">М</span>ерч</a></li>
+        <li><a href="help.html"><span class="cap">К</span>ак помочь</a></li>
+        <li><a href="contacts.html"><span class="cap">К</span>онтакты</a></li>
       </ul>
     </nav>
     <div class="header-actions">
@@ -119,10 +120,10 @@
       <p class="hero__text">Создаём приход во имя святых равноапостольных Кирилла и Мефодия на Пулковских высотах — место для молитвы, веры, просвещения и добрых дел.</p>
       <div class="hero__actions">
         <button class="btn btn--gold" type="button" data-modal-open="donate">Поддержать строительство <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-        <button class="play-link" type="button" data-modal-open="video">
-          <span class="play-link__icon"><svg aria-hidden="true"><use href="#i-play"/></svg></span>
-          <span>Смотреть<br>видео о проекте</span>
-        </button>
+        <a class="play-link" href="about.html#project">
+          <span class="play-link__icon"><svg aria-hidden="true"><use href="#i-images"/></svg></span>
+          <span>Смотреть<br>проект храма</span>
+        </a>
       </div>
     </div>
   </div>
@@ -165,7 +166,7 @@
       </span>
     </div>
     <div class="cal-cell cal-open">
-      <a href="https://azbyka.ru/days/" target="_blank" rel="noopener" data-cal-link>Открыть <br>календарь <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a href="calendar.html" data-cal-link>Открыть <br>календарь <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
   </div>
 </section>
@@ -183,7 +184,7 @@
       <h2 id="saints-title">Святые<br>Кирилл и Мефодий</h2>
       <p class="text text--light">Равноапостольные просветители славян, создатели славянской письменности, учители веры, культуры и единства народов.</p>
       <p class="slav" style="font-size: clamp(1.5rem, 2.2vw, 2rem); color: var(--gold-light); line-height: 1.1">Въ началѣ бѣ Слово</p>
-      <a class="link-arrow link-arrow--light" href="#" data-soon>Узнать больше <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="link-arrow link-arrow--light" href="saints.html">Узнать больше <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
   </div>
 </section>
@@ -194,8 +195,8 @@
     <div class="prayer__copy">
       <span class="eyebrow">Подать записку</span>
       <h2 id="prayer-title">Молитва всегда рядом</h2>
-      <p class="text">Помолимся о вас и ваших близких на ближайшей Литургии. В одну записку — до 25 имён: полностью, в родительном падеже, в церковном написании («Иоанна», «Марии»). Детей до 7 лет пишут «младенца», до 15 — «отрока» или «отроковицы».</p>
-      <a class="link-arrow" href="#" data-soon>Попросить молитвы общины <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <p class="text">Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт. В одну записку — до 25 имён: полностью, в родительном падеже, в церковном написании («Иоанна», «Марии»). Детей до 7 лет пишут «младенца», до 15 — «отрока» или «отроковицы».</p>
+      <a class="link-arrow" href="prayer.html">Попросить молитвы общины <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
 
     <div class="note-switch" role="tablist" aria-label="Какую записку подать" data-note-switch>
@@ -203,7 +204,7 @@
       <button type="button" role="tab" aria-selected="false" aria-controls="note-repose-form" data-note-tab="1" tabindex="-1">Об упокоении</button>
     </div>
     <div class="prayer__notes" data-note-track>
-      <form class="note-form" id="note-health-form" data-note-form="health" novalidate aria-labelledby="note-health-title">
+      <form method="dialog" class="note-form" id="note-health-form" data-note-form="health" novalidate aria-labelledby="note-health-title">
         <div class="note-form__paper">
         <div class="note-form__head">
           <img class="note-form__seal" src="assets/img/seal-red.webp" loading="lazy" decoding="async" width="104" height="97" alt="">
@@ -226,10 +227,10 @@
         </div>
         <span class="note-form__rule note-form__rule--bottom" aria-hidden="true"></span>
         </div>
-        <button class="btn btn--gold" type="submit">Подать записку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button class="btn btn--gold" type="submit">Проверить записку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         <p class="note-form__status" data-note-status role="status" hidden></p>
       </form>
-      <form class="note-form note-form--repose" id="note-repose-form" data-note-form="repose" novalidate aria-labelledby="note-repose-title">
+      <form method="dialog" class="note-form note-form--repose" id="note-repose-form" data-note-form="repose" novalidate aria-labelledby="note-repose-title">
         <div class="note-form__paper">
         <div class="note-form__head">
           <img class="note-form__seal" src="assets/img/seal-dark.webp" loading="lazy" decoding="async" width="104" height="97" alt="">
@@ -252,7 +253,7 @@
         </div>
         <span class="note-form__rule note-form__rule--bottom" aria-hidden="true"></span>
         </div>
-        <button class="btn btn--dark" type="submit">Подать записку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button class="btn btn--dark" type="submit">Проверить записку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         <p class="note-form__status" data-note-status role="status" hidden></p>
       </form>
     </div>
@@ -267,8 +268,8 @@
       <h2 id="place-title">Пулковские <br>высоты</h2>
       <p class="text">Место с особой историей и духовным значением. От рубежа обороны Ленинграда до символа мира и возрождения. Здесь, на этой земле, будет воздвигнут храм — как благодарность за жизнь, мир и будущее.</p>
       <div class="place__actions">
-        <a class="btn btn--gold btn--small" href="https://yandex.ru/maps/?text=%D0%9F%D1%83%D0%BB%D0%BA%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B5%20%D0%B2%D1%8B%D1%81%D0%BE%D1%82%D1%8B%2C%20%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3" target="_blank" rel="noopener">Как добраться <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <a class="link-arrow" href="#" data-soon>Подробнее об истории <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn--gold btn--small" href="contacts.html#route">Как добраться <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="link-arrow" href="place.html">Подробнее об истории <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
     <figure class="media place__media">
@@ -285,15 +286,14 @@
         <span class="eyebrow">Летопись прихода</span>
         <h2 id="chronicle-title">От креста к храму</h2>
       </div>
-      <a class="link-arrow" href="#" data-soon>Вся история прихода <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="link-arrow" href="chronicle.html">Вся история прихода <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
-    <!-- TODO: подставить подтверждённые даты -->
     <ol class="timeline">
-      <li><span class="timeline__date">[дата]</span><h3>Поклонный крест</h3><p>На месте будущего храма установлен крест.</p></li>
-      <li><span class="timeline__date">[дата]</span><h3>Первые молебны</h3><p>У креста начала собираться община.</p></li>
-      <li><span class="timeline__date">[дата]</span><h3>Проект часовни и храма</h3><p>Готовы визуализации в византийской традиции.</p></li>
-      <li class="is-future"><span class="timeline__date">Впереди</span><h3>Часовня</h3><p>Первое место постоянной молитвы.</p></li>
-      <li class="is-future"><span class="timeline__date">Впереди</span><h3>Храм</h3><p>Храм святых Кирилла и Мефодия.</p></li>
+      <li><span class="timeline__date">Начало</span><h3><a class="path-link" href="chronicle.html#cross">Поклонный крест</a></h3><p>На месте будущего храма установлен крест.</p></li>
+      <li><span class="timeline__date">Община</span><h3><a class="path-link" href="chronicle.html#services">Первые молебны</a></h3><p>У креста начала собираться община.</p></li>
+      <li><span class="timeline__date">Замысел</span><h3><a class="path-link" href="about.html#project">Проект прихода</a></h3><p>Готовы визуализации в византийской традиции.</p></li>
+      <li class="is-future"><span class="timeline__date">Впереди</span><h3><a class="path-link" href="build.html#temporary">Временный храм</a></h3><p>Первое место постоянной молитвы.</p></li>
+      <li class="is-future"><span class="timeline__date">Впереди</span><h3><a class="path-link" href="build.html#temple">Храм</a></h3><p>Храм святых Кирилла и Мефодия.</p></li>
     </ol>
   </div>
 </section>
@@ -302,18 +302,18 @@
 <section class="build" id="build" aria-labelledby="build-title">
   <div class="build__grid">
     <figure class="media build__media">
-      <img src="assets/img/chapel-build.svg" width="790" height="430" alt="Иллюстрация: строится деревянная временная часовня — сруб, стропила, леса, купол с крестом ждёт на земле, рядом поклонный крест" loading="lazy" decoding="async">
+      <img src="assets/img/chapel-render.jpg" width="900" height="599" alt="Предварительный эскиз временного храма у поклонного креста" loading="lazy" decoding="async">
     </figure>
     <div class="build__copy">
       <span class="eyebrow">Строительство</span>
       <h2 id="build-title">Строим<br>вместе</h2>
-      <p class="text">Первый этап — временная деревянная часовня у поклонного креста. В ней начнутся регулярные богослужения, пока строится каменный храм. Здесь можно следить за ходом работ и принять посильное участие.</p>
-      <a class="link-arrow" href="#" data-soon>Ход строительства <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <p class="text">Первый этап — временный храм у поклонного креста. В нём смогут проходить регулярные богослужения, пока строится каменный храм. Здесь можно следить за ходом работ и принять посильное участие.</p>
+      <a class="link-arrow" href="build.html">Ход строительства <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
     <div class="progress-card">
       <span class="progress-card__label">Общий прогресс</span>
       <span class="progress-card__pct" data-fund-pct>—</span>
-      <div class="progress-bar" role="progressbar" aria-label="Собрано от цели" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-fund-bar>
+      <div class="progress-bar" role="progressbar" aria-label="Собрано от цели" aria-valuemin="0" aria-valuemax="100" data-fund-bar>
         <div class="progress-bar__fill" data-fund-fill></div>
       </div>
       <p class="progress-card__sums" data-fund-sums><b>Собрано: уточняется</b><span>Цель появится после утверждения сметы</span></p>
@@ -327,13 +327,13 @@
       <p>Состав этапов, смета и статусы появятся после утверждения проекта. Отчёты будут по каждому этапу.</p>
     </div>
     <ol class="stages__list">
-      <li><b>I</b><span>Временная часовня</span></li>
-      <li><b>II</b><span>Проект храма</span></li>
-      <li><b>III</b><span>Фундамент</span></li>
-      <li><b>IV</b><span>Стены и кровля</span></li>
-      <li><b>V</b><span>Инженерные сети</span></li>
-      <li><b>VI</b><span>Отделка</span></li>
-      <li><b>VII</b><span>Иконы и утварь</span></li>
+      <li><b>I</b><span><a class="path-link" href="build.html#temporary">Временный храм</a></span></li>
+      <li><b>II</b><span><a class="path-link" href="build.html#temple">Проект храма</a></span></li>
+      <li><b>III</b><span><a class="path-link" href="build.html#foundation">Фундамент</a></span></li>
+      <li><b>IV</b><span><a class="path-link" href="build.html#walls">Стены и кровля</a></span></li>
+      <li><b>V</b><span><a class="path-link" href="build.html#systems">Инженерные сети</a></span></li>
+      <li><b>VI</b><span><a class="path-link" href="build.html#finish">Отделка</a></span></li>
+      <li><b>VII</b><span><a class="path-link" href="build.html#icons">Иконы и утварь</a></span></li>
     </ol>
   </div>
 </section>
@@ -345,13 +345,13 @@
       <span class="eyebrow">Фото и события</span>
       <h2 id="events-title">Живая<br>жизнь прихода</h2>
       <p class="text">Молебны, праздники, встречи, волонтёрские проекты и строительные будни. Следите за жизнью прихода в фотографиях и видео.</p>
-      <a class="link-arrow" href="#" data-soon>Смотреть все события <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="link-arrow" href="events.html">Смотреть все события <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
     <div class="events__mosaic">
-      <figure class="event-tile event-tile--wide"><img src="assets/img/event-parish.webp" width="1101" height="720" style="object-position:50% 72%" alt="Прихожане с духовенством машут руками на месте будущего храма" loading="lazy" decoding="async"><figcaption>Встреча прихода на месте храма</figcaption></figure>
-      <figure class="event-tile event-tile--tall"><img src="assets/img/event-rector.webp" width="485" height="720" style="object-position:50% 28%" alt="Настоятель с крестом на молебне под открытым небом" loading="lazy" decoding="async"><figcaption>Молебен под открытым небом</figcaption></figure>
-      <figure class="event-tile"><img src="assets/img/event-choir.webp" width="603" height="720" style="object-position:50% 70%" alt="Хор поёт в поле на Пулковских высотах" loading="lazy" decoding="async"><figcaption>Хор поёт в поле</figcaption></figure>
-      <figure class="event-tile"><img src="assets/img/event-workshop.webp" width="1028" height="720" style="object-position:50% 50%" alt="Детские руки печатают закладку с буквицей на мастер-классе" loading="lazy" decoding="async"><figcaption>Мастер-класс: буквица</figcaption></figure>
+      <figure class="event-tile event-tile--wide"><img src="assets/img/event-parish.webp" width="1101" height="720" style="object-position:50% 72%" alt="Прихожане с духовенством машут руками на месте будущего храма" loading="lazy" decoding="async"><figcaption><a class="path-link" href="events.html#parish">Встреча прихода на месте храма</a></figcaption></figure>
+      <figure class="event-tile event-tile--tall"><img src="assets/img/event-rector.webp" width="485" height="720" style="object-position:50% 28%" alt="Настоятель с крестом на молебне под открытым небом" loading="lazy" decoding="async"><figcaption><a class="path-link" href="events.html#rector">Молебен под открытым небом</a></figcaption></figure>
+      <figure class="event-tile"><img src="assets/img/event-choir.webp" width="603" height="720" style="object-position:50% 70%" alt="Хор поёт в поле на Пулковских высотах" loading="lazy" decoding="async"><figcaption><a class="path-link" href="events.html#choir">Хор поёт в поле</a></figcaption></figure>
+      <figure class="event-tile"><img src="assets/img/event-workshop.webp" width="1028" height="720" style="object-position:50% 50%" alt="Детские руки печатают закладку с буквицей на мастер-классе" loading="lazy" decoding="async"><figcaption><a class="path-link" href="events.html#workshop">Мастер-класс: буквица</a></figcaption></figure>
     </div>
   </div>
 </section>
@@ -363,13 +363,13 @@
     <div class="questions__copy">
       <span class="eyebrow eyebrow--light">Вопросы о вере</span>
       <h2 id="questions-title">Спросите священника</h2>
-      <p class="text text--light">О крещении и венчании, исповеди и причастии, посте и церковной жизни. Ответ можно получить лично или разрешить опубликовать его для всех — без вашего имени.</p>
-      <a class="link-arrow link-arrow--light" href="#" data-soon>Читать ответы <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <p class="text text--light">О крещении и венчании, исповеди и причастии, посте и церковной жизни. Здесь можно составить вопрос. Для личного ответа воспользуйтесь <a href="contacts.html#rector">контактами настоятеля</a>.</p>
+      <a class="link-arrow link-arrow--light" href="questions.html">Читать ответы <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
     <figure class="questions__art questions__art--photo">
       <img src="assets/img/rector.webp" width="800" height="800" alt="Настоятель храма читает акафист под открытым небом на Пулковских высотах" loading="lazy" decoding="async">
     </figure>
-    <form class="q-form" data-q-form novalidate>
+    <form method="dialog" class="q-form" data-q-form novalidate>
       <label class="field" for="q-topic">Тема
         <select id="q-topic" name="topic" data-parchment>
           <option>Крещение</option>
@@ -390,7 +390,7 @@
         <label class="radio"><input type="radio" name="q-visibility" value="private" checked> Только для меня</label>
         <label class="radio"><input type="radio" name="q-visibility" value="public"> Можно опубликовать</label>
       </fieldset>
-      <button class="btn btn--gold" type="submit">Отправить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <button class="btn btn--gold" type="submit">Проверить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       <p class="q-form__status" data-q-status role="status" hidden></p>
     </form>
   </div>
@@ -402,18 +402,19 @@
     <div class="help__copy">
       <span class="eyebrow">Помощь делом</span>
       <h2 id="help-title">Строим не только деньгами</h2>
-      <p class="text">Храм поднимают руки, знания и время прихожан. Предложите свой труд, материалы, технику или профессиональную консультацию — координатор свяжется с вами.</p>
+      <p class="text">Храм поднимают руки, знания и время прихожан. Предложите свой труд, материалы, технику или профессиональную консультацию — свяжитесь с приходом.</p>
       <button class="btn btn--gold" type="button" data-modal-open="volunteer" style="align-self: flex-start">Хочу помочь <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <a class="link-arrow" href="help.html">Выбрать дело <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
     <ol class="help-toc" id="help-toc" data-help-toc>
-      <li><span class="help-toc__n" aria-hidden="true">а҃</span><b>Строительство</b><i aria-hidden="true"></i><span class="help-toc__d">Работы на участке</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">в҃</span><b>Проектирование</b><i aria-hidden="true"></i><span class="help-toc__d">Архитектура, расчёты, надзор</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">г҃</span><b>Электрика</b><i aria-hidden="true"></i><span class="help-toc__d">Монтаж и консультации</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">д҃</span><b>Отопление</b><i aria-hidden="true"></i><span class="help-toc__d">Сантехника и инженерия</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">є҃</span><b>Отделка</b><i aria-hidden="true"></i><span class="help-toc__d">Покраска, роспись, дерево</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">ѕ҃</span><b>Транспорт</b><i aria-hidden="true"></i><span class="help-toc__d">Доставка и логистика</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">з҃</span><b>Материалы</b><i aria-hidden="true"></i><span class="help-toc__d">Передать материалы и технику</span></li>
-      <li><span class="help-toc__n" aria-hidden="true">и҃</span><b>Фото и видео</b><i aria-hidden="true"></i><span class="help-toc__d">Снимать жизнь прихода</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">а҃</span><b><a class="path-link" href="help.html#work">Строительство</a></b><i aria-hidden="true"></i><span class="help-toc__d">Работы на участке</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">в҃</span><b><a class="path-link" href="help.html#design">Проектирование</a></b><i aria-hidden="true"></i><span class="help-toc__d">Архитектура, расчёты, надзор</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">г҃</span><b><a class="path-link" href="help.html#electric">Электрика</a></b><i aria-hidden="true"></i><span class="help-toc__d">Монтаж и консультации</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">д҃</span><b><a class="path-link" href="help.html#heat">Отопление</a></b><i aria-hidden="true"></i><span class="help-toc__d">Сантехника и инженерия</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">є҃</span><b><a class="path-link" href="help.html#finish">Отделка</a></b><i aria-hidden="true"></i><span class="help-toc__d">Покраска, роспись, дерево</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">ѕ҃</span><b><a class="path-link" href="help.html#drive">Транспорт</a></b><i aria-hidden="true"></i><span class="help-toc__d">Доставка и логистика</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">з҃</span><b><a class="path-link" href="help.html#supply">Материалы</a></b><i aria-hidden="true"></i><span class="help-toc__d">Передать материалы и технику</span></li>
+      <li><span class="help-toc__n" aria-hidden="true">и҃</span><b><a class="path-link" href="help.html#photo">Фото и видео</a></b><i aria-hidden="true"></i><span class="help-toc__d">Снимать жизнь прихода</span></li>
     </ol>
     <button class="help__more" type="button" aria-expanded="false" aria-controls="help-toc" data-help-more><span data-help-more-label>Все направления помощи</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
   </div>
@@ -431,6 +432,7 @@
       <div class="mx-head__side">
         <p class="text">Шопер и открытки с девизами прихода. Девизы сложены из слов славянской азбуки, которую дали нам святые Кирилл и Мефодий. Покупая их, вы поддерживаете приход.</p>
         <p class="mx-head__note"><span class="mx-dot" aria-hidden="true"></span>Продажа пока не открыта: цены и способ покупки появятся здесь.</p>
+        <a class="link-arrow" href="merch.html">Рассмотреть коллекцию <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </header>
 
@@ -718,29 +720,26 @@
     </ul>
     <span class="colophon__orn" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 1v18M1 10h18M6 3h8M6 17h8M3 6v8M17 6v8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span>
     <nav class="colophon__nav" aria-label="Меню в подвале">
-      <a href="#chronicle">О храме</a><a href="#saints">Святые</a><a href="#calendar">Календарь</a><a href="#events">События</a><a href="#merch">Мерч</a><a href="#help">Как помочь</a><a href="#prayer">Записки</a>
+      <a href="about.html">О храме</a><a href="saints.html">Святые</a><a href="calendar.html">Календарь</a><a href="events.html">События</a><a href="merch.html">Мерч</a><a href="help.html">Как помочь</a><a href="prayer.html">Записки</a>
+      <a href="chronicle.html">Летопись</a><a href="build.html">Строительство</a><a href="questions.html">Вопросы</a><a href="contacts.html">Контакты</a>
     </nav>
     <div class="colophon__row">
-      <div class="colophon__info"><b>Приход храма Кирилла и Мефодия</b>Санкт-Петербург, Пулковские высоты</div>
-      <!-- TODO: подставить реальные ссылки на сообщества прихода -->
+      <div class="colophon__info"><b>Приход храма Кирилла и Мефодия</b><a href="contacts.html">Санкт-Петербург, Пулковские высоты</a></div>
       <div class="socials">
-      <a href="#" data-soon aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.2c.4 3.6 2 5.6 3.3 6V7h3v3.6c1.3-.1 2.6-1.7 3.1-3.6h2.9c-.4 2.2-2 3.9-3.2 4.6 1.2.6 3 2.1 3.7 4.4h-3.2c-.6-1.6-1.9-2.8-3.3-3V17H12c-5.4 0-8.6-3.7-9-10z" fill="currentColor"/></svg></a>
-      <a href="#" data-soon aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5 2.8 11.4c-.9.4-.9 1.1 0 1.4l4.6 1.4 1.8 5.5c.2.6.5.7 1 .3l2.6-2.2 4.8 3.5c.8.5 1.4.2 1.6-.8L22 5.6c.3-1.2-.4-1.6-1-1.1zM9.6 14l8.5-6.5-6.9 7.4-.3 3.3z" fill="currentColor"/></svg></a>
-      <a href="#" data-soon aria-label="Видео"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2c-.2-.9-.9-1.6-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4c-.9.2-1.6.9-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8c.2.9.9 1.6 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4c.9-.2 1.6-.9 1.8-1.8.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z" fill="currentColor"/></svg></a>
+      <a href="https://vk.ru/club231851953" target="_blank" rel="noopener" aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.2c.4 3.6 2 5.6 3.3 6V7h3v3.6c1.3-.1 2.6-1.7 3.1-3.6h2.9c-.4 2.2-2 3.9-3.2 4.6 1.2.6 3 2.1 3.7 4.4h-3.2c-.6-1.6-1.9-2.8-3.3-3V17H12c-5.4 0-8.6-3.7-9-10z" fill="currentColor"/></svg></a>
+      <a href="https://t.me/hram_kirill_mefodiy" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5 2.8 11.4c-.9.4-.9 1.1 0 1.4l4.6 1.4 1.8 5.5c.2.6.5.7 1 .3l2.6-2.2 4.8 3.5c.8.5 1.4.2 1.6-.8L22 5.6c.3-1.2-.4-1.6-1-1.1zM9.6 14l8.5-6.5-6.9 7.4-.3 3.3z" fill="currentColor"/></svg></a>
     </div>
-      <!-- TODO: подставить подтверждённые контакты прихода -->
-      <div class="colophon__info"><b>Контакты</b>[телефон] · [почта] · Настоятель: [имя]</div>
+      <div class="colophon__info"><b>Контакты</b><a href="tel:+79112758682">+7 911 275-86-82</a> · <a href="mailto:hram-km-pv@yandex.ru">hram-km-pv@yandex.ru</a></div>
     </div>
     <div class="colophon__legal">
       <span>© <span data-year>2026</span> Приход храма святых равноапостольных Кирилла и Мефодия, учителей Словенских · Изображения храма — проектные визуализации</span>
-      <!-- TODO: подставить ссылки на документы прихода -->
-      <span class="colophon__docs"><a href="#" data-soon>Публичная оферта</a><a href="#" data-soon>Политика конфиденциальности</a><a href="#" data-soon>Реквизиты</a></span>
+      <span class="colophon__docs"><a href="documents.html#offer">Публичная оферта</a><a href="documents.html#privacy">Политика конфиденциальности</a><a href="documents.html#details">Реквизиты</a></span>
     </div>
   </div>
 </footer>
 
 <!-- Мобильное меню -->
-<div class="mobile-menu" id="mobile-menu" hidden>
+<div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Разделы сайта" hidden>
   <div class="mobile-menu__top">
     <a class="brand" href="#top" data-menu-close>
       <img src="assets/img/emblem-small.webp" loading="lazy" decoding="async" width="46" height="46" alt="">
@@ -750,17 +749,20 @@
   </div>
   <nav aria-label="Мобильное меню">
     <ul class="mobile-menu__list">
-      <li><a href="#saints" data-menu-close>Святые</a></li>
-      <li><a href="#chronicle" data-menu-close>О храме</a></li>
-      <li><a href="#prayer" data-menu-close>Записки</a></li>
-      <li><a href="#calendar" data-menu-close>Календарь</a></li>
-      <li><a href="#events" data-menu-close>События</a></li>
-      <li><a href="#build" data-menu-close>Строительство</a></li>
-      <li><a href="#chronicle" data-menu-close>Летопись</a></li>
-      <li><a href="#questions" data-menu-close>Вопросы священнику</a></li>
-      <li><a href="#help" data-menu-close>Помощь делом</a></li>
-      <li><a href="#merch" data-menu-close>Мерч</a></li>
-      <li><a href="#contacts" data-menu-close>Контакты</a></li>
+      <li><a href="about.html" data-menu-close>О храме</a></li>
+      <li><a href="saints.html" data-menu-close>Святые</a></li>
+      <li><a href="place.html" data-menu-close>Пулковские высоты</a></li>
+      <li><a href="prayer.html" data-menu-close>Записки</a></li>
+      <li><a href="calendar.html" data-menu-close>Календарь</a></li>
+      <li><a href="calendar.html#schedule" data-menu-close>Богослужения</a></li>
+      <li><a href="events.html" data-menu-close>События</a></li>
+      <li><a href="build.html" data-menu-close>Строительство</a></li>
+      <li><a href="chronicle.html" data-menu-close>Летопись</a></li>
+      <li><a href="questions.html" data-menu-close>Вопросы священнику</a></li>
+      <li><a href="help.html" data-menu-close>Помощь делом</a></li>
+      <li><a href="merch.html" data-menu-close>Мерч</a></li>
+      <li><a href="contacts.html" data-menu-close>Контакты</a></li>
+      <li><a href="documents.html" data-menu-close>Документы</a></li>
     </ul>
   </nav>
   <button class="btn btn--gold" type="button" data-menu-close data-modal-open="donate">Поддержать строительство <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
@@ -768,7 +770,7 @@
 
 <!-- Окно пожертвования (интерфейс; платёжный сервис не подключён) -->
 <div class="modal" id="modal-donate" role="dialog" aria-modal="true" aria-labelledby="donate-title" hidden>
-  <form class="modal__box" data-donate-form novalidate>
+  <form method="dialog" class="modal__box" data-donate-form novalidate>
     <button class="modal__close" type="button" aria-label="Закрыть" data-modal-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     <span class="eyebrow">Поддержать строительство</span>
     <h2 id="donate-title">Внести свой вклад</h2>
@@ -789,13 +791,13 @@
       </select>
     </label>
     <button class="btn btn--gold" type="submit">Продолжить <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-    <p class="modal__note">Онлайн-оплата откроется после подключения платёжного сервиса прихода. Сейчас платёж не создаётся.</p>
+    <p class="modal__note">Онлайн-оплата откроется после подключения платёжного сервиса прихода. Сейчас платёж не создаётся. <a href="build.html#reports">Смета и отчёты</a></p>
   </form>
 </div>
 
 <!-- Окно «Хочу помочь» (отправка не подключена) -->
 <div class="modal" id="modal-volunteer" role="dialog" aria-modal="true" aria-labelledby="volunteer-title" hidden>
-  <form class="modal__box" data-volunteer-form novalidate>
+  <form method="dialog" class="modal__box" data-volunteer-form novalidate>
     <button class="modal__close" type="button" aria-label="Закрыть" data-modal-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     <span class="eyebrow">Помощь делом</span>
     <h2 id="volunteer-title">Хочу помочь</h2>
@@ -811,21 +813,9 @@
     <label class="field" for="vol-text">Коротко о предложении<textarea id="vol-text" name="about" placeholder="Например: электромонтажник, могу по выходным"></textarea></label>
     <label class="field" for="vol-name">Имя<input id="vol-name" name="name" type="text" autocomplete="name"></label>
     <label class="field" for="vol-contact">Телефон или почта<input id="vol-contact" name="contact" type="text" autocomplete="tel"></label>
-    <button class="btn btn--gold" type="submit">Отправить <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-    <p class="modal__note">Приём заявок через сайт пока не подключён: заявка не отправится. Мы соберём только контакт для обратной связи.</p>
+    <button class="btn btn--gold" type="submit">Проверить заявку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <p class="modal__note">Приём заявок через сайт пока не подключён: заявка не отправится. <a href="contacts.html">Связаться с приходом</a></p>
   </form>
-</div>
-
-<!-- Окно видео -->
-<div class="modal" id="modal-video" role="dialog" aria-modal="true" aria-labelledby="video-title" hidden>
-  <div class="modal__box">
-    <button class="modal__close" type="button" aria-label="Закрыть" data-modal-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-    <span class="eyebrow">Видео о проекте</span>
-    <h2 id="video-title">Будущий храм</h2>
-    <!-- TODO: вставить ссылку или плеер VK Видео / Rutube / YouTube -->
-    <div class="video-slot"><svg aria-hidden="true"><use href="#i-play"/></svg></div>
-    <p class="modal__note">Видеопрезентация проекта появится здесь.</p>
-  </div>
 </div>
 
 <div class="toast" data-toast role="status" hidden></div>
@@ -846,7 +836,8 @@
     { "date": "2026-12-19", "title": "Святителя Николая Чудотворца" },
     { "date": "2027-01-07", "title": "Рождество Христово" },
     { "date": "2027-01-19", "title": "Крещение Господне" },
-    { "date": "2027-02-15", "title": "Сретение Господне" }
+    { "date": "2027-02-15", "title": "Сретение Господне" },
+    { "date": "2027-05-24", "title": "Святые равноапостольные Кирилл и Мефодий" }
   ]
 }
 </script>
