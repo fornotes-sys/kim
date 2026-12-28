@@ -5,7 +5,8 @@ import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
 import {moscow,supply} from './readings.mjs'
-import {portal} from './portal.mjs'
+import {upcoming,visitRoutes} from './visit.mjs'
+import {portal,pilotPreview} from './portal.mjs'
 import {articles} from './articles.mjs'
 import {worship,today} from './worship.mjs'
 import {mailSettings} from './mail-settings.mjs'
@@ -174,6 +175,16 @@ admin.post('/notes/worship',(req,res)=>{
 })
 series({admin,staff,db})
 const editorial=articles(db,check)
+visitRoutes(admin,get,save,check)
+admin.get('/articles/pilot/:id',(req,res)=>{
+ if(!staff.view('articles',req.user).can('articles'))return res.sendStatus(403)
+ const id=req.params.id
+ if(!/^(0[1-9]|1[012])$/.test(id))return res.sendStatus(404)
+ const view=editorial.view({})
+ const doc=[...view.rows,...view.missing].find(a=>a.id===id)
+ if(!doc)return res.sendStatus(404)
+ res.set({'Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}).send(pilotPreview(doc,editorial.render))
+})
 function checkReadings(){
  const day=moscow()
  if(get('readingAlert').date===day||!get('routes').readings?.length)return
@@ -224,7 +235,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
@@ -322,7 +333,7 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[])
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar'].includes(page)?get('visit').rows||[]:[])
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
