@@ -1,0 +1,36 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<% if(!preview){ %><link rel="canonical" href="<%=canonical%>"><% } %>
+<meta name="robots" content="noindex,nofollow">
+<title><%=r.title%> · Кирилл и Мефодий</title>
+<link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/issue.css">
+<script defer src="/reader.js"></script></head>
+<body class="edition">
+<main>
+<nav><a href="<%=preview?'/admin/articles/series?id='+r.id:'/materials/'%>">← <%=preview?'Вернуться к редактуре':'Материалы прихода'%></a></nav>
+<article class="issue issue-<%=r.id[0]%>">
+<% if(preview){ %><strong class="stamp">Для проверки · <%=r.id%> · версия <%=r.rev+1%></strong><% } %>
+<header><p><%=r.series%> · <%=r.format%></p><h1><%=r.title%></h1>
+<% if(r.reading){ %><p><%=r.reading%></p><% } %></header>
+<div data-narration>
+<% for(const part of parts){ %>
+<% if(part.heading){ %><h2><%=part.text%></h2>
+<% }else{ %><p><%=part.text%></p><% }} %>
+</div>
+<% if(r.id.startsWith('G')){ %><div class="paper">Место для рисунка</div><% } %>
+<footer>Приход святых Кирилла и Мефодия на Пулковских высотах</footer>
+</article>
+<% if(!preview){ %>
+<nav><% if(next){ %><a href="/materials/?edition=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
+<a href="/#questions">Задать вопрос священнику</a>
+<% if(news){ %><a href="/#newsletter">Выбрать письма прихода</a><% } %></nav>
+<% if(thanks){ %><p role="status">Спасибо, редакция учтёт ваш ответ.</p><% }else{ %>
+<details><summary>Взрослым читателям · помочь редакции</summary>
+<form method="post" action="/materials/feedback">
+<input type="hidden" name="edition" value="<%=r.id%>">
+<p>Сохраним только день, вид выпуска и выбранный ответ. Почта и имя не нужны.</p>
+<label><input required name="adult" type="checkbox" value="yes"> Мне исполнилось 18 лет</label>
+<button name="answer" value="useful">Пригодилось</button>
+<button name="answer" value="continue">Хочу продолжение</button>
+<button name="answer" value="difficult">Было неудобно</button></form></details><% }} %>
+</main></body></html>

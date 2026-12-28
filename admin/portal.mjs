@@ -37,7 +37,7 @@ function shell(original){
  })
  return $
 }
-export function portal({app,origin,editorial,answers=()=>[],reports=()=>({}),pageHTML,indexable,player=()=>''}){
+export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],reports=()=>({}),pageHTML,indexable,player=()=>''}){
  app.get('/readings.css',(req,res)=>res.sendFile(join(import.meta.dirname,'readings.css')))
  app.get('/kalendar/evangelie/',(req,res)=>res.redirect(302,'/calendar.html'+(validDay(req.query.date)?'?date='+req.query.date:'')+'#gospel'))
  const enabled=res=>typeof indexable==='function'?indexable(res):indexable===true
@@ -120,7 +120,7 @@ export function portal({app,origin,editorial,answers=()=>[],reports=()=>({}),pag
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(title))
-  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,topics,thanks:req.query.thanks==='1',
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
    replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
    groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))

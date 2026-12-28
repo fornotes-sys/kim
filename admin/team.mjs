@@ -1,5 +1,4 @@
-import express from 'express'
-import {rateLimit} from 'express-rate-limit'
+import {newsletter} from './newsletter.mjs'
 import {scryptSync,timingSafeEqual} from 'node:crypto'
 import {names} from './site.mjs'
 const roles={admin:'Администратор',staff:'Сотрудник'}
@@ -11,18 +10,18 @@ const grants={
  build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
  questions:{replyQuestions:'Брать в работу и отвечать по почте',draftQuestions:'Готовить публичный текст',reviewQuestions:'Согласовывать ответы',publishQuestions:'Публиковать и снимать ответы'},
  notes:{worship:'Подготовка к богослужению и отметки',retry:'Повторять отправку'},log:{},
- contacts:{exportCSV:'Выгружать CSV',removeContact:'Удалять контакты'},
+ contacts:{sendBulletin:'Готовить и отправлять письма подписчикам',exportCSV:'Выгружать CSV',removeContact:'Удалять контакты'},
  routes:{editRoutes:'Настраивать получателей'},
  bank:{checkBank:'Проверять статус платежа',editBank:'Менять и отключать терминал'},
  metrics:{editMetrics:'Менять счётчики'},backups:{snapshot:'Создавать копии'}
 }
 const edits={merch:'editMerch',events:'editEvents',build:'editBuild',notes:'retry',contacts:'removeContact',routes:'editRoutes',bank:'editBank',metrics:'editMetrics',backups:'snapshot'}
 const legacy={watch:['log'],editor:['merch','editMerch','events','editEvents','build','editBuild','fund','log'],clerk:['notes','retry','log']}
-const events={question:'Новый вопрос священнику',letter:'Новое письмо прихожанина',readings:'Запас чтений или бесед меньше семи дней',note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
+const events={mailingError:'Не подтверждена отправка письма подписчику',overload:'Повышенная нагрузка на сервер',bulletin:'Выпуск рассылки',question:'Новый вопрос священнику',letter:'Новое письмо прихожанина',readings:'Запас чтений или бесед меньше семи дней',note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
 const sources={index:'Главная',prayer:'Молитва',merch:'Мерч',events:'Фотогалерея',build:'Строительство',other:'Другие страницы'}
 const address=v=>typeof v==='string'&&v.length<=254&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
 const derive=(v,s)=>scryptSync(v,s,64,{N:32768,maxmem:67108864})
-export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save}){
+export function team({app,admin,db,file,mail,check,encrypt,decrypt,token,origin,hash,get,save}){
  db.exec(`CREATE TABLE IF NOT EXISTS staff(email TEXT PRIMARY KEY,role TEXT,salt TEXT,digest BLOB,version TEXT);
  CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY,stamp INTEGER,kind TEXT,actor TEXT,status TEXT);
  CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY,email TEXT,source TEXT,requested INTEGER,confirmed INTEGER,code TEXT,stop TEXT)`)
@@ -65,7 +64,7 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
   if(section==='users'||section==='routes')data.users=all('SELECT email,role,permissions FROM staff ORDER BY email').map(r=>({...r,permissions:JSON.parse(r.permissions)}))
   if(section==='routes')data.routes=get('routes')
   if(section==='log')data.activity=all('SELECT * FROM activity ORDER BY id DESC LIMIT 200').map(a=>({...a,actor:u.role==='admin'||u.email===a.actor?a.actor:a.actor.includes('@')?'Сотрудник':a.actor}))
-  if(section==='contacts')data.contacts=confirmed()
+  if(section==='contacts')Object.assign(data,subscriptions.view(u))
   return data
  }
  function update(section,b,actor){
@@ -104,45 +103,12 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
    save('routes',routes)
   }else{
    check(typeof b.id==='string')
-   run('DELETE FROM contacts WHERE id=?',b.id)
+   check(subscriptions.stop(b.id,'admin'),'Подписка уже удалена.')
+   record('unsubscribe',actor.email)
    return
   }
   record('team',actor.email)
  }
- const confirmed=()=>all('SELECT * FROM contacts WHERE confirmed IS NOT NULL ORDER BY confirmed DESC').map(c=>({...c,email:decrypt(c.email)}))
- admin.get('/contacts.csv',(req,res)=>{
-  if(!req.user||!current(req.user)||!can(req.user,'exportCSV'))return res.sendStatus(403)
-  const rows=confirmed().map(c=>[c.email,sources[c.source],new Date(c.confirmed).toISOString(),origin+'/unsubscribe/'+c.stop].map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v+'"').join(';'))
-  res.attachment('contacts.csv').type('text/csv').send('\ufeffПочта;Источник;Подтверждение UTC;Ссылка отписки\r\n'+rows.join('\r\n'))
- })
- function reply(res,message,button=''){
-  res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'"}).render('subscription',{message,button})
- }
- app.post('/subscribe',rateLimit({limit:30,windowMs:900000}),express.urlencoded({extended:false,limit:'3kb'}),async(req,res)=>{
-  if(!mail.enabled||req.get('origin')!==origin)return res.sendStatus(403)
-  const {email,source,consent}=req.body||{}
-  if(!address(email)||consent!=='yes'||typeof source!=='string'||!Object.hasOwn(sources,source))return reply(res,'Проверьте почту и согласие на рассылку.')
-  const to=email.toLowerCase(),id=hash('newsletter:'+to),now=Date.now()
-  run('DELETE FROM contacts WHERE confirmed IS NULL AND requested<?',now-86400000)
-  const code=token()
-  const changed=run('INSERT INTO contacts VALUES(?,?,?,?,NULL,?,?) ON CONFLICT(id) DO UPDATE SET requested=excluded.requested,source=excluded.source,code=excluded.code WHERE confirmed IS NULL AND requested<?',id,encrypt(to),source,now,hash(code),token(),now-900000).changes
-  if(changed)try{
-   await mail.notify(to,'Подтвердите подписку на новости прихода','Для подписки откройте ссылку и нажмите «Подписаться» в течение суток. Если вы не запрашивали подписку, проигнорируйте письмо.\n'+origin+'/confirm/'+code)
-  }catch{
-   run('DELETE FROM contacts WHERE code=?',hash(code))
-   return reply(res,'Не удалось отправить письмо. Повторите позже.')
-  }
-  reply(res,'Проверьте почту. Для новой подписки подтвердите адрес по ссылке из письма.')
- })
- for(const action of ['confirm','unsubscribe']){
-  const confirm=action==='confirm',path='/'+action+'/:code'
-  app.get(path,(req,res)=>reply(res,confirm?'Получать новости прихода по электронной почте?':'Перестать получать новости прихода?',confirm?'Подписаться':'Отписаться'))
-  app.post(path,(req,res)=>{
-   if(req.get('origin')!==origin)return res.sendStatus(403)
-   const result=confirm?run('UPDATE contacts SET confirmed=?,code=NULL WHERE code=? AND requested>?',Date.now(),hash(req.params.code),Date.now()-86400000):run('DELETE FROM contacts WHERE stop=? AND confirmed IS NOT NULL',req.params.code)
-   if(result.changes)record(confirm?'contact':'unsubscribe')
-   reply(res,!result.changes?'Ссылка уже использована или устарела.':confirm?'Подписка подтверждена.':'Вы отписались от новостей.')
-  })
- }
+ const subscriptions=newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,hash,record,can,current,sources,address})
  return {home,writable,login,current,allowed,record,view,update}
 }

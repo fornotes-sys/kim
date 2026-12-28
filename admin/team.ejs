@@ -25,10 +25,38 @@
 <% for(const [k,v] of Object.entries(events)){ %><label><%=v%><input name="<%=k%>" value="<%=(routes[k]||[]).join(', ')%>" placeholder="Только журнал"></label><% } %>
 <% if(write){ %><button>Сохранить получателей</button><% } %></fieldset></form>
 <% }else if(section==='contacts'){ %>
-<p>Подтверждённых подписок · <%=contacts.length%>. Адреса из записок сюда не добавляются.</p>
+<p>Подтверждённых подписок · <%=contacts.length%>. Один адрес может получать несколько видов писем.</p>
+<% if(legacy){ %><p>Прежних адресов без нового подтверждения · <%=legacy%>. Они исключены из отправок и выгрузок.</p><% } %>
 <% if(!enabled){ %><p>Форма подписки появится после настройки SMTP.</p><% } %>
-<% if(contacts.length&&can("exportCSV")){ %><a class="btn" href="/admin/contacts.csv">Выгрузить CSV для рассылки</a><p>Перед отправкой обновите список и включите в каждое письмо индивидуальную ссылку отписки.</p><% } %>
-<% for(const c of contacts){ %><details class="box"><summary><%=c.email%> · <%=sources[c.source]%></summary>
+<% for(const [key,title] of Object.entries(channels)){const n=contacts.filter(c=>c.topic===key).length %>
+<p><%=title%> · <%=n%> <% if(n&&key!=='opening'&&can('exportCSV')){ %><a href="/admin/contacts.csv?topic=<%=key%>">Скачать CSV</a><% } %></p><% } %>
+<% if(can('sendBulletin')&&enabled){ %>
+<% if(preview){ %>
+<section class="box"><h2>Проверка письма</h2><p><%=channels[preview.topic]%> · получателей в этой группе — <%=preview.ids.length%></p>
+<h3><%=preview.subject%></h3><p class="q-copy"><%=preview.body%></p><p>В конце письма каждый получит свою ссылку для отписки.</p>
+<form method="post" action="/admin/contacts/issue">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="nonce" value="<%=preview.nonce%>">
+<% if(preview.ids.length){ %>
+<% if(preview.topic==='opening'){ %><label><input type="checkbox" name="room" value="yes" required> Помещение готово. Доступность, вместимость, ответственные и расписание проверены. Настоятель согласовал программу.</label><% } %>
+<label><input required type="checkbox" name="confirm" value="yes"> Проверил письмо и выбранную тему</label>
+<button name="action" value="send">Отправить до <%=preview.ids.length%> писем</button><% } %>
+<button name="action" value="cancel" formnovalidate>Закрыть без отправки</button></form></section><% } %>
+<details class="box"><summary>Подготовить письмо</summary>
+<p>Не более 25 получателей за раз. Для следующей группы повторите предпросмотр того же текста. Изменённый текст считается новым выпуском. Разовое извещение отправляет только владелец.</p>
+<form method="post" action="/admin/contacts/issue">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Кому<select name="topic" required><option value="">Выберите подписку</option>
+<% for(const [k,v] of Object.entries(channels)){if(k!=='opening'||ownerView){ %><option value="<%=k%>"><%=v%></option><% }} %></select></label>
+<label>Тема письма<input name="subject" required maxlength="160"></label>
+<label>Текст<textarea name="body" rows="9" required maxlength="6000"></textarea></label>
+<button name="action" value="preview">Проверить перед отправкой</button></form></details>
+<% if(issues.length){ %><details class="box"><summary>Последние отправки</summary>
+<% for(const i of issues){ %><p><%=date(i.created)%> · <%=channels[i.topic]%> · <%=i.subject%> · принято почтовым сервером <%=i.accepted%> из <%=i.attempted%></p>
+<% if(ownerView||i.topic!=='opening'){ %><form method="post" action="/admin/contacts/issue">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="issue" value="<%=i.id%>">
+<button name="action" value="resume">Проверить следующую группу</button></form><% } } %>
+<p>При неопределённом результате проверьте журнал почтового сервера. Автоповтор отключён.</p></details><% }} %>
+<% for(const c of contacts){ %><details class="box"><summary><%=c.email%> · <%=channels[c.topic]%> · <%=sources[c.source]%></summary>
 <p>Заявка <%=date(c.requested)%> · Подтверждение <%=date(c.confirmed)%></p>
 <% if(write){ %><form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=c.id%>"><button>Удалить контакт</button></form><% } %></details><% } %>
 <% }else{ %>

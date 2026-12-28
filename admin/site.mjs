@@ -1,3 +1,4 @@
+import {channels} from './newsletter.mjs'
 import {completeNavigation} from './navigation.mjs'
 import {load} from 'cheerio'
 import {readFileSync} from 'node:fs'
@@ -154,12 +155,21 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
  }
  if(newsletter){
   const sourcePage=['index','prayer','merch','build','events'].includes(page)?page:'other'
-  $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости прихода</summary>
+  $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости и выбрать письма</summary>
    <form action="/subscribe" method="post" style="display:grid;gap:1rem;margin-top:1rem">
    <input type="hidden" name="source" value="${sourcePage}">
+   <fieldset style="min-width:0;padding:1rem"><legend>Какие письма вам нужны?</legend>
+   ${Object.entries(channels).map(([key,title])=>`<label style="display:block;padding:.45rem 0"><input type="checkbox" name="topic" value="${key}"> ${title}</label>`).join('')}
+   <p>Извещение об открытии придёт один раз. Оно не записывает вас на занятие.</p></fieldset>
    <label>Электронная почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
-   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение новостей прихода по почте. Отписаться можно по ссылке в письме.</label>
-   <button class="btn btn--gold">Получить письмо для подтверждения</button></form></details>`)
+   <label><input required type="checkbox" name="adult" value="yes"> Мне исполнилось 18 лет, я указываю свою почту.</label>
+   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение выбранных писем. От каждой темы можно отписаться отдельно.</label>
+   <button class="btn btn--gold">Получить письмо для подтверждения</button></form>
+   <details style="margin-top:1.5rem"><summary>Как отписаться от писем?</summary>
+   <p>Откройте ссылку в конце письма. Если письма под рукой нет, запросите ссылки на свою почту.</p>
+   <form action="/subscribe/manage" method="post" style="display:grid;gap:1rem;margin-top:1rem">
+   <label>Ваша почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
+   <button class="btn btn--gold">Получить ссылки для отписки</button></form></details></details>`)
  }
  if(m?.active)tracking($,m)
  return $.html()

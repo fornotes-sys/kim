@@ -1,3 +1,6 @@
+import {formatReport} from './formats.mjs'
+import {monthly} from './monthly.mjs'
+import {publicCache} from './public-cache.mjs'
 import {giving,goals} from './giving.mjs'
 import {priestAlerts} from './priest-alerts.mjs'
 import {mailTest} from './mail-test.mjs'
@@ -35,7 +38,7 @@ const home=resolve(env.KIM_DATA||join(import.meta.dirname,'data')), copies=join(
 if(home.startsWith(docs))throw Error('Храните данные вне docs')
 fs.mkdirSync(copies,{recursive:true})
 const db=new DatabaseSync(join(home,'kim.sqlite'))
-db.exec('PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,doc TEXT NOT NULL);CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,data BLOB NOT NULL)')
+db.exec('PRAGMA busy_timeout=3000;PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,doc TEXT NOT NULL);CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,data BLOB NOT NULL)')
 const put=r=>db.prepare('INSERT OR REPLACE INTO items VALUES(?,?)').run(r.id,JSON.stringify(r))
 const list=()=>db.prepare('SELECT doc FROM items').all().map(row=>JSON.parse(row.doc)).sort((a,b)=>a.position-b.position)
 const get=k=>JSON.parse(db.prepare('SELECT v FROM settings WHERE k=?').get(k)?.v||'{}')
@@ -84,7 +87,10 @@ function verify(name){
 function auto(){
  try{
   const latest=backupFiles()[0]
-  if(!latest||Date.now()-Number(latest.slice(0,13))>=86400000){snapshot();staff.record('backup','Сервер')}
+  if(!latest||Date.now()-Number(latest.slice(0,13))>=3600000){
+   const name=snapshot()
+   staff.record(verify(name).startsWith('Исправна')?'backup':'alarm','Сервер')
+  }
  }catch{staff.record('alarm','Сервер');console.error('Не удалось создать резервную копию')}
 }
 
@@ -120,9 +126,18 @@ admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series
 const mailRouter=express.Router()
 const connections=mailSettings({env,get,save,encrypt,decrypt,admin:mailRouter,sessions})
 const mail=setup({connections,record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
-const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
-auto()
-setInterval(auto,3600000).unref()
+const staff=team({app,admin,db,file:join(home,'subscriptions.sqlite'),mail,check,encrypt,decrypt,token,origin,hash,get,save})
+let lastCPU=process.cpuUsage(),lastTime=performance.now(),lastNotice=0
+setInterval(()=>{
+ const now=performance.now(),diff=process.cpuUsage(lastCPU)
+ const pct=(diff.user+diff.system)/(now-lastTime)/10
+ lastCPU=process.cpuUsage()
+ lastTime=now
+ if(pct>70&&Date.now()-lastNotice>3600000){
+  lastNotice=Date.now()
+  staff.record('overload','Сервер · '+Math.round(pct)+' % одного ядра за 5 минут')
+ }
+},300000).unref()
 admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
  const user=staff.login(req.body?.email??'',req.body?.password)
@@ -185,7 +200,7 @@ admin.post('/notes/worship',(req,res)=>{
  req.user.notice=message
  res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
-series({admin,staff,db})
+const editions=series({app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
 visitRoutes(admin,get,save,check)
 admin.get('/articles/pilot/:id',(req,res)=>{
@@ -220,6 +235,24 @@ admin.post('/articles',(req,res)=>{
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
 const stats=visibility(db,check,editorial.live)
+const months=monthly(db,check)
+const formatStats=formatReport(db,check)
+admin.post('/visibility/formats',(req,res)=>{
+ const {can}=staff.view('visibility',req.user)
+ if(!can('visibility')||!can('importVisibility')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ check(req.body.verified==='yes','Сверьте данные перед загрузкой.')
+ const rows=formatStats.parse(req.body.raw)
+ transaction(()=>formatStats.apply(rows))
+ staff.record('settings',req.user.email)
+ res.redirect(303,'/admin/visibility?formats=1#formats')
+})
+admin.post('/visibility/month',(req,res)=>{
+ const {can}=staff.view('visibility',req.user)
+ if(!can('visibility')||!can('importVisibility')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ transaction(()=>months.save(req.body))
+ staff.record('settings',req.user.email)
+ res.redirect(303,'/admin/visibility?month='+req.body.month+'#month')
+})
 seoControls({admin,policy,origin,save,staff,check})
 admin.post('/visibility',(req,res)=>{
  const {can}=staff.view('visibility',req.user)
@@ -247,9 +280,9 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
- stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
+ stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
  delete req.user.notice
 }
@@ -347,6 +380,7 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
+app.use(publicCache(db))
 const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery())
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
@@ -354,7 +388,7 @@ app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express
  if(req.get('sec-fetch-site')==='cross-site'||!editorial.requestTopic(req.body?.topic))return res.sendStatus(400)
  res.set('Referrer-Policy','no-referrer').redirect(303,'/materials/?thanks=1#requested')
 })
-const decorate=portal({app,origin,editorial,answers:desk.published,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
+const decorate=portal({app,origin,editorial,editions,answers:desk.published,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
@@ -369,4 +403,6 @@ app.use((err,req,res,next)=>{
  const known=err instanceof Invalid||err instanceof multer.MulterError
  res.status(known?400:500).type('text').send(err instanceof Invalid?err.message:known?'Проверьте формат и размер файла. Максимум 8 МБ.':'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
 })
+auto()
+setInterval(auto,3600000).unref()
 app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))

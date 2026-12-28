@@ -124,6 +124,36 @@ test('Панель, публикация и проверка копии',async t
  assert.doesNotMatch(changed,/checked.wav|<script>/)
  assert.equal((await call('/project/adults-90/month.json')).status,404)
  for(const s of ['merch','events','build','bank','metrics','backups'])await read('/admin/'+s)
+ const edition='/materials/?edition=V01'
+ assert.equal((await call(edition)).status,404)
+ assert.match(await read(desk+'/preview/V01'),/&lt;script&gt;test/)
+ assert.equal(await move('publish',4,{confirm:'yes'}),400)
+ assert.equal(await move('save',4,{date:'2020-01-01',body:'Тестовая глава для просмотра'}),303)
+ assert.equal(await move('check',5),303)
+ assert.equal(await move('approve',6),303)
+ assert.equal(await move('publish',7),400)
+ assert.equal((await call(edition)).status,404)
+ assert.equal(await move('publish',7,{confirm:'yes'}),303)
+ assert.equal((await call(edition)).headers.get('x-robots-tag'),'noindex')
+ assert.match(await read(edition),/Тестовая глава/)
+ assert.match(await read('/materials/'),/edition=V01/)
+ assert.equal(await move('save',8,{date:'2020-01-01',body:'Замена'}),409)
+ const feedback=new URLSearchParams({edition:'V01',answer:'continue'})
+ assert.equal((await call('/materials/feedback',feedback)).status,400)
+ feedback.set('adult','yes')
+ assert.equal((await call('/materials/feedback',feedback)).status,303)
+ assert.match(await read(desk),/Хочу продолжение · 1 за 28/)
+ assert.equal(await move('withdraw',8),303)
+ assert.equal((await call(edition)).status,404)
+ assert.doesNotMatch(await read('/materials/'),/edition=V01/)
+ assert.equal((await call('/materials/feedback',feedback)).status,400)
+ assert.equal((await post('visibility/formats',{verified:'yes',raw:moscow()+';W;opens;42'})).status,303)
+ assert.match(await read('/admin/visibility?formats=1'),/Сейчас — 42/)
+ const monthInput={month:'2026-03',scope:'online',rev:'0',visitors:'80',returning:'20',verified:'yes'}
+ assert.equal((await post('visibility/month',{...monthInput,returning:'81'})).status,400)
+ assert.equal((await post('visibility/month',monthInput)).status,303)
+ assert.equal((await post('visibility/month',monthInput)).status,400)
+ assert.match(await read('/admin/visibility?month=2026-03'),/Вернулись за 28 дней — 25 %/)
  const before=await read('/events.html')
  const f=new FormData()
  f.set('csrf',csrf);f.set('title','Тест <script>');f.set('photo',new Blob([fs.readFileSync('../docs/assets/img/emblem-small.webp')]),'photo.webp')
@@ -457,6 +487,11 @@ test('Панель, публикация и проверка копии',async t
  assert.ok(!letters().some(m=>m.to===subscriber))
  sub.set('consent','yes')
  await call('/subscribe',sub)
+ assert.ok(!letters().some(m=>m.to===subscriber))
+ sub.set('adult','yes')
+ sub.set('topic','news')
+ sub.append('topic','family')
+ await call('/subscribe',sub)
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
  await read(confirm)
@@ -467,6 +502,41 @@ test('Панель, публикация и проверка копии',async t
  assert.ok((await read('/admin/contacts')).includes(subscriber))
  await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ await call('/subscribe/manage',new URLSearchParams({email:subscriber}))
+ assert.match(letters().at(-1).text,/Семейные выпуски/)
+ assert.doesNotMatch(letters().at(-1).text,/Новости прихода/)
+ const familyCSV='/admin/contacts.csv?topic=family'
+ assert.match(await read(familyCSV),/reader@example.test/)
+ const issue=(action,fields={})=>post('contacts/issue',{action,...fields})
+ const newsDraft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
+ const nonce=async()=>load(await read('/admin/contacts'))('input[name=nonce]').val()
+ assert.equal((await issue('preview',newsDraft)).status,303)
+ const send={nonce:await nonce(),confirm:'yes'}
+ assert.equal((await issue('send',{...send,confirm:''})).status,403)
+ assert.equal((await issue('send',send)).status,303)
+ assert.equal((await issue('send',send)).status,403)
+ assert.equal(letters().filter(m=>m.to===subscriber&&m.text.includes(newsDraft.body)).length,1)
+ await issue('preview',newsDraft)
+ assert.equal((await issue('send',{confirm:'yes',nonce:await nonce()})).status,403)
+ const opener='opening@example.test'
+ const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:'yes'})
+ await call('/subscribe',notify)
+ const link=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ assert.match(await read(link),/Одно письмо/)
+ await call(link,new URLSearchParams())
+ assert.ok(!(await read('/admin/contacts.csv')).includes(opener))
+ assert.equal((await call('/admin/contacts.csv?topic=opening')).status,400)
+ await issue('preview',{...newsDraft,topic:'opening'})
+ const openFields={nonce:await nonce(),confirm:'yes'}
+ assert.equal((await issue('send',openFields)).status,403)
+ assert.equal((await issue('send',{...openFields,room:'yes'})).status,303)
+ assert.ok(!(await read('/admin/contacts')).includes(opener))
+ assert.equal(letters().filter(m=>m.to===opener&&m.text.includes(newsDraft.body)).length,1)
+ await issue('preview',{...newsDraft,body:'Другой выпуск'})
+ const pendingNonce=await nonce()
+ await call((await read(familyCSV)).match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
+ await issue('send',{nonce:pendingNonce,confirm:'yes'})
+ assert.ok(!letters().some(m=>m.text.includes('Другой выпуск')))
  const probePath='/admin/mail-test'
  const probeAction=(action,fields={})=>post('mail-test',{action,...fields})
  const destination='second@example.test'
@@ -1159,4 +1229,76 @@ test('E5 · 28 и 90 дней, темы, источники и общие адр
  assert.equal(work('28').before.k,3)
  assert.equal(work('90').current.k,11)
  assert.equal(report.view().byTopic.find(r=>r.title==='Несколько тем').current.n,4)
+})
+
+import {monthly,ratio} from './monthly.mjs'
+import {publicCache} from './public-cache.mjs'
+test('E6 · сводка разделяет онлайн и местные обращения, периоды и проверенные цели',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const check=assert.ok,stats=visibility(db,check)
+ db.exec('CREATE TABLE donations(terminal TEXT,goal TEXT,created INTEGER,state TEXT,issue TEXT,net INTEGER)')
+ const insert=db.prepare('INSERT INTO donations VALUES(?,?,?,?,?,?)')
+ const stamp=Date.parse('2025-02-28T21:05:00Z')
+ insert.run('DEMO123','build',stamp,'CONFIRMED','',9000)
+ insert.run('123DEMO','parish',stamp,'CONFIRMED','',500)
+ insert.run('stub','build',stamp,'REFUNDED','',0)
+ insert.run('stub','build',stamp,'CONFIRMED','',22200)
+ insert.run('stub','parish',stamp,'NEW','',0)
+ insert.run('stub','parish',stamp,'CONFIRMED','проверить',15000)
+ const report=monthly(db,check)
+ const b={month:'2025-03',scope:'online',verified:'yes',rev:'0',visitors:'100',returning:'15',noteStart:'0',noteDone:'0'}
+ assert.throws(()=>report.save({...b,verified:'no'}))
+ assert.throws(()=>report.save({...b,returning:'someone@example.org'}))
+ report.save(b)
+ assert.throws(()=>report.save(b))
+ stats.apply(stats.parse('2025-03-01;Google;/;100;5\n2024-02-28;Яндекс;/;40;1'))
+ const v=report.view({month:b.month,feast:'2025-03-28',prior:'2024-03-26'})
+ assert.equal(v.scopes[0].returns,'15 %')
+ assert.equal(v.scopes[0].notes,'нет данных')
+ assert.equal(v.scopes[1].returns,'нет данных')
+ assert.equal(v.funding[0].net,22200)
+ assert.equal(v.funding[0].share,'50 %')
+ assert.equal(v.funding[1].net,0)
+ assert.equal(v.funding[1].started,2)
+ assert.equal(v.periods[1].ctr,'5 %')
+ assert.equal(v.periods[2].clicks,1)
+ assert.equal(ratio(null,1),'нет данных')
+ assert.throws(()=>report.view({month:b.month,prior:'x'}))
+})
+test('E6 · кэш сбрасывается сразу после правки, исключает личные адреса, cookies и параметры',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE article_releases(withdrawn INTEGER,due INTEGER)')
+ const middleware=publicCache(db)
+ let builds=0
+ function hit(url,headers={}){
+  const res={statusCode:200,locals:{canIndex:false},getHeader:n=>n==='Cache-Control'?'no-cache':undefined,
+   set(){},removeHeader(){},send:body=>body}
+  return middleware({originalUrl:url,method:'GET',headers},res,()=>res.send(String(++builds)))
+ }
+ assert.equal(hit('/'),hit('/'))
+ db.exec('INSERT INTO article_releases VALUES(NULL,0)')
+ assert.equal(hit('/'),'2')
+ for(const path of ['/admin/','/prayer.html','/help.html','/materials/?q=test','/materials/?edition=G01','/confirm/abc','/unsubscribe/key']){
+  assert.notEqual(hit(path),hit(path))
+ }
+ assert.notEqual(hit('/',{cookie:'a=b'}),hit('/',{cookie:'a=b'}))
+})
+
+import {formatReport} from './formats.mjs'
+test('E6 · шесть серий, отчёт без персональных данных и повторного учёта',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const report=formatReport(db,assert.ok)
+ const day=moscow()
+ const raw=day+';G;downloads;12\n'+step(day,-28)+';G;downloads;3'
+ for(const bad of [raw+';name@example.org',day+';C;health;3',raw+'\n'+raw,day+';P;contacts;-1'])assert.throws(()=>report.parse(bad))
+ report.apply(report.parse(raw))
+ report.apply(report.parse(raw))
+ const [a,b]=report.view(day).summary
+ assert.equal(a.current.n,12)
+ assert.equal(a.before.n,3)
+ assert.equal(b.current.n,15)
+ assert.equal(b.before,undefined)
 })

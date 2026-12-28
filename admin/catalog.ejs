@@ -10,13 +10,16 @@
 <button class="btn btn--gold">Найти</button></form>
 <% if(q){ %><a href="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>">Сбросить поиск</a><% } %>
 <% if(thanks){ %><p id="requested" role="status">Спасибо. Редакция увидит, какая тема нужна.</p><% } %>
-<% if(!rows.length&&!replies.length){ %>
+<% if(!rows.length&&!replies.length&&!editions.length){ %>
 <% if(q){ %><p>В статьях и ответах совпадений нет. Попробуйте другое слово или выберите тему для редакции.</p>
 <form action="/materials/request-topic" method="post"><label>Чего вам не хватило?
 <select required name="topic"><option value="">Выберите тему</option><% for(const t of topics){ %><option value="<%=t.key%>"><%=t.title%></option><% } %></select></label>
 <button class="btn btn--gold">Предложить тему</button><p>Передадим только выбранную тему без текста запроса.</p></form>
 <% }else if(!guides.length){ %><p>Подборка готовится.</p><% } %><% } %>
 <p><a href="/#questions">Задать вопрос священнику лично</a><% if(!guides.some(x=>x.href==="/questions.html")){ %> · <a href="/questions.html">Все ответы</a><% } %></p>
+<% if(editions.length){ %><h2>Для чтения дома</h2>
+<% for(const name of new Set(editions.map(r=>r.series))){ %><details class="km-edition" <%=q?'open':''%>><summary><%=name%></summary>
+<% for(const r of editions.filter(x=>x.series===name)){ %><a class="km-result" href="/materials/?edition=<%=r.id%>"><%=r.title%> · <%=r.format%></a><% } %></details><% }} %>
 <% if(groups.length){ %><h2>Читать по порядку</h2>
 <% for(const g of groups){ %><details><summary><%=g.title%></summary><ol><% for(const x of g.items){ %><li><a href="<%=publicPath(x)%>"><%=x.title%></a></li><% } %></ol></details><% }} %>
 <% if(replies.length){ %><h2>Ответы священника</h2>

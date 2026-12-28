@@ -11,6 +11,8 @@
 </form><% }else{ %><p>Открытие доступно на основном HTTPS-домене вне режима обслуживания.</p><% } %>
 </section><% } %>
 <section class="visibility">
+<%- include("monthly") %>
+<%- include("formats") %>
 <p>Показы и клики загружаются из отчётов. Цитирование означает, что при проверке ответа в нём нашли ссылку на эту страницу.</p>
 <form class="filter">
 <label>Дней<select name="period"><% for(const n of ['7','28','90']){ %><option <%=n===period?'selected':''%>><%=n%></option><% } %></select></label>
