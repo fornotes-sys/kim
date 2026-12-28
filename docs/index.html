@@ -368,12 +368,31 @@
     <figure class="questions__art questions__art--photo">
       <img src="assets/img/rector.webp" width="800" height="800" alt="Настоятель храма читает акафист под открытым небом на Пулковских высотах" loading="lazy" decoding="async">
     </figure>
-    <div class="q-form direct-contact">
-      <h3>Личный вопрос</h3>
-      <p>Свяжитесь с настоятелем, иереем Кириллом Шатровым, чтобы договориться о беседе.</p>
-      <a class="btn btn--gold" href="tel:+79112758682">+7 911 275-86-82</a>
-      <a class="link-arrow link-arrow--light" href="contacts.html#rector">Контакты настоятеля</a>
-    </div>
+    <form method="post" action="/api/questions" class="q-form" data-q-form>
+      <label class="field" for="q-topic">Тема
+        <select id="q-topic" name="topic" data-parchment>
+          <option>Крещение</option>
+          <option>Подготовка к таинствам</option>
+          <option>Богослужение</option>
+          <option>Пост</option>
+          <option>Церковная жизнь</option>
+          <option>Другое</option>
+        </select>
+      </label>
+      <label class="field" for="q-text">Ваш вопрос<textarea required maxlength="4000" id="q-text" name="question" placeholder="Например: как подготовиться к крещению ребёнка?"></textarea></label>
+      <div class="q-form__row">
+        <label class="field" for="q-name">Имя<input maxlength="100" id="q-name" name="name" type="text" autocomplete="given-name" placeholder="Как к вам обращаться"></label>
+        <label class="field" for="q-email">Почта для ответа<input required maxlength="254" id="q-email" name="email" type="email" autocomplete="email" placeholder="you@mail.ru"></label>
+      </div>
+      <fieldset>
+        <legend>Ответ</legend>
+        <label class="radio"><input type="radio" name="q-visibility" value="private" checked> Только для меня</label>
+        <label class="radio"><input type="radio" name="q-visibility" value="public"> Можно опубликовать</label>
+      </fieldset>
+      <button class="btn btn--gold" type="submit">Отправить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <p class="q-form__status" data-q-status role="status" hidden></p>
+      <a class="link-arrow link-arrow--light" href="tel:+79112758682">Позвонить настоятелю</a>
+    </form>
   </div>
 </section>
 
@@ -575,5 +594,7 @@
 <!-- Игра со срубом (chapel-game.js, chapel-toy.js, chapel-tilt.js, chapel-game.css) отключена: часовню строят из газобетона. Файлы оставлены. -->
 <script src="assets/js/nearby.js?v=10" defer></script>
 <script src="assets/js/mobile.js?v=6" defer></script>
+<script defer src="assets/js/parchment-select.js"></script>
+<script defer src="assets/js/question.js"></script>
 </body>
 </html>

@@ -22,9 +22,18 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await call('/admin/events')).status,303)
  assert.equal((await call('/admin/articles?id=01')).status,303)
  assert.equal((await post('login',{password},'https://example.org')).status,403)
+ const ask=new URLSearchParams({topic:'Пост',question:'<b>Проверка</b>',email:'reader@example.test','q-visibility':'private'})
+ assert.equal((await call('/admin/questions')).status,303)
+ assert.equal((await call('/api/questions',ask,'https://example.org')).status,403)
+ assert.equal((await call('/api/questions',new URLSearchParams())).status,400)
+ assert.equal((await call('/api/questions',ask)).status,201)
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const priestInbox=await read('/admin/questions')
+ assert.match(priestInbox,/&lt;b&gt;Проверка/)
+ assert.match(priestInbox,/Только личный ответ/)
+ assert.equal(load(await read('/'))('[data-q-form] option').length,6)
  const route='articles/series',desk='/admin/'+route
  const deskPage=load(await read(desk))
  assert.equal(deskPage('article').length,52)

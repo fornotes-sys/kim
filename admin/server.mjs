@@ -125,6 +125,24 @@ admin.post('/exit',(req,res)=>{
  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
 })
+db.exec('CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT NULL)')
+const topics=["Крещение","Подготовка к таинствам","Богослужение","Пост","Церковная жизнь","Другое"]
+app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencoded({extended:false,limit:'64kb'}),(req,res)=>{
+ if(req.get('origin')!==origin)return res.sendStatus(403)
+ const {topic,question,name='',email,'q-visibility':visibility}=req.body||{}
+ if(!topics.includes(topic)||!['private','public'].includes(visibility)||
+    typeof question!=='string'||!question.trim()||question.length>4000||
+    typeof name!=='string'||name.length>100||typeof email!=='string'||email.length>254||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.sendStatus(400)
+ const payload=encrypt(JSON.stringify({topic,question:question.trim(),name:name.trim(),email,visibility}))
+ db.prepare('INSERT INTO questions(created,payload) VALUES(?,?)').run(Date.now(),payload)
+ res.status(201).json({received:true})
+})
+function inbox(before){
+ return db.prepare('SELECT * FROM questions WHERE id<? ORDER BY id DESC LIMIT 51')
+  .all(Number.isSafeInteger(Number(before))?Number(before):Number.MAX_SAFE_INTEGER)
+  .map(({id,created,payload})=>({id,date:new Date(created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),...JSON.parse(decrypt(payload))}))
+}
 const services=worship(db,mail,check)
 admin.get('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
@@ -189,7 +207,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{questions:section==='questions'?inbox(req.query.before):[],report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice
