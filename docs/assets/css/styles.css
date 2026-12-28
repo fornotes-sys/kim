@@ -4,11 +4,11 @@
    асимметричные колонки в долях ширины, крупные фото с мягким переходом в фон.
    ========================================================================== */
 
-@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Fedorovsk Unicode"; src: url("../fonts/FedorovskUnicode.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: "Playfair Display SC"; src: url("../fonts/PlayfairDisplaySC-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Fedorovsk Unicode"; src: url("../fonts/FedorovskUnicode.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Playfair Display SC"; src: url("../fonts/PlayfairDisplaySC-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Old Standard TT"; src: url("../fonts/OldStandard-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
   /* Цвет */

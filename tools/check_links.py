@@ -29,7 +29,7 @@ class Page(HTMLParser):
             self.ids.add(ident)
         if tag == 'a' and (not values.get('href') or values['href'] == '#' or 'data-soon' in values):
             errors.append(f'{self.path.name}:{self.getpos()[0]}: placeholder link')
-        for key in ['href', 'src', 'data-src']:
+        for key in ['href', 'src', 'data-src', 'data-near-src', 'data-game-src']:
             if values.get(key):
                 self.refs.append((tag, values[key]))
 

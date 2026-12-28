@@ -1149,7 +1149,7 @@
   /* Обложка и игровое окно. Отдельная партия для каждого режима до перезагрузки. */
   var poster = media.querySelector('.wg-poster');
   if (!poster || typeof HTMLDialogElement === 'undefined') return;
-  var mode = 'easy', sessions = {}, current = null;
+  var mode = poster.querySelector('[data-level][aria-pressed="true"]').dataset.level, sessions = {}, current = null;
   var play = poster.querySelector('.wg-play'), goal = poster.querySelector('.wg-goal');
   var record = poster.querySelector('.wg-record');
   var levels = poster.querySelectorAll('[data-level]');
