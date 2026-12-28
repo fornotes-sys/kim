@@ -310,6 +310,8 @@ test('Панель, публикация и проверка копии',async t
  await read('/admin/users')
  await read('/admin/contacts.csv')
  const extraAdmin=cookie
+ assert.equal((await call('/admin/mail-test')).status,403)
+ assert.equal((await post('mail-test',{action:'send',to:'second@example.test'})).status,403)
  cookie=ownerCookie
  await post('users',{email,action:'remove'})
  cookie=extraAdmin
@@ -334,6 +336,30 @@ test('Панель, публикация и проверка копии',async t
  assert.ok((await read('/admin/contacts')).includes(subscriber))
  await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ const probePath='/admin/mail-test'
+ const probeAction=(action,fields={})=>post('mail-test',{action,...fields})
+ const destination='second@example.test'
+ assert.equal((await probeAction('send',{to:destination})).status,400)
+ await applyMail('imap',{...incomingConfig,version:'2',action:'apply'})
+ const countBefore=letters().length
+ assert.equal((await probeAction('send',{to:destination,csrf:'no'})).status,403)
+ await probeAction('send',{to:'site@example.test'})
+ await probeAction('send',{to:'a@example.test,b@example.test'})
+ assert.equal(letters().length,countBefore)
+ assert.equal((await probeAction('send',{to:destination})).status,303)
+ const testMessage=letters().at(-1)
+ assert.equal(testMessage.to,destination)
+ assert.match(testMessage.messageId,/^<kim-test\./)
+ assert.match(await read(probePath),/data-state="waiting"/)
+ await probeAction('send',{to:destination})
+ assert.equal(letters().length,countBefore+1)
+ await probeAction('check')
+ assert.match(await read(probePath),/data-state="waiting"/)
+ const started=load(await read(probePath))('[name=started]').val()
+ await probeAction('cancel',{started})
+ assert.match(await read(probePath),/data-state="idle"/)
+ await probeAction('send',{to:destination})
+ assert.equal(letters().length,countBefore+1)
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
 })
@@ -634,4 +660,18 @@ test('IMAP · две темы одного автора, повтор, смен�
  incoming(a,'after',recipient,'References: '+a+'\r\n')
  await service.poll()
  assert.equal(read(1).replies.length,2)
+})
+
+test('Проверка почты · только ответ с нужного адреса на текущее письмо',async()=>{
+ const {matchesReply}=await import('./mail-test.mjs')
+ const p={id:'<kim-test.123@example.test>',to:'second@example.test'}
+ const match=(thread,extra='',from=p.to)=>matchesReply(Buffer.from('From: '+from+'\r\n'+thread+'\r\n'+extra+'\r\n'),p)
+ const direct='In-Reply-To: '+p.id
+ assert.ok(await match(direct))
+ assert.ok(await match('References: <previous@example.test> '+p.id))
+ assert.ok(!await match('In-Reply-To: <kim-test.other@example.test>'))
+ assert.ok(!await match(direct,'','third@example.test'))
+ assert.ok(!await match(direct,'Auto-Submitted: auto-replied\r\n'))
+ assert.ok(!await match(direct,'List-ID: mailing-list\r\n'))
+ assert.ok(!await match('Subject: Re: '+p.id))
 })
