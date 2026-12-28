@@ -1,0 +1,127 @@
+import {ImapFlow} from 'imapflow'
+import {simpleParser} from 'mailparser'
+import {createHash,randomUUID} from 'node:crypto'
+
+const digest=value=>createHash('sha256').update(value).digest('hex')
+const ids=value=>String([value].flat().join(' ')).match(/<[^<>\s]{1,500}>/g)||[]
+const maxSize=8*1024*1024
+const parse=source=>simpleParser(source,{skipTextToHtml:true,skipImageLinks:true,maxHtmlLengthToParse:maxSize})
+
+export function questionMail({db,env,unpack,save,transaction,clientFactory=options=>new ImapFlow(options)}){
+ db.exec(`CREATE TABLE IF NOT EXISTS question_links(
+  key TEXT PRIMARY KEY, question INTEGER NOT NULL, created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS question_cursor(
+  account TEXT PRIMARY KEY, validity TEXT, last INTEGER, skipped INTEGER DEFAULT 0)`)
+ const link=db.prepare('INSERT INTO question_links VALUES(?,?,?)')
+ const find=db.prepare('SELECT question FROM question_links WHERE key=?')
+ const getRow=db.prepare('SELECT * FROM questions WHERE id=?')
+ const {IMAP_HOST:host,IMAP_USER:user,IMAP_PASS:pass,IMAP_FOLDER:folder='INBOX',SMTP_FROM:from}=env
+ const port=Number(env.IMAP_PORT||993)
+ const configured=!!(host&&user&&pass&&from)
+ const account=digest(JSON.stringify([host,port,user,folder]))
+ const status={state:configured?'Ожидает проверки':host?'Проверьте настройки IMAP':'IMAP не подключён',skipped:0}
+ let busy=false
+ function prepare(q,entry){
+  const messageId='<kim.'+randomUUID()+'@'+from.split('@').at(-1)+'>'
+  const refs=(q.replies||[]).filter(r=>['sent','incoming'].includes(r.state)&&r.messageId).map(r=>r.messageId).slice(-12)
+  entry.messageId=messageId
+  transaction(()=>{
+   save(q)
+   link.run(digest(messageId),q.id,entry.time)
+  })
+  return {messageId,...(refs.length?{references:refs,inReplyTo:refs.at(-1)}:{})}
+ }
+ function match(m){
+  const senders=m.from?.value||[]
+  if(senders.length!==1||!senders[0].address||m.headers.has('list-id')||
+   String(m.headers.get('auto-submitted')||'no').toLowerCase()!=='no')return
+  const refs=ids([m.inReplyTo,...[m.references||[]].flat()])
+  const known=new Set(refs.map(id=>find.get(digest(id))?.question).filter(Boolean))
+  if(known.size!==1)return
+  const row=getRow.get([...known][0])
+  if(!row)return
+  const q=unpack(row)
+  if(q.email.toLowerCase()!==senders[0].address.toLowerCase())return
+  if(!q.replies?.some(r=>refs.includes(r.messageId)&&['sent','incoming','sending','unknown'].includes(r.state)))return
+  return q
+ }
+ async function scan(client){
+  const box=await client.mailboxOpen(folder,{readOnly:true})
+  const validity=String(box.uidValidity)
+  const cursor=db.prepare('SELECT * FROM question_cursor WHERE account=?').get(account)
+  const last=cursor?.validity===validity?cursor.last:0
+  status.skipped=cursor?.skipped||0
+  const first=db.prepare('SELECT min(created) AS time FROM question_links').get().time
+  if(!first||!box.exists||box.uidNext<=last+1)return
+  const criteria=last?{uid:(last+1)+':*'}:{since:new Date(first-86400000)}
+  const found=await client.search(criteria,{uid:true})
+  if(!Array.isArray(found))throw Error('search')
+  const batch=found.filter(n=>n>last).sort((a,b)=>a-b).slice(0,100)
+  const mark=db.prepare('INSERT OR REPLACE INTO question_cursor VALUES(?,?,?,?)')
+  for(const uid of batch){
+   const meta=await client.fetchOne(String(uid),{size:true,headers:['From','In-Reply-To','References','Message-ID','Auto-Submitted','List-ID']},{uid:true})
+   if(!meta?.headers)throw Error('header')
+   const header=await parse(meta.headers).catch(()=>null)
+   let inbound,skip=!header
+   if(header&&match(header)){
+    if(!meta.size||meta.size>maxSize)skip=true
+    else{
+     const full=await client.fetchOne(String(uid),{source:{start:0,maxLength:maxSize},internalDate:true},{uid:true})
+     if(!full?.source||full.source.length!==meta.size)throw Error('source')
+     const m=await parse(full.source).catch(()=>null)
+     const body=m?.text?.trim()
+     if(body&&body.length<=200000){
+      const messageId=ids(m.messageId)[0]
+      inbound={m,key:digest(messageId||full.source),messageId,body,time:Number(full.internalDate)||Date.now()}
+     }else skip=true
+    }
+   }
+   transaction(()=>{
+    if(inbound&&!find.get(inbound.key)){
+     const q=match(inbound.m)
+     if(q){
+      const previous=q.replies.at(-1)
+      if(previous.state==='sending'){
+       if(Date.now()-previous.time<120000)throw Error('retry')
+       previous.state='unknown'
+      }
+      const {key,body,time,messageId}=inbound
+      q.replies.push({messageId,body,time,actor:q.email,state:'incoming'})
+      q.status='В работе'
+      q.seen=0
+      q.activity=Date.now()
+      save(q)
+      link.run(key,q.id,time)
+     }
+    }
+    mark.run(account,validity,uid,status.skipped+Number(skip))
+   })
+   if(skip)status.skipped++
+  }
+ }
+ async function poll(){
+  if(!configured||busy)return
+  busy=true
+  let client
+  try{
+   client=clientFactory({host,port,secure:true,auth:{user,pass},logger:false,disableAutoIdle:true,
+    connectionTimeout:15000,socketTimeout:30000,tls:{rejectUnauthorized:true}})
+   client.on('error',()=>client.close())
+   await client.connect()
+   await scan(client)
+   status.state='Почта проверена'
+   status.time=Date.now()
+  }catch{
+   status.state='Ошибка проверки IMAP. Повтор через минуту'
+  }finally{
+   client?.close()
+   busy=false
+  }
+ }
+ function start(){
+  if(!configured)return
+  void poll()
+  setInterval(poll,60000).unref()
+ }
+ return {start,poll,prepare,status}
+}

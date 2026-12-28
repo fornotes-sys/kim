@@ -1,27 +1,32 @@
+import {questionMail} from './question-mail.mjs'
 const rights={
  read:'questions',unread:'questions',work:'replyQuestions',reply:'replyQuestions',
  draft:'draftQuestions',submit:'draftQuestions',approve:'reviewQuestions',
  revise:'reviewQuestions',publish:'publishQuestions',withdraw:'publishQuestions'
 }
-export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check}){
+export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transaction,env}){
  const columns=db.prepare('PRAGMA table_info(questions)').all()
- for(const name of ['rev','seen','live']){
+ for(const name of ['rev','seen','live','activity']){
   if(!columns.some(c=>c.name===name))db.exec('ALTER TABLE questions ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0')
  }
+ db.exec('UPDATE questions SET activity=created WHERE activity=0; CREATE INDEX IF NOT EXISTS question_activity ON questions(activity,id)')
  db.exec('CREATE INDEX IF NOT EXISTS question_seen ON questions(seen,id)')
- const unpack=row=>({...JSON.parse(decrypt(row.payload)),id:row.id,created:row.created,rev:row.rev,seen:row.seen,live:row.live})
- const update=db.prepare('UPDATE questions SET rev=rev+1,payload=?,seen=?,live=? WHERE id=? AND rev=?')
+ const unpack=row=>({...JSON.parse(decrypt(row.payload)),id:row.id,activity:row.activity,created:row.created,rev:row.rev,seen:row.seen,live:row.live})
+ const update=db.prepare('UPDATE questions SET rev=rev+1,payload=?,seen=?,live=?,activity=? WHERE id=? AND rev=?')
  function save(q){
-  const {id,created,rev,seen,live,...data}=q
-  check(update.run(encrypt(JSON.stringify(data)),seen,live,id,rev).changes===1,'Обновите страницу. Вопрос уже изменён.')
+  const {id,created,rev,seen,live,activity,...data}=q
+  check(update.run(encrypt(JSON.stringify(data)),seen,live,activity,id,rev).changes===1,'Обновите страницу. Вопрос уже изменён.')
   q.rev++
  }
+ const mailbox=questionMail({db,env,transaction,unpack,save})
+ mailbox.start()
  function view(query){
   const unread=query.unread==='1'
-  const before=Number(query.before)
-  const rows=db.prepare('SELECT * FROM questions WHERE id<? '+(unread?'AND seen=0 ':'')+'ORDER BY id DESC LIMIT 51')
-   .all(Number.isSafeInteger(before)&&before>0?before:Number.MAX_SAFE_INTEGER)
-  return {unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
+  const before=Number(query.before),stamp=Number(query.stamp)
+  const valid=n=>Number.isSafeInteger(n)&&n>0?n:Number.MAX_SAFE_INTEGER
+  const rows=db.prepare('SELECT * FROM questions WHERE (activity,id)<(?,?) '+(unread?'AND seen=0 ':'')+'ORDER BY activity DESC,id DESC LIMIT 51')
+   .all(valid(stamp),valid(before))
+  return {mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
  }
  admin.post('/questions/:id',async(req,res)=>{
   const {op,csrf,rev}=req.body||{}
@@ -49,9 +54,9 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check}){
    const entry={body:field('body',6000),time:Date.now(),actor,state:'sending'}
    ;(q.replies??=[]).push(entry)
    q.status='В работе'
-   save(q)
+   const headers=mailbox.prepare(q,entry)
    try{
-    const result=await mail.notify(q.email,'Ответ священника на ваш вопрос',entry.body)
+    const result=await mail.notify(q.email,'Ответ священника на ваш вопрос',entry.body,headers)
     entry.state=result?.accepted?.length===1?'sent':'failed'
    }catch{entry.state='failed'}
    if(entry.state==='sent')q.status='Отвечено'
@@ -78,8 +83,9 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check}){
    }
    ;(q.decisions??=[]).push({actor,time:Date.now(),stage:q.draft.stage})
   }
+  q.activity=Date.now()
   save(q)
-  res.redirect(303,'/admin/questions?before='+(q.id+1)+'#q-'+q.id)
+  res.redirect(303,'/admin/questions?open='+q.id+'#q-'+q.id)
  })
  return {
   view,

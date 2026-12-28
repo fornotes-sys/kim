@@ -181,6 +181,7 @@ test('Панель, публикация и проверка копии',async t
  await qAction(1,5,'reply',{body:'Личное письмо'})
  await qAction(1,5,'reply',{body:'Личное письмо'},409)
  assert.match(await read('/admin/questions'),/Отвечено/)
+ assert.match(letters().find(m=>m.text==='Личное письмо').messageId,/^<kim[.].+@example[.]test>$/)
  assert.equal(letters().filter(m=>m.to==='asker@example.test'&&m.text==='Личное письмо').length,1)
  ask.set('q-visibility','public')
  ask.set('question','Исходный вопрос')
@@ -528,4 +529,80 @@ test('50 тем имеют подборки, уникальные ссылки �
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
  assert.equal(readings.size,90)
  assert.equal(readings.get('2027-03-15').commentary,null)
+})
+
+test('IMAP · две темы одного автора, повтор, смена UIDVALIDITY, защита личных ответов',async t=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {questionMail}=await import('./question-mail.mjs')
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE questions(id INTEGER PRIMARY KEY,payload TEXT)')
+ const save=q=>db.prepare('INSERT OR REPLACE INTO questions VALUES(?,?)').run(q.id,JSON.stringify(q))
+ const unpack=row=>JSON.parse(row.payload)
+ const read=id=>unpack(db.prepare('SELECT * FROM questions WHERE id=?').get(id))
+ const transaction=fn=>{
+  db.exec('BEGIN')
+  try{fn();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ }
+ let validity=1,offline=false
+ const messages=[]
+ const clientFactory=opts=>({
+  on(){},close(){},async connect(){assert.equal(opts.secure,true);if(offline)throw Error()},
+  async mailboxOpen(folder,options){
+   assert.equal(folder,'INBOX')
+   assert.equal(options.readOnly,true)
+   return {exists:messages.length,uidNext:messages.length+1,uidValidity:validity}
+  },
+  async search(){return messages.map((_,i)=>i+1)},
+  async fetchOne(uid,query,options){
+   assert.equal(options.uid,true)
+   const source=messages[Number(uid)-1]
+   if(query.headers)return {size:source.length,headers:source.subarray(0,source.indexOf('\r\n\r\n')+4)}
+   return {source,internalDate:new Date()}
+  }
+ })
+ const env={SMTP_FROM:'site@example.test',IMAP_HOST:'example.test',IMAP_USER:'site',IMAP_PASS:'mock'}
+ const connect=()=>questionMail({db,env,unpack,save,transaction,clientFactory})
+ const service=connect()
+ const recipient='visitor@example.test'
+ function sent(id){
+  const entry={state:'sent',time:Date.now(),body:'Ответ'}
+  return service.prepare({id,email:recipient,replies:[entry],seen:1,status:'Отвечено'},entry).messageId
+ }
+ const a=sent(1),b=sent(2)
+ assert.notEqual(a,b)
+ function incoming(parent,id,from=recipient,extra='',body='Спасибо',type='text/plain'){
+  messages.push(Buffer.from(['From: '+from,'Message-ID: <'+id+'@example.test>',
+   'In-Reply-To: '+parent,extra+'Content-Type: '+type+'; charset=utf-8','Content-Transfer-Encoding: base64',
+   '',Buffer.from(body).toString('base64')].join('\r\n')))
+ }
+ incoming(b,'ok')
+ incoming(a,'forged','other@example.test')
+ incoming(a,'auto',recipient,'Auto-Submitted: auto-replied\r\n')
+ incoming(a,'ambiguous',recipient,'References: '+b+'\r\n')
+ incoming('<missing@example.test>','missing')
+ incoming(b,'ok')
+ incoming('<ok@example.test>','next',recipient,'','<p>Второе письмо</p>','text/html')
+ offline=true
+ await service.poll()
+ assert.match(service.status.state,/Ошибка/)
+ offline=false
+ await service.poll()
+ assert.equal(service.status.state,'Почта проверена')
+ assert.equal(read(1).replies.length,1)
+ const q=read(2)
+ assert.equal(q.replies.length,3)
+ assert.equal(q.replies[1].body,'Спасибо')
+ assert.equal(q.replies[2].body,'Второе письмо')
+ assert.equal(q.seen,0)
+ assert.equal(q.status,'В работе')
+ validity++
+ await connect().poll()
+ assert.equal(read(2).replies.length,3)
+ const next={time:Date.now(),body:'Ещё ответ',state:'sending'}
+ q.replies.push(next)
+ assert.equal(service.prepare(q,next).inReplyTo,'<next@example.test>')
+ incoming(a,'after',recipient,'References: '+a+'\r\n')
+ await service.poll()
+ assert.equal(read(1).replies.length,2)
 })

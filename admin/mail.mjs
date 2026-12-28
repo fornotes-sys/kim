@@ -10,7 +10,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  const address=s=>typeof s==='string'&&/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(s)
  const smtp=host&&user&&pass&&address(from)&&nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:10000,socketTimeout:20000})
  const ready=!!smtp&&address(parish),recovery=!!smtp&&address(owner)
- const send=(to,subject,text)=>smtp.sendMail({from,to,subject,text,disableFileAccess:true,disableUrlAccess:true})
+ const send=(to,subject,text,thread={})=>smtp.sendMail({...thread,from,to,subject,text,disableFileAccess:true,disableUrlAccess:true})
  const limit=n=>rateLimit({limit:n,windowMs:900000,message:'Слишком много попыток. Попробуйте через 15 минут.'})
  const derive=(v,salt)=>scryptSync(v,salt,64,{N:32768,maxmem:67108864})
  function change(v){
