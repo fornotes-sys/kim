@@ -39,8 +39,19 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
   const entry=$('<details>').attr('id','answer-'+item.id)
   entry.append($('<summary>').text(item.title))
   for(const line of item.answer.split('\n'))entry.append($('<p>').text(line))
+  entry.append($('<a class="link-arrow">').attr('href',item.href).text('Открыть ответ отдельно →'))
   $('[data-answers]').append(entry)
   dirty=true
+ }
+ if(page==='questions'||page==='contacts'||page==='index'){
+  dirty=true
+  if(page==='questions')$('.faq-head .leaf-copy').append('<p><a class="link-arrow" href="/otvety/">Ответы по темам →</a></p>')
+  if(page==='contacts')$('#rector div').first().append('<a class="link-arrow" href="/otvety/avtor/kirill/">Об отце Кирилле и его ответах →</a>')
+  if(page==='index'){
+   $('#questions a[href="questions.html"]').attr('href','/otvety/')
+   $('body').append('<script src="/qa-public.js" defer></script>')
+   $('[data-q-form] [name="q-visibility"][value="public"]').parent().contents().last().replaceWith(' Можно опубликовать вопрос и ответ без моих данных')
+  }
  }
  if(changed('events')&&['events','index'].includes(page)){
   dirty=true

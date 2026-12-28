@@ -1,3 +1,4 @@
+import {sections,anonymous,identify,publication} from './answer-data.mjs'
 import {questionMail} from './question-mail.mjs'
 const rights={
  read:'questions',unread:'questions',work:'replyQuestions',reply:'replyQuestions',
@@ -26,7 +27,7 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transact
   const valid=n=>Number.isSafeInteger(n)&&n>0?n:Number.MAX_SAFE_INTEGER
   const rows=db.prepare('SELECT * FROM questions WHERE (activity,id)<(?,?) '+(unread?'AND seen=0 ':'')+'ORDER BY activity DESC,id DESC LIMIT 51')
    .all(valid(stamp),valid(before))
-  return {mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
+  return {sections,publication,mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
  }
  admin.post('/questions/:id',async(req,res)=>{
   const {op,csrf,rev}=req.body||{}
@@ -67,8 +68,10 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transact
    if(op==='draft'){
     check(!q.live,'Сначала снимите ответ с сайта.')
     const title=field('title',300),answer=field('answer',6000)
-    check(!/@|(?:\d[ ().+-]*){10}/.test(title+' '+answer),'Уберите адрес почты и телефон из публичного текста.')
-    q.draft={title,answer,stage:'draft',author:actor}
+    const section=req.body.section??'other'
+    check(typeof section==='string'&&Object.hasOwn(sections,section),'Выберите тему для сайта.')
+    check(anonymous(title,answer,q.name),'Уберите контакты, полное имя, ссылки и личные даты из текста.')
+    q.draft={title,answer,stage:'draft',author:actor,section,signed:req.body.signed==='kirill'}
    }else{
     const transition={submit:['draft','review'],approve:['review','approved'],revise:['review','draft'],publish:['approved','published'],withdraw:['published','draft']}[op]
     check(transition&&d?.stage===transition[0],'Сначала пройдите предыдущий этап.')
@@ -76,7 +79,10 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transact
      check(req.body.checked==='yes','Подтвердите проверку текста.')
      d.reviewer=actor
     }
-    if(op==='publish')check(d.reviewer)
+    if(op==='publish'){
+     check(d.reviewer&&anonymous(d.title,d.answer,q.name),'Проверьте обезличивание.')
+     identify(q)
+    }
     if(op==='withdraw')delete d.reviewer
     d.stage=transition[1]
     q.live=Number(d.stage==='published')
@@ -91,7 +97,6 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transact
   view,
   count:()=>db.prepare('SELECT count(*) AS n FROM questions WHERE seen=0').get().n,
   published:()=>db.prepare('SELECT * FROM questions WHERE live=1 ORDER BY id DESC').all().map(unpack)
-   .filter(q=>q.visibility==='public'&&q.draft?.stage==='published'&&q.draft.reviewer)
-   .map(({id,draft})=>({id,title:draft.title,answer:draft.answer}))
+   .map(publication).filter(Boolean).sort((a,b)=>(b.published||0)-(a.published||0))
  }
 }

@@ -1,3 +1,4 @@
+import {answerLibrary} from './answer-library.mjs'
 import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
@@ -295,6 +296,8 @@ admin.get('/image/:id',(req,res)=>{
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))
 })
+answerLibrary({app,desk,origin,editorial,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://'),
+ shell:()=>renderPage('questions',list(),{},get('fund'),mail.ready,false)})
 app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
