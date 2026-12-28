@@ -1,15 +1,19 @@
 function connectNote(button,status,kind,content,clear){
+ let previous='',requestId,busy=false
  button.addEventListener('click',async event=>{
   event.preventDefault()
-  const text=content()
+  if(busy)return
+  const text=content(),key=kind()+'|'+text
+  if(key!==previous){requestId=crypto.randomUUID();previous=key}
   status.hidden=false
   if(!text.trim()){status.textContent='Заполните записку.';return}
-  button.disabled=true
+  busy=true;button.disabled=true
   status.textContent='Отправляем…'
   try{
-   const result=await fetch('/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind(),text})})
+   const result=await fetch('/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind(),text,requestId})})
    if(result.status===202){
-    status.textContent='Записка принята приходом.'
+    previous=''
+    status.textContent='Записка принята сайтом и поставлена в очередь для передачи в приход.'
     if(content()===text)clear()
     const subscription=document.querySelector('#newsletter')
     if(subscription){
@@ -21,13 +25,26 @@ function connectNote(button,status,kind,content,clear){
     }
    }else status.textContent=result.status===400?'Проверьте текст. До 25 имён, по одному на строке, кириллицей.':result.status===429?'Слишком много запросов. Повторите через 15 минут.':'Отправка недоступна. Попробуйте позже.'
   }catch{status.textContent='Не удалось подтвердить приём. Проверьте соединение.'}
-  finally{button.disabled=false}
+  finally{busy=false;button.disabled=false;refresh()}
  })
 }
 for(const form of document.querySelectorAll('[data-note-form]')){
  const button=form.querySelector('[type=submit]')
+ if(!button)continue
  connectNote(button,form.querySelector('[data-note-status]'),()=>form.dataset.noteForm,()=>new FormData(form).getAll('name').join('\n'),()=>form.reset())
  form.addEventListener('submit',e=>{e.preventDefault();e.stopImmediatePropagation();button.click()},true)
 }
 const field=document.querySelector('#prayer-text')
 if(field)connectNote(document.querySelector('#send-prayer'),document.querySelector('#prayer-state'),()=>document.querySelector('#prayer-kind').value,()=>field.value,()=>{field.value=''})
+
+function refresh(){
+ const select=document.querySelector('#prayer-kind')
+ if(!select)return
+ const option=select.selectedOptions[0]
+ const button=document.querySelector('#send-prayer')
+ if(button)button.hidden=option.dataset.open!=='yes'
+ const info=document.querySelector('#note-info')
+ if(info)info.textContent=option.dataset.info
+}
+document.querySelector('#prayer-kind')?.addEventListener('change',refresh)
+refresh()

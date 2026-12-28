@@ -1,3 +1,4 @@
+import {support} from './reports.mjs'
 import {registerMaps,statusPage} from './seo.mjs'
 import {directory} from './navigation.mjs'
 import {renderDay,readings,validDay,moscow} from './readings.mjs'
@@ -36,7 +37,7 @@ function shell(original){
  })
  return $
 }
-export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
+export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable,player=()=>''}){
  app.get('/readings.css',(req,res)=>res.sendFile(join(import.meta.dirname,'readings.css')))
  app.get('/kalendar/evangelie/',(req,res)=>res.redirect(302,'/calendar.html'+(validDay(req.query.date)?'?date='+req.query.date:'')+'#gospel'))
  const enabled=res=>typeof indexable==='function'?indexable(res):indexable===true
@@ -67,13 +68,14 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   const list=page==='index'?[]:editorial.live().filter(a=>!a.id.startsWith('day-'))
   const blocks=list.filter(a=>basePath(a)===path)
   if(!list.length&&page==='prayer')integrate($,page,req)
-  if(list.length){
+  if(list.length||page==='help'){
    style($)
    const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)
    for(const a of blocks)insert(story(a,list))
    insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
    integrate($,page,req)
   }
+  support($,page,page==='help'?reports():{},req.query.goal)
   metadata($,origin,canonical,$('h1').first().text().trim()||$('title').text(),$('meta[name=description]').attr('content'),blocks,false)
   return $.html()
  }
@@ -87,6 +89,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   const path=current?basePath(current):'/molitvy/'
   if(current&&req.path!==current.href)return res.redirect(301,current.href+req.originalUrl.slice(req.path.length))
   $('head').append('<link rel="stylesheet" href="/prayerbook.css"><script defer src="/prayerbook.js"></script>')
+  support($,null,{},null)
   $('main').append(prayerTemplate(prayerView(rows,current,editorial.render)))
   metadata($,origin,path,current?.title||'Молитвослов',current?.answer||'Молитвы на каждый день и в разных жизненных обстоятельствах.',[],true)
   res.send($.html())
@@ -110,6 +113,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   if(filtered)res.set('Referrer-Policy','no-referrer')
   const $=shell(pageHTML('questions',filtered||a?.id==='08'))
   style($)
+  support($,null,{},null)
   const title=a?.title||topic?.title||'Материалы прихода'
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')
@@ -210,17 +214,5 @@ function integrate($,page,req){
    $('#prayer-text').attr('placeholder','Марии')
    if(k==='repose')$('.letter .stamp').attr('src','assets/img/seal-dark.webp')
   }
- }
- if(page==='help'){
-  const goals={build:'На строительство храма',parish:'На содержание прихода'}
-  const selected=req.query.goal
-  const panel=$('<section class="km-story" id="giving"><h2>Пожертвование приходу</h2><p>Онлайн-оплата пока недоступна. Запросите реквизиты у прихода по почте. Перед переводом проверьте назначение.</p></section>')
-  for(const [key,label] of Object.entries(goals)){
-   const link=$('<a>').attr('href','mailto:hram-km-pv@yandex.ru?subject='+encodeURIComponent('Запрос реквизитов · '+label)).text(label)
-   if(key===selected)link.attr('class','btn btn--gold')
-   panel.append($('<p>').append(link))
-  }
-  panel.append('<p>hram-km-pv@yandex.ru · <a href="/build.html#reports">Смета и отчёты</a></p>')
-  $('main').append(panel)
  }
 }

@@ -1,3 +1,4 @@
+import {giving,goals} from './giving.mjs'
 import {priestAlerts} from './priest-alerts.mjs'
 import {mailTest} from './mail-test.mjs'
 import {questionDesk} from './questions.mjs'
@@ -71,6 +72,7 @@ function verify(name){
   if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')return 'Ошибка SQLite'
   const bank=JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='bank'").get()?.v||'{}')
   if(bank.secret)decrypt(bank.secret)
+  for(const entry of Object.values(JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='delivery'").get()?.v||'{}')))decrypt(entry)
   const rows=copy.prepare('SELECT doc FROM items').all()
   for(const row of rows){
    const image=JSON.parse(row.doc).image
@@ -133,6 +135,16 @@ admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:t
 })
 admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open)?'/admin/login?question='+req.query.open:'/admin/login'))
 admin.get('/mailbox.js',(req,res)=>res.sendFile(join(import.meta.dirname,'mailbox.js')))
+const payments=giving({app,admin,db,get,save,decrypt,origin,check,maintenance})
+const reports=()=>{
+ const fund=get('fund')
+ return {build:{...get('report-build'),target:fund.goal??get('report-build').target,raised:fund.raised??get('report-build').raised},parish:get('report-parish')}
+}
+admin.post('/notes/delivery',(req,res)=>{
+ if(!req.user.primary||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ mail.configure(req.body,check)
+ res.redirect(303,'/admin/notes')
+})
 admin.use(mailRouter)
 const testView=mailTest({admin,connections,get,save,encrypt,decrypt})
 admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
@@ -235,7 +247,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
@@ -278,6 +290,8 @@ admin.post('/:section',upload,async(req,res)=>{
  }else if(s==='build'&&b.action==='fund'){
   if(!field('goal')&&!field('raised'))save('fund',{})
   else{const goal=amount('goal');check(goal>0);save('fund',{goal,raised:amount('raised')})}
+  const f=get('fund')
+  save('report-build',{...get('report-build'),target:f.goal??'',raised:f.raised??'',date:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})})
  }else{
   const id=field('id')||token()
   let bytes
@@ -333,10 +347,10 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar'].includes(page)?get('visit').rows||[]:[])
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar'].includes(page)?get('visit').rows||[]:[],mail.delivery())
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
-const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
+const decorate=portal({app,origin,editorial,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{

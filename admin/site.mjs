@@ -31,7 +31,7 @@ function tracking($,m){
  if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
 }
 import {showVisit} from './visit.mjs'
-export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[]){
+export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={}){
  const original=source(page).replace('<meta name="robots" content="noindex,nofollow" data-static-preview>','')
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
@@ -142,12 +142,25 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   $('[data-fund-fill]').attr('style','width:'+percent+'%')
   $('[data-fund-sums],#reports div:first-of-type p').text(text)
  }
+ if(page==='prayer'){
+  $('#prayer-kind option').each((_,el)=>{
+   const option=$(el),r=delivery[option.val()]
+   if(r)option.attr({'data-open':r.open?'yes':'no','data-info':[r.place,r.term,r.open?'':'Онлайн-приём закрыт. Можно распечатать записку.'].filter(Boolean).join(' · ')})
+  })
+  $('#prayer-kind').after('<p id="note-info" aria-live="polite"></p>')
+ }
  if(ready&&['prayer','index'].includes(page)){
   dirty=true
   $('body').append('<script defer src="/notes.js"></script>')
   if(page==='index'){
-   $('.text').filter((_,n)=>$(n).text().includes('Онлайн-приём пока закрыт')).each((_,n)=>$(n).text($(n).text().replace('Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт.','Записка сохранится в приходе и будет переслана на почту прихода.')))
-   $('[data-note-form] [type=submit]').text('Подать записку')
+   $('.text').filter((_,n)=>$(n).text().includes('Онлайн-приём пока закрыт')).each((_,n)=>$(n).text($(n).text().replace('Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт.','Для доступных видов записок можно отправить имена в приход. Печать доступна независимо от отправки.')))
+   $('[data-note-form]').each((_,el)=>{
+    const form=$(el),r=delivery[form.attr('data-note-form')]
+    const btn=form.find('[type=submit]')
+    if(r&&!r.open)btn.replaceWith($('<a class="link-arrow">Подготовить к печати</a>').attr('href','/prayer.html?kind='+form.attr('data-note-form')+'#note'))
+    else btn.text('Подать записку')
+    if(r)form.append($('<small>').text([r.place,r.term].filter(Boolean).join(' · ')))
+   })
   }else{
    $('p').filter((_,n)=>$(n).text().includes('Автоматической отправки нет')).text('По кнопке «Отправить в приход» просьба сохранится в приходе и будет переслана на его почту. Можно также распечатать её и передать лично.')
    $('#print-prayer').before('<button type="button" class="btn btn--gold" id="send-prayer">Отправить в приход</button>')
