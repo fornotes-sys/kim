@@ -671,7 +671,7 @@ main > section, body > footer { position: relative; }
    блок «О храме»: слой .saints__spill продолжает тот же узор ниже границы,
    буквы вырезаны маской pattern-letters-mask.png, островки — spill-spots.png. */
 .saints { overflow: visible; --spill: 160px;
-  background: #0B3238 url("../img/pattern-letters.webp") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
+  background: #0B3238 url("../img/pattern-letters.svg") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
 .saints__grid, .about__grid { position: relative; z-index: 2; }
 .saints__spill { position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1 * var(--spill)); z-index: 1; pointer-events: none;
   background: var(--olive); opacity: .6;
@@ -737,7 +737,7 @@ main > section, body > footer { position: relative; }
 /* ---------- «Спросите священника»: тот же паттерн из букв ----------
    Буквы аккуратно выходят островками и вверх, в «События», и вниз, в «Как помочь». */
 .questions { overflow: visible; --spill: 140px;
-  background: #0B3238 url("../img/pattern-letters.webp") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
+  background: #0B3238 url("../img/pattern-letters.svg") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
 .questions__grid { position: relative; z-index: 2; }
 .events__grid, .help__grid { position: relative; z-index: 2; }
 .questions__spill { position: absolute; left: 0; right: 0; top: calc(-1 * var(--spill)); bottom: calc(-1 * var(--spill)); z-index: 1; pointer-events: none;
@@ -799,7 +799,7 @@ main > section, body > footer { position: relative; }
    Всё по центральной оси, как последняя страница книги: эмблема, девизы,
    меню, контакты и документы. Фон — тот же зелёный с буквами, что у «Святых». */
 .site-footer--dark { border-top: 0; color: var(--on-dark);
-  background: #0B3238 url("../img/pattern-letters.webp") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
+  background: #0B3238 url("../img/pattern-letters.svg") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
 .site-footer--dark::before { display: none; }
 .colophon { position: relative; z-index: 1; max-width: var(--page-max); margin-inline: auto; padding: 72px var(--pad) 30px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 26px; }
 .colophon a { color: inherit; text-decoration: none; }
@@ -860,7 +860,7 @@ main > section, body > footer { position: relative; }
       rgb(var(--fade-down) / 0.352) calc(var(--fade) * 0.588), rgb(var(--fade-down) / 0.259) calc(var(--fade) * 0.647), rgb(var(--fade-down) / 0.175) calc(var(--fade) * 0.710),
       rgb(var(--fade-down) / 0.104) calc(var(--fade) * 0.775), rgb(var(--fade-down) / 0.049) calc(var(--fade) * 0.845), rgb(var(--fade-down) / 0.013) calc(var(--fade) * 0.919),
       rgb(var(--fade-down) / 0) calc(var(--fade) * 1.000)),
-    #0B3238 url("../img/pattern-letters.webp") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
+    #0B3238 url("../img/pattern-letters.svg") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
 /* место под растяжку: содержимое начинается там, где фон уже тёмный */
 .saints { padding-block: calc(var(--fade) * .72) calc(var(--fade) * .72); }
 .questions__grid { padding-block: calc(var(--fade) * .72); }
@@ -874,7 +874,7 @@ main > section, body > footer { position: relative; }
       rgb(var(--fade-up) / 0.352) calc(var(--fade) * 0.588), rgb(var(--fade-up) / 0.259) calc(var(--fade) * 0.647), rgb(var(--fade-up) / 0.175) calc(var(--fade) * 0.710),
       rgb(var(--fade-up) / 0.104) calc(var(--fade) * 0.775), rgb(var(--fade-up) / 0.049) calc(var(--fade) * 0.845), rgb(var(--fade-up) / 0.013) calc(var(--fade) * 0.919),
       rgb(var(--fade-up) / 0) calc(var(--fade) * 1.000)),
-    #0B3238 url("../img/pattern-letters.webp") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
+    #0B3238 url("../img/pattern-letters.svg") center var(--doc-y, 0px) / max(100%, 1536px) auto repeat-y; }
 .site-footer--dark .colophon { padding-top: calc(var(--fade) * .72); }
 /* островки букв и полосы-клинья на этих стыках больше не нужны */
 .saints__spill, .questions__spill { display: none; }

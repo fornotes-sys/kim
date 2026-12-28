@@ -82,7 +82,7 @@
 .reading h2 { max-width:18ch; }
 .drop::first-letter { float:left; font: 400 3.25em/.91 var(--font-slav); color:var(--cinnabar); margin:.02em .10em 0 0; }
 .stamp { width:clamp(70px,6.5vw,106px); height:auto; }
-.saints-spread,.faq-head { display:grid; align-items:stretch; background:#0b3238 url("../img/pattern-letters.webp") center/1400px; color:var(--milk-light); }
+.saints-spread,.faq-head { display:grid; align-items:stretch; background:#0b3238 url("../img/pattern-letters.svg") center/1400px; color:var(--milk-light); }
 .saints-spread { grid-template-columns: minmax(0,54fr) minmax(0,46fr); }
 .saints-spread>img,.faq-head>img { width:100%; height:100%; object-fit:cover; min-height:0; }
 .saints-spread>div { padding: clamp(34px,4vw,74px) var(--pad) clamp(34px,4vw,74px) clamp(32px,4vw,74px); display:grid; justify-items:start; align-content:center; gap:20px; }
