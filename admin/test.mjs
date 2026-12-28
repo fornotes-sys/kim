@@ -10,8 +10,9 @@ import {load} from 'cheerio'
 test('Панель, публикация и проверка копии',async t=>{
  const dir=fs.mkdtempSync(tmpdir()+'/kim-'),password=randomBytes(20).toString('hex')
  const base='http://127.0.0.1:32178'
+ const key=randomBytes(32).toString('hex')
  const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{env:{...process.env,
- SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:key},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
  let cookie='',csrf=''
@@ -53,6 +54,28 @@ test('Панель, публикация и проверка копии',async t
  assert.match(await read('/admin/backups'),/Исправна/)
  const path=dir+'/backups/'+fs.readdirSync(dir+'/backups').filter(x=>x.endsWith('.sqlite')).sort().at(-1)
  assert.ok(!fs.readFileSync(path).includes(secret))
+ // E0. Boot the snapshot on a separate loopback port with no outbound services.
+ const restored=dir+'/restore'
+ fs.mkdirSync(restored)
+ fs.copyFileSync(path,restored+'/kim.sqlite')
+ const url='http://127.0.0.1:32179'
+ const replica=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{
+  env:{KIM_DATA:restored,KIM_KEY:key,KIM_PASSWORD:password,KIM_ORIGIN:url,PORT:'32179'},
+  stdio:['ignore','pipe','inherit']
+ })
+ try{
+  await Promise.race([once(replica.stdout,'data'),once(replica,'exit').then(()=>{throw Error('restore startup')})])
+  for(const [route,pattern] of [['/',/50%/],['/events.html',/Тест &lt;script&gt;/],['/merch.html',/Проверяем/]]){
+   const response=await fetch(url+route)
+   assert.equal(response.status,200)
+   assert.match(await response.text(),pattern)
+  }
+  const photo=await fetch(url+image)
+  assert.equal(photo.status,200)
+  assert.deepEqual(await photo.arrayBuffer(),await (await call(image)).arrayBuffer())
+ }finally{
+  if(replica.kill())await once(replica,'exit')
+ }
  fs.appendFileSync(path,'!')
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
