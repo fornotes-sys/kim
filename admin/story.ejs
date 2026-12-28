@@ -2,11 +2,17 @@
 <div class="km-kicker">Кирилл и Мефодий · Пулковские высоты</div>
 <% if(primary){ %><h1><%=a.title%></h1><% }else{ %><h2><%=a.title%></h2><% } %>
 <div class="km-by"><%=a.author%> · Проверка — <%=a.reviewer%>, <%=date(a.checked)%> · Опубликовано <%=date(a.due)%></div>
+<nav class="km-tools" aria-label="Навигация по материалам">
+<a href="/materials/">Все материалы и поиск</a>
+<% for(const group of groups){ %><a href="/materials/?topic=<%=group.key%>"><%=group.title%></a><% } %>
+<a hidden data-saved-link href="/materials/#saved">Избранное</a>
+<button type="button" hidden data-save="<%=a.id%>">В избранное</button>
+</nav>
 <div class="km-grid">
 <p class="km-answer"><%=a.answer%></p>
 <div class="km-rail"><nav aria-label="В материале">
 <% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
-<% if(['32','33','14','15','48','49'].includes(a.id)){ %><a class="km-action" href="/contacts.html#rector">Связаться с приходом →</a><% }else{ %><a class="km-action" href="/prayer.html?kind=<%=['06','07','08','21','22','23','24','25','26','27','28','29','30','31'].includes(a.id)?'repose':'health'%>#note">Подготовить записку →</a><% } %>
+<a class="km-action" href="<%=action[0]%>"><%=action[1]%> →</a>
 </nav></div>
 <div class="km-text">
 <% if(a.id==='08'){ %><div class="km-answer"><label>Дата смерти <input type="date" id="km-date" autocomplete="off"></label>

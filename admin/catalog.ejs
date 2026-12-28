@@ -1,14 +1,34 @@
-<section class="km-story"><div class="km-kicker">Молитвы и ответы на вопросы</div>
+<section class="km-story">
+<div class="km-kicker">Молитвы и ответы на вопросы</div>
 <h1>Материалы прихода</h1>
-<nav class="km-topics" aria-label="Подборки"><a href="/materials/">Все темы</a>
-<% for(const t of choices){ %><a href="?topic=<%=t.key%>" <% if(t===topic){ %>aria-current="true"<% } %>><%=t.title%></a><% } %></nav>
+<form class="km-find" action="/materials/" method="get" role="search">
+<% if(topic){ %><input type="hidden" name="topic" value="<%=topic.key%>"><% } %>
+<input name="q" value="<%=q%>" maxlength="120" type="search" autocomplete="off" aria-label="Поиск по материалам" placeholder="Например, молитва перед экзаменом">
+<button class="btn btn--gold">Найти</button></form>
+<nav class="km-tools" aria-label="Быстрые переходы">
+<a href="/prayer.html#note">Подать записку</a>
+<a href="/calendar.html#schedule">Расписание</a>
+<a href="/contacts.html#rector">Связаться с приходом</a>
+<a href="/materials/#saved" data-saved-link hidden>Избранное</a>
+</nav>
+<% const query=q?'&q='+encodeURIComponent(q):'' %>
+<nav class="km-topics" aria-label="Подборки">
+<a href="/materials/<%=q?'?q='+encodeURIComponent(q):''%>" <% if(!topic){ %>aria-current="true"<% } %>>Все темы</a>
+<% for(const t of choices){ %><a href="?topic=<%=t.key%><%=query%>" <% if(t===topic){ %>aria-current="true"<% } %>><%=t.title%></a><% } %></nav>
 <% if(topic){ %><p><%=topic.hint%></p>
 <% if(['talk','home','local'].includes(topic.key)){ %><p><a href="tel:+79112758682">Позвонить в приход · +7 911 275-86-82</a></p><% } } %>
-<form class="km-find"  action="/materials/" method="get">
-<% if(topic){ %><input type="hidden" name="topic" value="<%=topic.key%>"><% } %>
-<input name="q"  value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
-<button class="btn btn--gold">Найти</button></form>
-<% if(q){ %><a href="/materials/">Сбросить поиск</a><% } %>
-<% if(!rows.length){ %><p>Попробуйте сократить запрос или <a href="/contacts.html#rector">задать вопрос священнику</a>.</p><% } %>
-<% for(const a of rows){ %><a class="km-result" href="<%=publicPath(a)%>"><h2><%=a.title%></h2><p><%=a.answer%></p></a><% } %>
+<div class="km-tools" data-count>
+<span>Найдено материалов — <%=rows.length+faq.length%></span>
+<% if(q){ %><a href="/materials/<%=topic?'?topic='+topic.key:''%>">Сбросить поиск</a><% } %>
+<% if(topic&&q){ %><a href="/materials/?q=<%=encodeURIComponent(q)%>">Искать во всех темах</a><% } %>
+</div>
+<div id="saved" hidden><h2>Избранное</h2><p>Список хранится только в этом браузере. <a href="/materials/">Все материалы</a></p>
+<p data-empty hidden>Пока здесь ничего нет. Нажмите «В избранное» рядом с нужным материалом.</p></div>
+<% if(!rows.length&&!faq.length){ %><p>Попробуйте сократить запрос или <a href="/contacts.html#rector">задать вопрос священнику</a>.</p><% } %>
+<% for(const item of faq){ %><a class="km-result" href="<%=item.href%>"><h2><%=item.title%></h2><p><%=item.answer%></p></a><% } %>
+<% for(const a of rows){ %>
+<div class="km-entry">
+<a class="km-result" href="<%=publicPath(a)%>"><h2><%=a.title%></h2><p><%=a.answer%></p></a>
+<button type="button" hidden data-save="<%=a.id%>" aria-label="В избранное · <%=a.title%>">В избранное</button>
+</div><% } %>
 </section>
