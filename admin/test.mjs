@@ -183,6 +183,20 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('articles',{op:'import',ids})).status,303)
  assert.equal((await post('articles',{op:'import',ids})).status,400)
  assert.equal(load(await read('/admin/articles'))('.story').length,12)
+ const ruleIds=importPage('[name=batch][value=rules]').parent().find('[name=ids]').val()
+ assert.equal(ruleIds.split(',').length,4)
+ const requestRules={op:'import',batch:'rules',ids:ruleIds}
+ assert.equal((await post('articles',requestRules)).status,303)
+ assert.equal((await post('articles',requestRules)).status,400)
+ for(const id of ruleIds.split(',')){
+  const page=load(await read('/admin/articles?id='+id))
+  const links=page('#prayer-index a')
+  assert.ok(links.length>=4)
+  links.each((_,el)=>assert.equal(page(page(el).attr('href')).length,1))
+  assert.equal(page('nav[aria-label="Другие главы молитвослова"] a').length,3)
+  assert.equal(page('[value=publish],[value=submit],[value=schedule]').length,0)
+  assert.equal((await post('articles',{id,op:'publish',rev:1})).status,400)
+ }
  const ownerCookie=cookie,ownerCsrf=csrf
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
  assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
@@ -799,11 +813,11 @@ test('MAX · длинные письма делятся без пропуско�
  }
 })
 
-test('51–100 и молитвослов остаются черновиками даже с правом выпуска',t=>{
+test('51–100, молитвослов и правила остаются черновиками даже с правом выпуска',t=>{
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const store=articles(db,assert.ok)
- for(const [batch,n] of [['fourth',50],['book',1]]){
+ for(const [batch,n] of [['fourth',50],['book',1],['rules',4]]){
   const v=store.view({})
   const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
   assert.equal(new Set(ids).size,n)
@@ -816,6 +830,6 @@ test('51–100 и молитвослов остаются черновиками
    for(const op of ['submit','approve','schedule','publish'])assert.throws(()=>store.change({id,op,rev:'1'},'Редактор',()=>true),/черновиках/)
   }
  }
- assert.equal(store.view({}).count,51)
+ assert.equal(store.view({}).count,55)
  assert.deepEqual(store.live(),[])
 })
