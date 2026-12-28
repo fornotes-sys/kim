@@ -1,0 +1,67 @@
+<div class="editorial">
+<% if(!current){ %>
+<p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
+<% if(can('editArticles')&&missing.length){ %>
+<details class="box" <%=count?'':'open'%>><summary>Из редакционного плана · <%=missing.length%></summary>
+<p>Проверьте список. Импорт добавит только новые черновики.</p>
+<% for(const a of missing){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%></p><pre><%=a.body%></pre></details><% } %>
+<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="ids" value="<%=missing.map(x=>x.id).join(',')%>">
+<button name="op" value="import">Добавить в черновики</button></form></details>
+<% }else if(!count){ %><p>Пока нет материалов. Для импорта нужны редакционный план и папка project/pilot на сервере.</p><% } %>
+<form class="filter"><label>Поиск по тексту и запросу<input name="q" maxlength="200" value="<%=q%>"></label>
+<label>Статус<select name="status"><option value="">Все материалы</option><% for(const [k,v] of Object.entries(stages)){ %><option value="<%=k%>" <%=k===status?'selected':''%>><%=v%></option><% } %></select></label><button>Найти</button></form>
+<% if(count&&!rows.length){ %><p>Совпадений нет. <a href="?">Сбросить фильтры</a></p><% } %>
+<% for(const a of rows){ %><a class="story" href="?id=<%=a.id%>"><span><%=a.id%></span><b><%=a.title%></b><span><%=stages[a.stage]%> · v<%=a.rev%></span></a><% } %>
+<% }else{ const latest=shown===current %>
+<a href="/admin/articles">← Все материалы</a>
+<p><%=stages[shown.stage]%> · Версия <%=shown.rev%> из <%=current.rev%> · <%=doc.type%> · <%=doc.path%></p>
+<% if(shown.comment){ %><p class="feedback"><%=shown.comment%></p><% } %>
+<% if(!latest){ %>
+<a href="?id=<%=doc.id%>">Вернуться к текущей редакции</a>
+<details class="box"><summary>Сравнить с текущей редакцией</summary>
+<% for(const k of ['title','answer','author','body','seo']){if(doc[k]===current.doc[k])continue %>
+<div class="comparison"><div><b>Версия <%=shown.rev%></b><pre><%=doc[k]%></pre></div><div><b>Сейчас</b><pre><%=current.doc[k]%></pre></div></div>
+<% } %></details>
+<% } %>
+<% if(latest&&can('editArticles')){ %>
+<details class="box"><summary>Редактировать текст и данные для поиска</summary>
+<form method="post">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
+<label>Заголовок<input name="title" required maxlength="200" value="<%=doc.title%>"></label>
+<label>Автор<input name="author" maxlength="160" value="<%=doc.author%>"></label>
+<label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
+<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="30000" rows="19"><%=doc.body%></textarea></label>
+<label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
+<label>Что изменилось<input name="comment" maxlength="1200"></label>
+<p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
+<button name="op" value="save">Сохранить и посмотреть</button>
+</form></details><% } %>
+<article class="reading">
+<small>КиМ · Редакционный просмотр</small>
+<h2><%=doc.title%></h2>
+<% if(doc.author){ %><p><%=doc.author%></p><% } %>
+<% if(doc.answer){ %><blockquote><%=doc.answer%></blockquote><% } %>
+<%- html %>
+<% if(next){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
+</article>
+<p>Вордстат № <%=doc.ws%> · <%=doc.query%></p>
+<form method="post" class="workflow">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
+<% if(!latest&&can('editArticles')){ %>
+<input type="hidden" name="version" value="<%=shown.rev%>"><button name="op" value="restore">Восстановить как новый черновик</button>
+<% }else if(latest){ %>
+<% if(current.stage==='review'&&can('reviewArticles')){ %>
+<label>Замечания проверяющего<textarea name="comment" maxlength="1200"></textarea></label>
+<button name="op" value="approve">Проверено</button><button name="op" value="return">Вернуть с замечаниями</button>
+<% } %>
+<% if(can('editArticles')&&current.stage!=='archive'){ %>
+<% if(current.stage==='draft'){ %><button name="op" value="edit">Взять в редактуру</button><% } %>
+<% if(['draft','editing'].includes(current.stage)){ %>
+<% if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
+<% } %>
+<button name="op" value="archive">В архив</button><% } %><% } %>
+</form>
+<h2>История версий</h2>
+<% for(const v of versions){ %><a class="story" href="?id=<%=doc.id%>&amp;version=<%=v.rev%>"><span><%=v.rev%></span><span><%=stages[v.stage]%> · <%=v.actor%> <%=v.comment%></span><span><%=new Date(v.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</span></a><% } %>
+<% } %>
+</div>

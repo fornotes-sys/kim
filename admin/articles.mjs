@@ -1,0 +1,80 @@
+import {readFileSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import MarkdownIt from 'markdown-it'
+const md=new MarkdownIt({html:false}).disable(['image'])
+const stages={draft:'Черновик',editing:'Редактура',review:'На проверке',approved:'Проверено',archive:'В архиве'}
+const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
+const folder=join(import.meta.dirname,'../project')
+const normal=s=>s.toLowerCase().replaceAll('ё','е')
+function pilot(){
+ const plan=join(folder,'editorial-100.tsv')
+ if(!existsSync(plan))return []
+ return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,13).flatMap(line=>{
+  const [num,,title,path,type,next,,ws,query]=line.split('\t')
+  const id=num.padStart(2,'0'),file=join(folder,'pilot',id+'.md')
+  if(!existsSync(file))return []
+  const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
+  if(heading!=='## '+title)return []
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,body:lines.join('\n').trim(),author:'',answer:'',seo:title}]
+ })
+}
+export function articles(db,check){
+ db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
+ id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
+ doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
+ const sources=pilot()
+ const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
+ const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
+ function add(doc,rev,stage,actor,comment=''){
+  db.prepare('INSERT INTO article_versions VALUES(?,?,?,?,?,?,?)').run(doc.id,rev,stage,actor,Date.now(),JSON.stringify(doc),comment)
+ }
+ function view({id,version,q='',status=''}){
+  check(typeof q==='string'&&q.length<=200&&(!status||Object.hasOwn(stages,status)))
+  const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
+  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
+  const result={rows,missing,stages,q,status,count:list.length,current:null}
+  if(!id)return result
+  check(typeof id==='string'&&list.some(x=>x.id===id))
+  const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
+  check(shown,'Нет такой версии')
+  return {...result,current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+ }
+ function change(b,actor,can){
+  const op=b.op
+  if(op==='import'){
+   check(can('editArticles'))
+   const {missing}=view({})
+   check(missing.length&&missing.map(x=>x.id).join(',')===b.ids,'Обновите список импорта')
+   for(const doc of missing)add(doc,1,'draft',actor,'Из редакционного плана')
+   return ''
+  }
+  check(typeof op==='string'&&Object.hasOwn(actions,op)&&typeof b.id==='string')
+  const [right,stage]=actions[op]
+  check(can(right),'Нет права на это действие')
+  const versions=history(b.id),v=versions[0]
+  check(v&&String(v.rev)===b.rev,'Материал уже изменён. Вернитесь назад, скопируйте свои правки и откройте свежую версию.')
+  let doc=v.doc
+  const field=(k,max,required=false)=>{
+   const s=b[k]??''
+   check(typeof s==='string'&&s.length<=max&&(!required||s.trim()),'Проверьте поле «'+k+'»')
+   return s.trim()
+  }
+  let comment=field('comment',1200,op==='return')
+  if(op==='restore'){
+   const old=versions.find(x=>String(x.rev)===b.version)
+   check(old&&old!==v)
+   doc=old.doc
+   comment='Восстановлена версия '+old.rev
+  }else if(op==='save'){
+   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',30000,true),seo:field('seo',200)}
+   check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
+  }else if(right==='reviewArticles'){
+   check(v.stage==='review','Сначала отправьте материал на проверку')
+  }else if(op==='submit'){
+   check(['draft','editing'].includes(v.stage)&&doc.author,'Укажите автора и сохраните редакцию перед отправкой')
+  }else if(op==='edit')check(v.stage==='draft')
+  add(doc,v.rev+1,stage,actor,comment)
+  return doc.id
+ }
+ return {view,change}
+}

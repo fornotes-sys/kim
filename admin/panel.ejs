@@ -9,6 +9,7 @@
 <% if(content&&!form&&write){ %><a class="btn" href="?edit=new">＋ <%=({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]%></a><% } %></div>
 <% if(notice){ %><p role="status"><%=notice%></p><% } %>
 <% if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
+<% }else if(s==='articles'){ %><%- include('articles',editor) %>
 <% }else if(content&&form){ %>
 <form method="post" enctype="multipart/form-data" action="<%=url%>" class="box">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>">

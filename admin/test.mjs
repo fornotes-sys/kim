@@ -20,6 +20,7 @@ test('Панель, публикация и проверка копии',async t
  const post=(s,fields,origin)=>call('/admin/'+s,new URLSearchParams({csrf,...fields}),origin)
  const read=async path=>{const r=await call(path);assert.equal(r.status,200,path);return r.text()}
  assert.equal((await call('/admin/events')).status,303)
+ assert.equal((await call('/admin/articles?id=01')).status,303)
  assert.equal((await post('login',{password},'https://example.org')).status,403)
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
@@ -119,6 +120,12 @@ test('Панель, публикация и проверка копии',async t
  cookie=login.headers.get('set-cookie').split(';')[0]
  csrf=load(await read('/admin/notes'))('[name=csrf]').val()
  for(const section of ['users','log','routes','contacts'])await read('/admin/'+section)
+ const importPage=load(await read('/admin/articles'))
+ const ids=importPage('[name=ids]').val()
+ assert.equal(ids.split(',').length,12)
+ assert.equal((await post('articles',{op:'import',ids})).status,303)
+ assert.equal((await post('articles',{op:'import',ids})).status,400)
+ assert.equal(load(await read('/admin/articles'))('.story').length,12)
  const ownerCookie=cookie,ownerCsrf=csrf
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
  assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
@@ -134,7 +141,7 @@ test('Панель, публикация и проверка копии',async t
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
- for(const page of ['bank','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ for(const page of ['bank','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)
  assert.equal((await post('notes/worship',done)).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
@@ -144,13 +151,21 @@ test('Панель, публикация и проверка копии',async t
   return result.headers.get('location')
  }
  const rights=new URLSearchParams({csrf,email,role:'staff'})
- for(const k of ['merch','editEvents','fund','contacts','checkBank','users'])rights.append('rights',k)
+ for(const k of ['merch','editArticles','editEvents','fund','contacts','checkBank','users'])rights.append('rights',k)
  assert.equal((await call('/admin/users',rights)).status,303)
  cookie=observer
  assert.equal((await call('/admin/log')).status,303)
  assert.equal(await loginStaff(),'/admin/merch')
  const page=await read('/admin/merch')
  csrf=load(page)('[name=csrf]').val()
+ const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',author:'Редактор',body:'Текст <script>тест</script>'}
+ assert.equal((await post('articles',draft)).status,303)
+ assert.equal((await post('articles',draft)).status,400)
+ const preview=await read('/admin/articles?id=01')
+ assert.match(preview,/&lt;script&gt;/)
+ assert.equal((await post('articles',{id:'01',rev:2,op:'submit'})).status,303)
+ assert.equal((await post('articles',{id:'01',rev:3,op:'approve'})).status,403)
+ assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,400)
  assert.ok(!page.includes('?edit='))
  assert.equal((await call('/admin/merch?edit=new')).status,403)
  await read('/admin/events?edit=new')
@@ -253,4 +268,27 @@ test('Часть списка, тёзки, устаревшая вкладка �
  assert.deepEqual(group(false).items.map(x=>x.id),['b','c'])
  assert.deepEqual(group(true).items.map(x=>x.id),['a'])
  assert.deepEqual(s.view('2025-01-02').assigned.map(x=>x.total),[1,0,0])
+})
+
+import {articles} from './articles.mjs'
+test('Редакция — замечания, согласование, поиск и восстановление без переноса согласования',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok)
+ const send=(op,rev,data={})=>store.change({id:'03',op,rev:String(rev),...data},'Тест',()=>true)
+ send('import',0,{ids:store.view({}).missing.map(x=>x.id).join(',')})
+ send('save',1,{title:'Ребёнок',author:'Автор',body:'Текст'})
+ assert.equal(store.view({q:'ребенок'}).rows.some(x=>x.id==='03'),true)
+ send('submit',2)
+ assert.throws(()=>send('return',3))
+ send('return',3,{comment:'Проверить источник'})
+ send('submit',4)
+ send('approve',5)
+ assert.equal(store.view({id:'03'}).current.stage,'approved')
+ send('restore',6,{version:'1'})
+ const saved=store.view({id:'03',version:'6'})
+ assert.equal(saved.current.stage,'draft')
+ assert.equal(saved.shown.stage,'approved')
+ assert.equal(saved.current.doc.title,'Молитва родителей о детях')
+ assert.equal(saved.versions.length,7)
 })
