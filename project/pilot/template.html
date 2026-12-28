@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>КиМ · Редакционный просмотр</title>
+<style>FONTS
+*{box-sizing:border-box}body{margin:0;color:#29241f;background:radial-gradient(ellipse at 30% 0,#fffcf4,transparent 65%),#f5eedf;font:20px/1.53 book,Georgia,serif;min-height:100vh;overflow-wrap:anywhere}header,article{max-width:1110px;margin:auto;padding:0 40px}header,.brand{display:flex;align-items:center;gap:14px}header{justify-content:space-between;border-bottom:1px solid #d6c6a9;padding-block:15px}.brand{font-size:21px;line-height:1.13}small,header label,nav,section,summary,button,input,textarea,select{font:15px/1.5 Arial,sans-serif}small{font-size:13px;color:#62584a}select,input,textarea{background:#fffcf6;color:inherit;border:1px solid #cebc9c;padding:9px;border-radius:8px;max-width:100%}select{width:218px;margin-left:12px}.top,b,.pr{font:19px Slav,serif;font-family:Slav,serif;color:#896327;display:block;margin:0 0 15px}.top{margin-top:50px}h1,h2{font-weight:400;line-height:1.08;text-wrap:balance}h1{font-size:clamp(38px,5.2vw,72px);max-width:900px;margin:0 0 36px;letter-spacing:-.03em}.grid{display:grid;grid-template-columns: minmax(0,670px) 260px;gap:8%}aside{grid-column:2;grid-row:1}main{grid-column:1;grid-row:1;min-width:0}nav{position:sticky;top:24px;border-left:1px solid #d7c49f;padding-left:23px}nav a{display:block;color:inherit;text-decoration:none;margin:0 0 13px}a{color:#805918;text-underline-offset:4px}a:hover{text-decoration:underline}section,blockquote,.pr+p{background:#efe4cd85;border-left:2px solid #b9904e;margin:0 0 30px;padding:20px 25px}section{font-size:17px}section a{display:inline-block;margin-top:10px}button,.btn{display:inline-block;background:#886327;color:white;border:none;padding:12px 19px;border-radius:40px;margin-top:12px;cursor:pointer}h2{font-size:34px;margin-top:44px}blockquote,.pr+p{font-size:24px;font-style:italic}footer,details{margin:30px 0;padding:24px 0;border-top:1px solid #ccb990}summary{cursor:pointer}textarea,output{display:block;width:100%;margin:12px 0}textarea{height:125px}#paper{display:none}hr{border:0;border-top:1px solid #ccb990}
+@media(max-width:850px){header,article{padding-inline:20px}header{flex-wrap:wrap}select{width:180px}.brand{font-size:18px}.grid{display:block}nav{position:static;margin-bottom:20px}nav a:not(.btn),nav b{display:none}nav{border:0;padding:0}.btn{margin:0}.top{margin-top:26px}h1{margin-bottom:20px}body{font-size:19px}}
+@media print{body{background:white}header,aside,footer,button,textarea,body.note article{display:none!important}.grid{display:block}body.note #paper{display:block;text-align:center;white-space:pre-wrap;font-size:26px}h2{break-after:avoid}}
+</style>
+<header><div class="brand"><img width="66" height="66" src="data:image/webp;base64,SEAL" alt=""> <div>Приход Кирилла и Мефодия<br><small>Пулковские высоты · Санкт-Петербург</small></div></div><label>Черновики<select onchange="location.hash='p'+this.value">OPTIONS</select></label></header>PAGES<div id="paper"></div>
+<script>
+function show(){
+ const id=location.hash.slice(1),a=document.getElementById(id.split('-')[0])?.closest('article')||document.querySelector('article');
+ document.querySelectorAll('article').forEach(el=>el.hidden=el!==a);
+ document.querySelector('select').value=a.id.slice(1);document.title=a.querySelector('h1').textContent+' · Черновик';
+ if(id.includes('-'))document.getElementById(id)?.scrollIntoView();else scrollTo(0,0)
+}
+onhashchange=show;show()
+function calc(el){
+ el.parentElement.nextElementSibling.textContent=el.value?[8,39].map(n=>(n+1)+'-й день — '+new Date(el.valueAsNumber+n*86400000).toLocaleDateString('ru-RU',{timeZone:'UTC'})).join(' · '):''
+}
+function note(btn){
+ const t=btn.parentNode.querySelector('textarea');
+ if(!t.value.trim()){t.focus();return}
+ paper.textContent=(btn.closest('article').id==='p5'?'О здравии':'Об упокоении')+'\n\n'+t.value.trim();
+ document.body.classList.add('note');window.print()
+}
+onafterprint=()=>{document.body.classList.remove('note');paper.textContent=''}
+</script></html>
