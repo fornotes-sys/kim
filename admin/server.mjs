@@ -1,3 +1,4 @@
+import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
@@ -133,16 +134,12 @@ app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencod
  if(!topics.includes(topic)||!['private','public'].includes(visibility)||
     typeof question!=='string'||!question.trim()||question.length>4000||
     typeof name!=='string'||name.length>100||typeof email!=='string'||email.length>254||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.sendStatus(400)
+    !/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(email))return res.sendStatus(400)
  const payload=encrypt(JSON.stringify({topic,question:question.trim(),name:name.trim(),email,visibility}))
  db.prepare('INSERT INTO questions(created,payload) VALUES(?,?)').run(Date.now(),payload)
  res.status(201).json({received:true})
 })
-function inbox(before){
- return db.prepare('SELECT * FROM questions WHERE id<? ORDER BY id DESC LIMIT 51')
-  .all(Number.isSafeInteger(Number(before))?Number(before):Number.MAX_SAFE_INTEGER)
-  .map(({id,created,payload})=>({id,date:new Date(created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),...JSON.parse(decrypt(payload))}))
-}
+const desk=questionDesk({db,admin,staff,mail,encrypt,decrypt,check})
 const services=worship(db,mail,check)
 admin.get('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
@@ -207,7 +204,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{questions:section==='questions'?inbox(req.query.before):[],report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice
@@ -301,7 +298,7 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled)
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[])
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})

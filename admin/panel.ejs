@@ -2,7 +2,7 @@
 <body><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
 <aside><div class="brand"><img src="/assets/img/emblem-small.webp" width="56" alt=""><span>Кирилл и Мефодий<em>Пулковские высоты</em></span></div>
 <nav><% Object.entries(names).forEach(([key,name],i)=>{ %><% if(i===0||key==='bank'){ %><small><%=i?'Настройки':'Разделы'%></small><% } %>
-<a href="/admin/<%=key%>" aria-current="<%=key===s?'page':'false'%>"><%=name%></a><% }) %></nav>
+<a href="/admin/<%=key%>" aria-current="<%=key===s?'page':'false'%>"><%=name%><% if(key==='questions'&&unreadCount){ %> <b class="q-count" aria-label="Непрочитанных вопросов"><%=unreadCount%></b><% } %></a><% }) %></nav>
 <form method="post" action="/admin/exit"><input type="hidden" name="csrf" value="<%=csrf%>"><button class="exit">Выйти</button></form></aside>
 <main><header><span>Управление приходом</span><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a></header>
 <div class="line"><h1><%=names[s]%></h1>
@@ -36,14 +36,7 @@
 <div><h3><%=i.title%></h3><p><%=[i.status,i.date,i.price?i.price+' ₽':'',i.body].filter(Boolean).join(' · ')%></p></div>
 <span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><% if(write){ %><b>›</b><% } %></a><% } %></div>
 <% }else if(s==='questions'){ %>
-<% if(!questions.length){ %><p>Вопросов пока нет.</p><% } %>
-<% for(const q of questions.slice(0,50)){ %>
-<article class="box"><small><%=q.date%> МСК · <%=q.visibility==='private'?'Только личный ответ':'Автор разрешил публикацию'%></small>
-<h2><%=q.topic%></h2>
-<p><% q.question.split('\n').forEach(line=>{ %><%=line%><br><% }) %></p>
-<p><%=q.name%> <a href="mailto:<%=encodeURIComponent(q.email).replace('%40','@')%>"><%=q.email%></a></p></article>
-<% } %>
-<% if(questions.length>50){ %><a href="?before=<%=questions[49].id%>">Ранее полученные вопросы</a><% } %>
+<%- include('questions') %>
 <% }else if(s==='notes'){ %>
 <% if(can('worship')){ %><a class="btn" href="/admin/notes/worship">Подготовка к богослужению →</a><% } %>
 <p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>

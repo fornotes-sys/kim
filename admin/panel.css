@@ -79,3 +79,11 @@ body.worship{display:block}
 .v-cards{align-items:stretch}
 .v-cards .box{flex:1 1 200px;display:block}
 .visibility summary{cursor:pointer}
+.q-count{display:inline-block;background:#eed7a9;color:#183b38;border-radius:20px;padding:2px 9px;font:600 13px Arial}
+.q-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.q-item{overflow-wrap:anywhere;scroll-margin-top:16px}
+.q-item details{border-top:1px solid #ded9cd;padding:14px 0 2px;margin-top:12px}
+.q-item summary{cursor:pointer;color:#175451;font-weight:600}
+.q-item input[type=checkbox]{width:auto}
+.q-item form{margin-top:12px}
+.q-copy{white-space:pre-wrap;max-width:75ch}

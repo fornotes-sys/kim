@@ -9,7 +9,7 @@ const grants={
  merch:{editMerch:'Изменять и публиковать товары'},
  events:{editEvents:'Изменять и публиковать фотографии'},
  build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
- questions:{},
+ questions:{replyQuestions:'Брать в работу и отвечать по почте',draftQuestions:'Готовить публичный текст',reviewQuestions:'Согласовывать ответы',publishQuestions:'Публиковать и снимать ответы'},
  notes:{worship:'Подготовка к богослужению и отметки',retry:'Повторять отправку'},log:{},
  contacts:{exportCSV:'Выгружать CSV',removeContact:'Удалять контакты'},
  routes:{editRoutes:'Настраивать получателей'},
