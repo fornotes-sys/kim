@@ -18,7 +18,7 @@ const grants={
 }
 const edits={merch:'editMerch',events:'editEvents',build:'editBuild',notes:'retry',contacts:'removeContact',routes:'editRoutes',bank:'editBank',metrics:'editMetrics',backups:'snapshot'}
 const legacy={watch:['log'],editor:['merch','editMerch','events','editEvents','build','editBuild','fund','log'],clerk:['notes','retry','log']}
-const events={readings:'Запас чтений или бесед меньше семи дней',note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
+const events={question:'Новый вопрос священнику',letter:'Новое письмо прихожанина',readings:'Запас чтений или бесед меньше семи дней',note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
 const sources={index:'Главная',prayer:'Молитва',merch:'Мерч',events:'Фотогалерея',build:'Строительство',other:'Другие страницы'}
 const address=v=>typeof v==='string'&&v.length<=254&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
 const derive=(v,s)=>scryptSync(v,s,64,{N:32768,maxmem:67108864})
@@ -33,9 +33,9 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
   db.exec("ALTER TABLE staff ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'")
  for(const [role,rights] of Object.entries(legacy))
   run("UPDATE staff SET role='staff',permissions=? WHERE role=?",JSON.stringify(rights),role)
- function record(kind,actor='Сайт'){
-  const dest=get('routes')[kind]||[]
-  const id=run('INSERT INTO activity(stamp,kind,actor,status) VALUES(?,?,?,?)',Date.now(),kind,actor,dest.length?'В очереди':'Только журнал').lastInsertRowid
+ function record(kind,actor='Сайт',queued=false){
+  const dest=queued?[]:get('routes')[kind]||[]
+  const id=run('INSERT INTO activity(stamp,kind,actor,status) VALUES(?,?,?,?)',Date.now(),kind,actor,queued?'Настройки уведомлений применены':dest.length?'В очереди':'Только журнал').lastInsertRowid
   run('DELETE FROM activity WHERE id<=?',id-1000)
   if(dest.length)Promise.allSettled(dest.map(to=>mail.notify(to,'КиМ · '+events[kind],events[kind]+'\n'+origin+'/admin/log'))).then(results=>{
    const ok=results.filter(r=>r.status==='fulfilled').length

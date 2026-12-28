@@ -1,0 +1,208 @@
+import express from 'express'
+import {randomBytes,timingSafeEqual} from 'node:crypto'
+
+const titles={question:'Новый вопрос священнику',letter:'Новое письмо прихожанина'}
+const code=()=>randomBytes(8).toString('hex')
+const events=Object.keys(titles)
+const hour=3600000
+const api='https://platform-api2.max.ru'
+async function request(token,path,method='GET',body){
+ const res=await fetch(api+path,{method,headers:{Authorization:token,'Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(10000)})
+ if(!res.ok)throw Error('MAX')
+ const result=await res.json()
+ if(result.success===false)throw Error('MAX')
+ return result
+}
+export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check,call=request}){
+ const url=origin+'/api/max/priest'
+ const run=(s,...a)=>db.prepare(s).run(...a)
+ const one=(s,...a)=>db.prepare(s).get(...a)
+ const all=(s,...a)=>db.prepare(s).all(...a)
+ const seal=data=>encrypt(JSON.stringify(data))
+ const open=value=>JSON.parse(decrypt(value))
+ const config=()=>get('priestMax').data?open(get('priestMax').data):null
+ db.exec(`CREATE TABLE IF NOT EXISTS priest_alerts(id INTEGER PRIMARY KEY,kind TEXT,qid INTEGER,turn INTEGER,target TEXT,tries INTEGER DEFAULT 0,due INTEGER,status TEXT,created INTEGER);
+ CREATE TABLE IF NOT EXISTS priest_max(k TEXT PRIMARY KEY,data TEXT,expires INTEGER);
+ CREATE INDEX IF NOT EXISTS pending_priest ON priest_alerts(status,due);`)
+ const put=(key,data,ttl)=>run('INSERT OR REPLACE INTO priest_max VALUES(?,?,?)',hash(key),seal(data),Date.now()+ttl)
+ function lookup(key){
+  const r=one('SELECT data FROM priest_max WHERE k=? AND expires>?',hash(key),Date.now())
+  return r&&open(r.data)
+ }
+ const remove=key=>run('DELETE FROM priest_max WHERE k=?',hash(key))
+ function authorized(person){
+  if(person.owner)return true
+  const row=one('SELECT role,permissions,version FROM staff WHERE email=?',person.email)
+  return row&&row.version===person.version&&(row.role==='admin'||JSON.parse(row.permissions).includes('replyQuestions'))
+ }
+ function choices(){
+  return [{owner:true,email:'Администратор'},...all('SELECT email,version FROM staff ORDER BY email').filter(authorized)]
+ }
+ function view(){
+  const cfg=config()
+  return {connected:!!cfg,name:cfg?.name,choices:choices(),bindings:(cfg?.bindings||[]).map(b=>({
+   id:b.id,email:b.email,kinds:b.kinds,valid:authorized(b)})),
+   failed:one("SELECT count(*) n FROM priest_alerts WHERE status='failed'").n,
+   pending:one("SELECT count(*) n FROM priest_alerts WHERE status='pending'").n}
+ }
+ function targets(kind){
+  return [...(get('routes')[kind]||[]).map(email=>({email})),
+   ...(config()?.bindings||[]).filter(b=>b.kinds.includes(kind)&&authorized(b))]
+ }
+ let running=false,answer
+ function queue(kind,qid,turn){
+  const time=Date.now()
+  for(const person of targets(kind))run("INSERT INTO priest_alerts(kind,qid,turn,target,due,status,created) VALUES(?,?,?,?,?,'pending',?)",kind,qid,turn,seal(person),time,time)
+  staff.record(kind,'Сайт',true)
+  setImmediate(flush)
+ }
+ async function tell(cfg,uid,text){
+  const result=await call(cfg.token,'/messages?user_id='+encodeURIComponent(uid),'POST',{text})
+  const mid=result.message?.body?.mid
+  if(!mid)throw Error('MAX')
+  return mid
+ }
+ function binding(uid,id,kind){
+  return config()?.bindings.find(b=>b.uid===uid&&b.id===id&&b.kinds.includes(kind)&&authorized(b))
+ }
+ async function deliver(row){
+  const t=open(row.target)
+  const title=titles[row.kind]+' №'+row.qid
+  const link=origin+'/admin/questions?open='+row.qid+'#q-'+row.qid
+  if(t.uid){
+   if(!binding(t.uid,t.id,row.kind))return 'removed'
+   const mid=await tell(config(),t.uid,title+'\nОткрыть в панели: '+link+'\nЧтобы ответить прихожанину по почте, выберите «Ответить» на этом сообщении и напишите текст. Перед отправкой бот попросит подтверждение.')
+   put('notice:'+mid,{uid:t.uid,id:t.id,kind:row.kind,qid:row.qid,turn:row.turn},7*24*hour)
+  }else{
+   if(!get('routes')[row.kind]?.includes(t.email))return 'removed'
+   const info=await mail.notify(t.email,'КиМ · '+title,title+'\n\nОткрыть переписку в панели прихода\n'+link+'\n\nПожалуйста, не отвечайте на это уведомление.')
+   if(!info?.accepted?.length)throw Error('SMTP')
+  }
+  return 'sent'
+ }
+ async function drain(){
+  if(running)return
+  running=true
+  try{
+   const time=Date.now()
+   run('DELETE FROM priest_max WHERE expires<=?',time)
+   run('DELETE FROM priest_alerts WHERE created<?',time-7*24*hour)
+   for(const row of all("SELECT * FROM priest_alerts WHERE status='pending' AND due<=? ORDER BY id LIMIT 30",time)){
+    try{
+     const state=await deliver(row)
+     run('UPDATE priest_alerts SET status=? WHERE id=?',state,row.id)
+    }catch{
+     run('UPDATE priest_alerts SET tries=tries+1,due=?,status=? WHERE id=?',Date.now()+60000*2**row.tries,row.tries>=4?'failed':'pending',row.id)
+    }
+   }
+  }finally{running=false}
+ }
+ function flush(){return drain().catch(()=>console.error('Не удалось проверить очередь уведомлений'))}
+ setInterval(flush,60000).unref()
+ setImmediate(flush)
+ let configuring=false
+ admin.post('/priest-alerts',async(req,res)=>{
+  const b=req.body||{},u=req.user
+  if(!u.primary||b.csrf!==u.csrf)return res.sendStatus(403)
+  if(configuring)return res.sendStatus(409)
+  const cfg=config()
+  const done=notice=>{u.notice=notice;res.redirect(303,'/admin/routes')}
+  const persist=v=>save('priestMax',v?{data:seal(v)}:{})
+  if(b.op==='retry'){
+   run("UPDATE priest_alerts SET status='pending',tries=0,due=0 WHERE status='failed'")
+   setImmediate(flush)
+   return done('Повторная отправка запланирована.')
+  }
+  if(b.op==='connect'){
+   check(!cfg&&origin.startsWith('https://')&&!new URL(origin).port,'Укажите публичный HTTPS-адрес сайта на порту 443 в KIM_ORIGIN.')
+   check(typeof b.token==='string'&&/^[!-~]{12,512}$/.test(b.token))
+   configuring=true
+   try{
+    const bot=await call(b.token,'/me')
+    check(bot.is_bot&&bot.user_id)
+    const secret=randomBytes(32).toString('hex')
+    await call(b.token,'/subscriptions','POST',{url,secret,update_types:['message_created']})
+    persist({token:b.token,secret,name:bot.name||bot.username||'Бот прихода',bindings:[]})
+    return done('Бот подключён. Создайте код для священника.')
+   }catch{return done('Не удалось подключить MAX. Проверьте токен и доступность сайта по HTTPS.')}
+   finally{configuring=false}
+  }
+  check(cfg)
+  if(b.op==='disconnect'){
+   configuring=true
+   persist(null)
+   run('DELETE FROM priest_max')
+   try{await call(cfg.token,'/subscriptions?url='+encodeURIComponent(url),'DELETE')}
+   catch{return done('Бот отключён в панели. Проверьте удаление подписки в MAX.')}
+   finally{configuring=false}
+   return done('Бот и привязки отключены.')
+  }
+  if(b.op==='remove'){
+   cfg.bindings=cfg.bindings.filter(p=>p.id!==b.id)
+   persist(cfg)
+   return done('Получатель отключён.')
+  }
+  const kinds=events.filter(k=>b[k]==='on')
+  check(kinds.length,'Выберите хотя бы одно событие.')
+  if(b.op==='pair'){
+   const person=choices().find(p=>p.email===b.email)
+   check(person&&!cfg.bindings.some(p=>p.email===person.email&&authorized(p)),'Сначала отключите прежнюю привязку.')
+   const pin=code()
+   put('pair:'+pin,{...person,id:code(),kinds},600000)
+   put('active:'+person.email,{pin},600000)
+   return done('Одноразовый код для '+person.email+' действует 10 минут. Передайте его лично. В диалоге с ботом отправьте /link '+pin)
+  }
+  check(b.op==='edit')
+  const target=cfg.bindings.find(p=>p.id===b.id)
+  check(target&&authorized(target))
+  target.kinds=kinds
+  persist(cfg)
+  return done('События MAX сохранены.')
+ })
+ async function handle(cfg,message){
+  const uid=String(message.sender?.user_id)
+  const text=typeof message.body?.text==='string'?message.body.text.trim():''
+  const mid=message.body?.mid
+  if(message.link?.type==='forward'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||!mid||!text||lookup('seen:'+mid))return
+  put('seen:'+mid,{},24*hour)
+  const say=body=>tell(cfg,uid,body)
+  if(text.startsWith('/link ')){
+   const pin=text.slice(6).trim(),person=lookup('pair:'+pin)
+   if(!person||lookup('active:'+person.email)?.pin!==pin||!authorized(person)||cfg.bindings.some(p=>p.uid===uid||p.email===person.email))return say('Код недействителен или привязка уже существует.')
+   remove('pair:'+pin)
+   remove('active:'+person.email)
+   cfg.bindings.push({...person,uid})
+   save('priestMax',{data:seal(cfg)})
+   return say('Уведомления подключены. Для личного ответа используйте «Ответить» на уведомлении.')
+  }
+  const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
+  if(!person)return
+  const confirm=text.match(/^Отправить ([a-f0-9]{12})$/i)
+  if(confirm){
+   const key='draft:'+uid+':'+confirm[1].toLowerCase()
+   const draft=lookup(key)
+   if(!draft||!binding(uid,draft.id,draft.kind))return say('Подтверждение недействительно. Начните заново.')
+   remove(key)
+   const result=await answer(draft,person.email)
+   return say('Вопрос №'+draft.qid+'. '+result)
+  }
+  const notice=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Выберите «Ответить» на нужном уведомлении за последние семь дней.')
+  if(text.length>4000||message.body.attachments?.some(a=>a.type!=='share'))return say('Пришлите только текст до 4000 знаков.')
+  const pin=code().slice(0,12)
+  put('draft:'+uid+':'+pin,{...notice,body:text},600000)
+  return say('Вопрос №'+notice.qid+'. Чтобы отправить ваш ответ по почте, в течение 10 минут пришлите отдельным сообщением команду\nОтправить '+pin+'\nБез подтверждения письмо не уйдёт.')
+ }
+ app.post('/api/max/priest',(req,res,next)=>{
+  const cfg=config(),secret=req.get('X-Max-Bot-Api-Secret')||''
+  if(!cfg||!/^[a-f0-9]{64}$/.test(secret)||!timingSafeEqual(Buffer.from(secret),Buffer.from(cfg.secret)))return res.sendStatus(403)
+  req.priestBot=cfg
+  next()
+ },express.json({limit:'128kb'}),(req,res)=>{
+  if(req.body?.update_type==='message_created'&&req.body.message)
+   void handle(req.priestBot,req.body.message).catch(()=>console.error('Не удалось обработать сообщение MAX'))
+  res.sendStatus(200)
+ })
+ return {queue,view,flush,attach(fn){answer=fn}}
+}
