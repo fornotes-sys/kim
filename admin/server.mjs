@@ -106,10 +106,10 @@ admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:t
  const id=token(),life=8*3600000
  staff.record('access',user.email)
  sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
- res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,user.role==='owner'?'/admin/merch':'/admin/log')
+ res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,staff.home(user))
 })
 admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,'/admin/login'))
-admin.get('/',(req,res)=>res.redirect(req.user.role==='owner'?'/admin/merch':'/admin/log'))
+admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
 admin.post('/exit',(req,res)=>{
  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
@@ -117,6 +117,7 @@ admin.post('/exit',(req,res)=>{
 admin.get('/:section',(req,res)=>{
  const section=req.params.section,names=staff.allowed(req.user)
  if(!Object.hasOwn(names,section))return res.sendStatus(404)
+ if(req.query.edit!==undefined&&!staff.writable(req.user,section))return res.sendStatus(403)
  const items=list().filter(i=>i.section===section)
  const edit=items.find(i=>i.id===req.query.edit)
  const bank=get('bank')
@@ -130,11 +131,11 @@ admin.get('/:section',(req,res)=>{
 })
 admin.post('/:section',upload,async(req,res)=>{
  const s=req.params.section,b=req.body
- if(!staff.current(req.user)||!Object.hasOwn(staff.allowed(req.user),s)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
+ if(!staff.current(req.user)||!staff.writable(req.user,s,b?.action)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
  let message='Изменения сохранены'
  const field=(k,n=180)=>{const v=b[k]??'';check(typeof v==='string'&&v.length<=n);return v.trim()}
  const amount=k=>{const v=field(k,12);check(/^\d{1,12}$/.test(v),'Укажите сумму в целых рублях');return Number(v)}
- if(['users','routes','contacts'].includes(s))staff.update(s,b)
+ if(['users','routes','contacts'].includes(s))staff.update(s,b,req.user)
  else if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
   const name=snapshot()
   message='Новая копия. '+verify(name)
@@ -175,6 +176,7 @@ admin.post('/:section',upload,async(req,res)=>{
     bytes=await img.rotate().resize({width:2200,height:2200,fit:'inside',withoutEnlargement:true}).webp({quality:90}).toBuffer()
    }catch{throw new Invalid('Нужна фотография JPEG, PNG или WebP до 32 мегапикселей')}
   }
+  if(!staff.current(req.user))return res.sendStatus(403)
   const prev=list().find(r=>r.id===id)
   check(!b.id||(prev?.section===s&&prev.rev===Number(b.rev)),'Запись изменилась. Откройте свежую версию.')
   const title=field('title',120),position=Number(field('position')),date=field('date')
@@ -206,7 +208,8 @@ app.get('/media/:id',(req,res)=>{
  res.type('webp').send(Buffer.from(row.data))
 })
 admin.get('/image/:id',(req,res)=>{
- if(!staff.allowed(req.user).merch)return res.sendStatus(403)
+ const allowed=staff.allowed(req.user)
+ if(!list().some(r=>allowed[r.section]&&r.image==='/media/'+req.params.id))return res.sendStatus(403)
  const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))

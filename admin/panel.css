@@ -27,3 +27,10 @@ input[type=checkbox]{accent-color:#0b3238;width:18px;height:18px;vertical-align:
 @media(max-width:850px){body{display:block}aside{padding:15px 5%;gap:16px;position:relative}aside form{position:absolute;right:5%;top:20px}.brand{font-size:17px;gap:9px}.brand img{width:43px}nav{display:flex;flex-wrap:wrap;gap:4px}nav small{display:none}nav a{font-size:14px;padding:8px}header{padding:18px 0}.line{margin:24px 0 16px}.row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 14px;padding:14px 0}.row img,.row strong{width:64px;height:68px;grid-row:span 2}.row b{display:none}.row span{justify-self:start}.row h3{font-size:21px}.fields{display:block}.login{min-height:100svh}.login main{margin:24px auto}}
 article.box p{white-space:pre-wrap;overflow-wrap:anywhere}.login .forgot{background:none;color:#745321}
 .box{overflow-wrap:anywhere}aside{gap:20px}
+fieldset{min-width:0;margin:0;padding:0;border:0}fieldset:disabled button{display:none}
+.role-choice:has(option[value=admin]:checked)+.permissions{display:none}
+.permissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.permissions legend{padding:16px 0;font-weight:bold}
+.permissions div{padding:12px;background:#f8f5ee;border-radius:8px}
+.permissions label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;margin:6px 0;cursor:pointer}
+.permissions input{width:17px;height:17px;accent-color:#0b3238}

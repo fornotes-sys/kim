@@ -2,8 +2,19 @@ import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import {scryptSync,timingSafeEqual} from 'node:crypto'
 import {names} from './site.mjs'
-const roles={watch:'Наблюдатель',editor:'Редактор',clerk:'Записки'}
-const pages={watch:['log'],editor:['merch','events','build','log'],clerk:['notes','log']}
+const roles={admin:'Администратор',staff:'Сотрудник'}
+const grants={
+ merch:{editMerch:'Изменять и публиковать товары'},
+ events:{editEvents:'Изменять и публиковать фотографии'},
+ build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
+ notes:{retry:'Повторять отправку'},log:{},
+ contacts:{exportCSV:'Выгружать CSV',removeContact:'Удалять контакты'},
+ routes:{editRoutes:'Настраивать получателей'},
+ bank:{checkBank:'Проверять статус платежа',editBank:'Менять и отключать терминал'},
+ metrics:{editMetrics:'Менять счётчики'},backups:{snapshot:'Создавать копии'}
+}
+const edits={merch:'editMerch',events:'editEvents',build:'editBuild',notes:'retry',contacts:'removeContact',routes:'editRoutes',bank:'editBank',metrics:'editMetrics',backups:'snapshot'}
+const legacy={watch:['log'],editor:['merch','editMerch','events','editEvents','build','editBuild','fund','log'],clerk:['notes','retry','log']}
 const events={note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
 const sources={index:'Главная',prayer:'Молитва',merch:'Мерч',events:'Фотогалерея',build:'Строительство',other:'Другие страницы'}
 const address=v=>typeof v==='string'&&v.length<=254&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
@@ -15,6 +26,10 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
  const run=(q,...a)=>db.prepare(q).run(...a)
  const all=(q,...a)=>db.prepare(q).all(...a)
  const member=email=>db.prepare('SELECT * FROM staff WHERE email=?').get(email)
+ if(!all('PRAGMA table_info(staff)').some(c=>c.name==='permissions'))
+  db.exec("ALTER TABLE staff ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'")
+ for(const [role,rights] of Object.entries(legacy))
+  run("UPDATE staff SET role='staff',permissions=? WHERE role=?",JSON.stringify(rights),role)
  function record(kind,actor='Сайт'){
   const dest=get('routes')[kind]||[]
   const id=run('INSERT INTO activity(stamp,kind,actor,status) VALUES(?,?,?,?)',Date.now(),kind,actor,dest.length?'В очереди':'Только журнал').lastInsertRowid
@@ -27,22 +42,30 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
  function login(email,password){
   if(typeof email!=='string'||typeof password!=='string'||password.length>256)return
   email=email.trim().toLowerCase()
-  if(!email)return mail.valid(password)?{role:'owner',email:'Владелец'}:null
+  if(!email)return mail.valid(password)?{role:'admin',email:'Администратор',primary:true}:null
   const row=member(email)
   const digest=derive(password,row?.salt||'unknown')
-  if(row&&timingSafeEqual(digest,row.digest))return {role:row.role,email,version:row.version}
+  if(row&&timingSafeEqual(digest,row.digest))return {role:row.role,email,version:row.version,permissions:JSON.parse(row.permissions)}
  }
- const allowed=u=>u.role==='owner'?names:Object.fromEntries(pages[u.role].map(k=>[k,names[k]]))
- const current=u=>u.role==='owner'||member(u.email)?.version===u.version
+ const can=(u,k)=>u.role==='admin'||u.permissions.includes(k)
+ const allowed=u=>Object.fromEntries(Object.entries(names).filter(([k])=>can(u,k)))
+ const current=u=>u.primary||member(u.email)?.version===u.version
+ const home=u=>'/admin/'+Object.keys(allowed(u))[0]
+ function writable(u,s,action){
+  if(s==='users')return u.role==='admin'
+  if(!Object.hasOwn(edits,s)||!can(u,s))return false
+  const key=s==='build'&&action==='fund'?'fund':s==='bank'&&action==='check'?'checkBank':edits[s]
+  return can(u,key)
+ }
  function view(section,u){
-  const data={roles,events,sources,enabled:mail.enabled}
-  if(section==='users'||section==='routes')data.users=all('SELECT email,role FROM staff ORDER BY email')
+  const data={grants,can:k=>can(u,k),write:writable(u,section),roles,events,sources,enabled:mail.enabled}
+  if(section==='users'||section==='routes')data.users=all('SELECT email,role,permissions FROM staff ORDER BY email').map(r=>({...r,permissions:JSON.parse(r.permissions)}))
   if(section==='routes')data.routes=get('routes')
-  if(section==='log')data.activity=all('SELECT * FROM activity ORDER BY id DESC LIMIT 200').map(a=>({...a,actor:u.role==='owner'||u.email===a.actor?a.actor:a.actor.includes('@')?'Сотрудник':a.actor}))
+  if(section==='log')data.activity=all('SELECT * FROM activity ORDER BY id DESC LIMIT 200').map(a=>({...a,actor:u.role==='admin'||u.email===a.actor?a.actor:a.actor.includes('@')?'Сотрудник':a.actor}))
   if(section==='contacts')data.contacts=confirmed()
   return data
  }
- function update(section,b){
+ function update(section,b,actor){
   if(section==='users'){
    const email=String(b.email).trim().toLowerCase()
    check(address(email))
@@ -56,7 +79,16 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
     check(typeof b.role==='string'&&Object.hasOwn(roles,b.role))
     check((old&&!pw)||(typeof pw==='string'&&pw.length>=16&&pw.length<=256),'Пароль должен содержать от 16 до 256 символов')
     const salt=pw?token():old.salt
-    run('INSERT OR REPLACE INTO staff VALUES(?,?,?,?,?)',email,b.role,salt,pw?derive(pw,salt):old.digest,token())
+    const rights=[]
+    if(b.role==='staff'){
+     const selected=[b.rights??[]].flat()
+     for(const [section,actions] of Object.entries(grants)){
+      const extra=Object.keys(actions).filter(k=>selected.includes(k))
+      if(selected.includes(section)||extra.length)rights.push(section,...extra)
+     }
+     check(rights.length,'Выберите хотя бы один раздел или действие сотрудника')
+    }
+    run('INSERT OR REPLACE INTO staff(email,role,salt,digest,version,permissions) VALUES(?,?,?,?,?,?)',email,b.role,salt,pw?derive(pw,salt):old.digest,token(),JSON.stringify(rights))
    }
   }else if(section==='routes'){
    const routes={}
@@ -72,11 +104,11 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
    run('DELETE FROM contacts WHERE id=?',b.id)
    return
   }
-  record('team','Владелец')
+  record('team',actor.email)
  }
  const confirmed=()=>all('SELECT * FROM contacts WHERE confirmed IS NOT NULL ORDER BY confirmed DESC').map(c=>({...c,email:decrypt(c.email)}))
  admin.get('/contacts.csv',(req,res)=>{
-  if(req.user?.role!=='owner')return res.sendStatus(403)
+  if(!req.user||!current(req.user)||!can(req.user,'exportCSV'))return res.sendStatus(403)
   const rows=confirmed().map(c=>[c.email,sources[c.source],new Date(c.confirmed).toISOString(),origin+'/unsubscribe/'+c.stop].map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v+'"').join(';'))
   res.attachment('contacts.csv').type('text/csv').send('\ufeffПочта;Источник;Подтверждение UTC;Ссылка отписки\r\n'+rows.join('\r\n'))
  })
@@ -109,5 +141,5 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
    reply(res,!result.changes?'Ссылка уже использована или устарела.':confirm?'Подписка подтверждена.':'Вы отписались от новостей.')
   })
  }
- return {login,current,allowed,record,view,update}
+ return {home,writable,login,current,allowed,record,view,update}
 }

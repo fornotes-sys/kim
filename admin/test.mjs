@@ -83,7 +83,7 @@ test('Панель, публикация и проверка копии',async t
  for(const section of ['users','log','routes','contacts'])await read('/admin/'+section)
  const ownerCookie=cookie,ownerCsrf=csrf
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
- assert.equal((await post('users',{email,password:pw,role:'watch'})).status,303)
+ assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
  assert.equal((await post('routes',{note:email+', manager@example.test'})).status,303)
  assert.equal((await note('repose','Иоанна')).status,202)
  const letters=()=>fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
@@ -97,9 +97,39 @@ test('Панель, публикация и проверка копии',async t
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
  for(const page of ['bank','notes','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
- assert.equal((await post('users',{email,role:'editor'})).status,403)
+ assert.equal((await post('users',{email,role:'admin'})).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
+ const loginStaff=async()=>{
+  const result=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
+  cookie=result.headers.get('set-cookie').split(';')[0]
+  return result.headers.get('location')
+ }
+ const rights=new URLSearchParams({csrf,email,role:'staff'})
+ for(const k of ['merch','editEvents','fund','contacts','checkBank','users'])rights.append('rights',k)
+ assert.equal((await call('/admin/users',rights)).status,303)
+ cookie=observer
+ assert.equal((await call('/admin/log')).status,303)
+ assert.equal(await loginStaff(),'/admin/merch')
+ const page=await read('/admin/merch')
+ csrf=load(page)('[name=csrf]').val()
+ assert.ok(!page.includes('?edit='))
+ assert.equal((await call('/admin/merch?edit=new')).status,403)
+ await read('/admin/events?edit=new')
+ await read('/admin/contacts')
+ assert.equal((await call('/admin/contacts.csv')).status,403)
+ assert.equal((await call('/admin/users')).status,404)
+ for(const s of ['merch','bank','contacts','build','users'])assert.equal((await post(s,{})).status,403)
+ assert.equal((await post('build',{action:'fund',goal:200,raised:30})).status,303)
+ cookie=ownerCookie;csrf=ownerCsrf
+ assert.equal((await post('users',{email,role:'admin'})).status,303)
+ await loginStaff()
+ await read('/admin/users')
+ await read('/admin/contacts.csv')
+ const extraAdmin=cookie
+ cookie=ownerCookie
  await post('users',{email,action:'remove'})
+ cookie=extraAdmin
+ assert.equal((await call('/admin/contacts.csv')).status,403)
  cookie=observer
  assert.equal((await call('/admin/log')).status,303)
  cookie=ownerCookie

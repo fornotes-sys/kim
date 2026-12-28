@@ -6,7 +6,7 @@
 <form method="post" action="/admin/exit"><input type="hidden" name="csrf" value="<%=csrf%>"><button class="exit">Выйти</button></form></aside>
 <main><header><span>Управление приходом</span><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a></header>
 <div class="line"><h1><%=names[s]%></h1>
-<% if(content&&!form){ %><a class="btn" href="?edit=new">＋ <%=({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]%></a><% } %></div>
+<% if(content&&!form&&write){ %><a class="btn" href="?edit=new">＋ <%=({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]%></a><% } %></div>
 <% if(notice){ %><p role="status"><%=notice%></p><% } %>
 <% if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
 <% }else if(content&&form){ %>
@@ -27,39 +27,39 @@
 </form>
 <% }else if(content){ %>
 <p>На сайте · <%=items.filter(i=>i.published).length%>　 Черновики · <%=items.filter(i=>!i.published).length%></p>
-<% if(s==='build'){ %><details class="box"><summary>Цель и сумма сбора</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><div class="fields"><label>Цель, ₽<input type="number" name="goal" min="1" value="<%=fund.goal%>"></label><label>Собрано, ₽<input type="number" name="raised" min="0" value="<%=fund.raised%>"></label></div><p>Укажите проверенные суммы вручную. Очистите оба поля, чтобы скрыть цифры.</p><button name="action" value="fund">Сохранить</button></form></details><% } %>
+<% if(s==='build'){ %><details class="box"><summary>Цель и сумма сбора</summary><fieldset <%=can("fund")?"":"disabled"%>><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><div class="fields"><label>Цель, ₽<input type="number" name="goal" min="1" value="<%=fund.goal%>"></label><label>Собрано, ₽<input type="number" name="raised" min="0" value="<%=fund.raised%>"></label></div><p>Укажите проверенные суммы вручную. Очистите оба поля, чтобы скрыть цифры.</p><button name="action" value="fund">Сохранить</button></form></fieldset></details><% } %>
 <% if(s==='merch'){ %><p>На главной показан шопер. Указанная цена не включает онлайн-продажи.</p><% } %>
 <% if(s==='events'){ %><p>Первые четыре опубликованных фотографии попадают на главную.</p><% } %>
-<div class="list"><% for(const i of items){ %><a class="row" href="?edit=<%=i.id%>">
+<div class="list"><% for(const i of items){ %><a class="row" <% if(write){ %>href="?edit=<%=i.id%>"<% } %>>
 <% if(i.image){ %><img src="<%=photo(i)%>" alt="" loading="lazy"><% }else{ %><strong><%=i.position%></strong><% } %>
 <div><h3><%=i.title%></h3><p><%=[i.status,i.date,i.price?i.price+' ₽':'',i.body].filter(Boolean).join(' · ')%></p></div>
-<span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><b>›</b></a><% } %></div>
+<span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><% if(write){ %><b>›</b><% } %></a><% } %></div>
 <% }else if(s==='notes'){ %>
 <p><%=ready?'Пересылка настроена. Отправленные записки хранятся в панели 30 дней с даты приёма.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
 <% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
 <% for(const n of notes){ %>
 <article class="box"><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
 <h2><%=n.title%></h2><p><%=n.body%></p>
-<% if(n.state==='failed'&&ready){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
+<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
 <% } %>
-<% }else if(s==='metrics'){ %>
+<% }else if(s==='metrics'){ %><fieldset <%=write?"":"disabled"%>>
 <form action="<%=url%>" method="post" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2>Счётчики сайта</h2><p>Счётчики подключаются только на публичных страницах. Панель управления исключена. Вебвизор выключен.</p>
 <label>Номер Яндекс Метрики<input inputmode="numeric" name="ya" value="<%=metrics.ya%>" placeholder="12345678"></label>
 <label>Google Analytics 4<input name="ga" value="<%=metrics.ga%>" placeholder="G-XXXXXXXXXX"></label>
-<label><input name="active" type="checkbox" <%=metrics.active?'checked':''%>> Включить указанные счётчики</label><button>Сохранить</button></form>
-<% }else if(s==='bank'){ %>
+<label><input name="active" type="checkbox" <%=metrics.active?'checked':''%>> Включить указанные счётчики</label><button>Сохранить</button></form></fieldset>
+<% }else if(s==='bank'){ %><fieldset <%=write?"":"disabled"%>>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2>Интернет-эквайринг</h2><p>Приём оплаты закрыт. Здесь можно сохранить параметры терминала и запросить статус уже существующего платежа. Режим обозначает тип выданных банком данных.</p>
 <label>Терминал<select name="mode"><option value="test">Тестовый</option><option value="live" <%=bank.mode==='live'?'selected':''%>>Боевой</option></select></label>
 <label>Ключ терминала · TerminalKey<input name="terminal" required value="<%=bank.terminal%>"></label>
 <label>Пароль терминала<input name="secret" type="password" autocomplete="new-password" placeholder="<%=bank.configured?'Сохранён. Оставьте пустым, чтобы не менять':'Введите пароль от банка'%>"></label>
-<button>Сохранить настройки</button></form>
-<% if(bank.configured){ %><form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><label>Идентификатор платежа · PaymentId<input name="payment" inputmode="numeric" required></label><button name="action" value="check">Запросить статус</button></form>
+<button>Сохранить настройки</button></form></fieldset>
+<% if(bank.configured&&can("checkBank")){ %><form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><label>Идентификатор платежа · PaymentId<input name="payment" inputmode="numeric" required></label><button name="action" value="check">Запросить статус</button></form><% } %><% if(bank.configured&&write){ %>
 <details class="box"><summary>Отключить терминал</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name="action" value="clear">Удалить настройки терминала</button></form></details><% } %>
 <% }else{ %>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><h2><%=stale?'Нужна свежая копия':'Последняя копия'%></h2>
 <p><%=backups[0]?.health%></p><p>Раз в сутки сохраняются материалы, загруженные фото и настройки на этом сервере. Исходные файлы сайта и ключ шифрования хранятся отдельно. Время московское.</p>
-<button>Создать и проверить копию</button></form>
+<% if(write){ %><button>Создать и проверить копию</button><% } %></form>
 <% for(const f of backups){ %><div class="line file"><span><%=f.time%> · <%=Math.ceil(f.size/1024)%> КБ</span><span><%=f.health%></span><a href="?verify=<%=f.name%>">Проверить</a></div><% } %>
 <% } %></main></body></html>
