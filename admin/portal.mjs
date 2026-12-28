@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {compile} from 'ejs'
 const template=name=>compile(readFileSync(join(import.meta.dirname,name+'.ejs'),'utf8'))
 const article=template('story'),catalog=template('catalog')
+import {prayerRows,prayerView} from './prayerbook.mjs'
+const prayerTemplate=template('prayerbook')
 const home='/materials/'
 import {publicPath,topics} from './topics.mjs'
 const basePath=a=>publicPath(a).split('#')[0]
@@ -35,7 +37,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   if(!indexable)return res.sendStatus(404)
   res.type('application/xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...readings.keys()].map(day=>'<url><loc>'+origin+'/calendar.html?date='+day+'</loc></url>').join('')+'</urlset>')
  })
- app.get(['/portal.css','/portal.js','/reader.js','/reader.css'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
+ app.get(['/prayerbook.js','/prayerbook.css','/portal.css','/portal.js','/reader.js','/reader.css'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
  app.get('/sitemap-articles.xml',(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   if(!indexable||!list.length)return res.sendStatus(404)
@@ -69,6 +71,19 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   if(!calendar&&((blocks.length&&!indexable)||Object.keys(req.query).length))res.set('X-Robots-Tag','noindex')
   return $.html()
  }
+ app.get(['/molitvy/','/molitvy/read/:id/'],(req,res)=>{
+  const rows=prayerRows(editorial.live())
+  const current=req.params.id?rows.find(a=>a.id===req.params.id):null
+  res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
+  if(!indexable||current||!rows.length)res.set('X-Robots-Tag','noindex')
+  if(req.params.id&&!current)return res.sendStatus(404)
+  const $=shell(pageHTML('questions',true))
+  const path=current?.href||'/molitvy/'
+  $('head').append('<link rel="stylesheet" href="/prayerbook.css"><script defer src="/prayerbook.js"></script>')
+  $('main').append(prayerTemplate(prayerView(rows,current,editorial.render)))
+  metadata($,origin,path,current?.title||'Молитвослов',current?.answer||'Молитвы на каждый день и в разных жизненных обстоятельствах.',[],true)
+  res.send($.html())
+ })
  app.get(/^\/(?:materials|molitvy|treby|pominovenie|prosveshchenie|vera)(?:\/.*)?$/,(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   const path=req.path.endsWith('/')?req.path:req.path+'/'
@@ -87,6 +102,8 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   if(a)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(a?title:'Материалы прихода'))
   $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+  if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
+  if(path===home&&prayerRows(list).length)$('.km-topics').prepend('<a href="/molitvy/">Молитвослов</a>')
   metadata($,origin,path,a?.seo||title,a?.answer||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
   if(!indexable||Object.keys(req.query).length)res.set('X-Robots-Tag','noindex')
   res.set('Cache-Control',filtered?'no-store':'no-cache').send($.html())
