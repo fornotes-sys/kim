@@ -44,8 +44,8 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
  <% } %>
  <% if(q.visibility==='public'&&!locked){ %>
  <details <%=d?'open':''%>><summary>Для сайта · <%=d?stages[d.stage]:'Подготовить ответ'%></summary>
- <% if(d){ %><h3><%=d.title%></h3><p class="q-copy"><%=d.answer%></p>
- <% if(q.live){ %><a href="/questions.html#answer-<%=q.id%>">Посмотреть на сайте</a><% } %>
+ <% if(d){ %><small><%=questions.sections[d.section]||'Другое'%> · <%=d.signed?'Подпись отца Кирилла':'Без личной подписи'%></small><h3><%=d.title%></h3><p class="q-copy"><%=d.answer%></p>
+ <% if(q.live){ %><a href="<%=questions.publication(q)?.href%>">Посмотреть на сайте</a><% } %>
  <details><summary>История согласования</summary>
  <% for(const event of q.decisions){ %><p><%=date(event.time)%> · <%=event.actor%> · <%=stages[event.stage]%></p><% } %></details>
  <% } %>
@@ -53,6 +53,9 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
  <details <%=d?'':'open'%>><summary>Редактировать текст</summary>
  <p>Уберите имена, контакты и обстоятельства, по которым можно узнать человека. После правок нужно повторное согласование.</p>
  <form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <label>Тема для сайта<select name="section" required><option value="">Выберите раздел</option>
+ <% for(const [key,text] of Object.entries(questions.sections)){ %><option value="<%=key%>" <%=d?.section===key?'selected':''%>><%=text%></option><% } %></select></label>
+ <label><input type="checkbox" name="signed" value="kirill" <%=d?.signed?'checked':''%>> Отец Кирилл подтвердил авторство и разрешил поставить подпись</label>
  <label>Вопрос для сайта<input required maxlength="300" name="title" value="<%=d?.title||''%>"></label>
  <label>Публичный ответ<textarea required maxlength="6000" rows="6" name="answer"><%=d?.answer||''%></textarea></label>
  <button name="op" value="draft">Сохранить черновик</button></form></details>
@@ -60,7 +63,7 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
  <% if(d){ %><form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
  <% if(d.stage==='draft'&&can('draftQuestions')){ %><button name="op" value="submit">Передать на согласование</button>
  <% }else if(d.stage==='review'&&can('reviewQuestions')){ %>
- <label><input type="checkbox" name="checked" value="yes" required> Проверил содержание и убедился, что автора нельзя узнать</label>
+ <label><input type="checkbox" name="checked" value="yes" required> Проверил тему, подпись, содержание и убедился, что автора нельзя узнать</label>
  <div class="q-tools"><button name="op" value="approve">Согласовать</button><button name="op" value="revise" formnovalidate>Вернуть на доработку</button></div>
  <% }else if(d.stage==='approved'&&can('publishQuestions')){ %><button name="op" value="publish">Опубликовать на сайте</button>
  <% }else if(q.live&&can('publishQuestions')){ %><button name="op" value="withdraw">Снять с сайта</button><% } %>

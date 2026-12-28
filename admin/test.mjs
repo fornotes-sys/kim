@@ -166,7 +166,7 @@ test('Панель, публикация и проверка копии',async t
   const response=await post('questions/'+id,{rev,op,...fields})
   assert.equal(response.status,expected,op+' '+rev)
  }
- const publicCopy={title:'Вопрос для сайта',answer:'Ответ <b>текст</b>'}
+ const publicCopy={title:'Вопрос для сайта',answer:'Ответ <b>текст</b>',section:'fast',signed:'kirill'}
  assert.equal(load(priestInbox)('nav .q-count').text(),'1')
  await qAction(1,0,'draft',publicCopy,400)
  await qAction(1,0,'read',{csrf:'wrong'},403)
@@ -187,6 +187,8 @@ test('Панель, публикация и проверка копии',async t
  ask.set('question','Исходный вопрос')
  assert.equal((await call('/api/questions',ask)).status,201)
  await qAction(2,0,'draft',{...publicCopy,answer:'asker@example.test'},400)
+ await qAction(2,0,'draft',{...publicCopy,section:'not-a-section'},400)
+ await qAction(2,0,'draft',{...publicCopy,answer:'Дата 12.02.1998'},400)
  await qAction(2,0,'draft',publicCopy)
  await qAction(2,1,'publish',{},400)
  await qAction(2,1,'submit')
@@ -199,12 +201,32 @@ test('Панель, публикация и проверка копии',async t
  await qAction(2,6,'submit')
  await qAction(2,7,'approve',{checked:'yes'})
  assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
+ assert.doesNotMatch(await read('/api/public-answers'),/Вопрос для сайта/)
  await qAction(2,8,'publish')
  const faq=await read('/questions.html')
  assert.match(faq,/Вопрос для сайта/)
  assert.match(faq,/&lt;b&gt;текст/)
  assert.doesNotMatch(faq,/asker@example.test|Исходный вопрос|Личное письмо/)
+ const publicIndex=JSON.parse(await read('/api/public-answers'))
+ const answerPath=publicIndex.find(a=>a.title===publicCopy.title).href
+ assert.match(answerPath,/^\/otvety\/[a-f0-9-]{36}\/$/)
+ assert.equal((await call('/sitemap-answers.xml')).status,404)
+ for(const path of [answerPath,'/otvety/','/otvety/tema/fast/','/otvety/avtor/kirill/','/api/public-answers']){
+  const page=await read(path)
+  assert.ok(page.includes(publicCopy.title))
+  assert.doesNotMatch(page,/asker@example.test|Исходный вопрос|Личное письмо|Сбой доставки/)
+ }
+ const single=load(await read(answerPath))
+ assert.equal(single('link[rel=canonical]').attr('href'),base+answerPath)
+ assert.equal(single('article').text(),publicCopy.answer)
+ assert.equal(single('article b').length,0)
+ const json=JSON.parse(single('script[type="application/ld+json"]').text())['@graph'].at(-1)
+ assert.equal(json.articleBody,publicCopy.answer)
+ assert.equal(json.author['@type'],'Person')
+ assert.equal((await call(answerPath)).headers.get('x-robots-tag'),'noindex')
  await qAction(2,9,'withdraw')
+ assert.equal((await call(answerPath)).status,404)
+ for(const path of ['/otvety/','/otvety/avtor/kirill/','/api/public-answers'])assert.doesNotMatch(await read(path),/Вопрос для сайта/)
  assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
  const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
  assert.equal(alerts.length,2)
@@ -605,4 +627,32 @@ test('IMAP · две темы одного автора, повтор, смен�
  incoming(a,'after',recipient,'References: '+a+'\r\n')
  await service.poll()
  assert.equal(read(1).replies.length,2)
+})
+
+import {answerLibrary} from './answer-library.mjs'
+import {publication,anonymous} from './answer-data.mjs'
+test('Публичная проекция, авторство, связь со статьями и карта ответов',async t=>{
+ const app=express(),origin='https://parish.example.test'
+ const source={visibility:'public',live:1,question:'Закрытый вопрос',name:'Имя Фамилия',replies:[{body:'Письмо'}],
+  draft:{title:'Как молиться?',answer:'Проверенный ответ',stage:'published',reviewer:'staff@example.test',section:'service'}}
+ assert.ok(!anonymous('Имя Фамилия','Текст',source.name))
+ assert.ok(!anonymous('Контакт','+7 (900) 000-00-00',''))
+ for(const patch of [{visibility:'private'},{live:0},{draft:{...source.draft,reviewer:''}},{draft:{...source.draft,stage:'approved'}}])assert.equal(publication({...source,...patch}),null)
+ const item=publication(source)
+ assert.doesNotMatch(JSON.stringify(item),/Закрытый вопрос|Фамилия|Письмо|staff@example/)
+ const items=[item]
+ answerLibrary({app,origin,indexable:true,desk:{published:()=>items},editorial:{live:()=>[{id:'05',title:'Пример',path:'prayer.html'}]},shell:()=>fs.readFileSync('../docs/questions.html','utf8')})
+ const server=app.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const read=path=>fetch('http://127.0.0.1:'+server.address().port+path)
+ const map=load(await (await read('/sitemap-answers.xml')).text(),{xml:true})
+ assert.deepEqual(map('loc').toArray().map(el=>map(el).text()),[origin+'/otvety/',origin+'/otvety/tema/service/',origin+item.href])
+ const page=load(await (await read(item.href)).text())
+ assert.equal(page('a[href="/prayer.html#material-05"]').length,1)
+ assert.equal(page('.qa-meta a').length,0)
+ assert.equal((await read(item.href+'?q=test')).headers.get('x-robots-tag'),'noindex')
+ assert.equal((await read('/otvety/tema/unknown/')).status,404)
+ items.pop()
+ assert.equal((await read('/sitemap-answers.xml')).status,404)
 })

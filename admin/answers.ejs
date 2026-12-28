@@ -1,0 +1,29 @@
+<nav class="crumbs" aria-label="Путь по сайту">
+<% for(const [name,url] of crumbs.slice(0,-1)){ %><a href="<%=url%>"><%=name%></a><% } %>
+<span aria-current="page"><%=item?'Ответ':title%></span></nav>
+<section class="qa-page">
+<% if(author){ %><img src="/assets/img/rector.webp" alt="Отец Кирилл" width="160" height="160"><% } %>
+<div class="qa-eyebrow"><%=item?sections[section]:author?'Настоятель прихода':'Кирилл и Мефодий · Пулковские высоты'%></div>
+<h1><%=title%></h1>
+<% if(item){ %>
+<p class="qa-meta"><% if(item.signed){ %><a href="<%=profile%>"><%=priest%></a><% }else{ %>Ответ прихода<% } %>
+<% if(item.published){ %> · <time datetime="<%=new Date(item.published).toISOString()%>"><%=new Date(item.published).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'Europe/Moscow'})%></time><% } %></p>
+<article><% for(const p of item.answer.split(/\n+/)){ %><p><%=p%></p><% } %></article>
+<% if(related.length||articles.length){ %><h2>По этой теме</h2>
+<% for(const a of related){ %><a class="qa-line" href="<%=a.href%>"><%=a.title%></a><% } %>
+<% for(const a of articles){ %><a class="qa-line" href="<%=publicPath(a)%>"><%=a.title%></a><% } } %>
+<% }else{ %>
+<% if(author){ %><p>Отец Кирилл служит настоятелем прихода святых равноапостольных Кирилла и Мефодия на Пулковских высотах.</p>
+<a href="/contacts.html#rector">Договориться о разговоре</a><h2>Ответы отца Кирилла</h2>
+<% }else{ %><nav class="qa-tabs" aria-label="Темы вопросов">
+<a href="<%=base%>" <% if(!section){ %>aria-current="page"<% } %>>Все темы</a>
+<% for(const [key,name] of Object.entries(sections)){ %><a href="<%=topicPath(key)%>" <% if(section===key){ %>aria-current="page"<% } %>><%=name%></a><% } %></nav>
+<a href="<%=profile%>">Об отце Кирилле и его ответах →</a><% } %>
+<% if(list.length){ %><div data-qa-search hidden><label>Поиск в этом разделе<input type="search" maxlength="160" autocomplete="off" placeholder="Например, первая исповедь"></label><p role="status"></p></div>
+<% for(const a of list){ %><a class="qa-entry" data-search="<%=a.answer.length>210?a.answer.slice(200):''%>" href="<%=a.href%>"><small><%=sections[a.section]%> · <%=a.guide?'Подсказка прихода':a.signed?'Отец Кирилл':'Ответ прихода'%></small>
+<h2><%=a.title%></h2><p><%=summary(a.answer)%></p></a><% } %>
+<% }else{ %><p>Здесь пока нет опубликованных ответов. Можно написать священнику лично.</p><% } } %>
+<nav class="qa-footer" aria-label="Продолжить"><a href="/#questions" class="btn btn--gold">Задать свой вопрос</a>
+<a href="/calendar.html#gospel">Чтения дня</a><a href="/prayer.html">Молитва и записки</a>
+<% if(item||author||section){ %><a href="<%=base%>">Все ответы</a><% } %></nav>
+</section>
