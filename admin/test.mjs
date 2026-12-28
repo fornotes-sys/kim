@@ -137,6 +137,12 @@ test('Панель, публикация и проверка копии',async t
  fs.appendFileSync(path,'!')
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
+ const front=load(await read('/'))
+ for(const place of ['.site-header .nav','#mobile-menu','.prayer__copy','.colophon__nav']){
+  assert.equal(front(place+' a[href="/molitvy/"]').length,1,place)
+ }
+ assert.equal(front('.prayer__copy a[href="prayer.html"]').length,1)
+ assert.equal(load(await read('/prayer.html'))('main a[href="/molitvy/"]').length,1)
  assert.match(await read('/prayer.html'),/Отправить в приход/)
  const note=(kind,text)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text})})
  assert.equal((await note('health','Марии\n'.repeat(26))).status,400)
@@ -196,6 +202,27 @@ test('Панель, публикация и проверка копии',async t
   assert.equal(page('nav[aria-label="Другие главы молитвослова"] a').length,3)
   assert.equal(page('[value=publish],[value=submit],[value=schedule]').length,0)
   assert.equal((await post('articles',{id,op:'publish',rev:1})).status,400)
+ }
+ const fullIds=importPage('[name=batch][value=full]').parent().find('[name=ids]').val()
+ assert.equal(fullIds.split(',').length,4)
+ const fullRequest={op:'import',batch:'full',ids:fullIds}
+ assert.equal((await post('articles',fullRequest)).status,303)
+ assert.equal((await post('articles',fullRequest)).status,400)
+ for(const id of fullIds.split(',')){
+  const page=load(await read('/admin/articles?id='+id))
+  const body=page('textarea[name=body]').val()
+  assert.equal(page('textarea[name=body]').attr('maxlength'),'40000')
+  assert.ok(page('#prayer-index a').length>=12)
+  assert.ok(body.includes('́')&&body.endsWith('.html)'))
+  assert.equal(page('[value=publish],[value=submit],[value=schedule]').length,0)
+  assert.equal((await call('/molitvy/read/'+id+'/')).status,404)
+  if(id==='full-communion'){
+   assert.ok(body.length>30000)
+   const save={id,op:'save',rev:1,body:body.replaceAll('\n','\r\n'),title:page('[name=title]').val(),answer:page('[name=answer]').val()}
+   assert.equal((await post('articles',save)).status,303)
+   const saved=load(await read('/admin/articles?id='+id))
+   assert.equal(saved('textarea[name=body]').val(),body)
+  }
  }
  const ownerCookie=cookie,ownerCsrf=csrf
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
@@ -858,7 +885,7 @@ test('51–100, молитвослов и правила остаются чер
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const store=articles(db,assert.ok)
- for(const [batch,n] of [['fourth',50],['book',1],['rules',4]]){
+ for(const [batch,n] of [['fourth',50],['book',1],['rules',4],['full',4]]){
   const v=store.view({})
   const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
   assert.equal(new Set(ids).size,n)
@@ -867,11 +894,11 @@ test('51–100, молитвослов и правила остаются чер
    const {doc,current,html,cycles}=store.view({id})
    if(batch==="fourth")assert.equal(cycles.length,1)
    assert.equal(current.stage,'draft')
-   assert.ok(doc.answer && doc.answer.length<=800 && html.length>180 && doc.body.length<=30000)
+   assert.ok(doc.answer && doc.answer.length<=800 && html.length>180 && doc.body.length<=v.bodyLimit(id))
    for(const op of ['submit','approve','schedule','publish'])assert.throws(()=>store.change({id,op,rev:'1'},'Редактор',()=>true),/черновиках/)
   }
  }
- assert.equal(store.view({}).count,55)
+ assert.equal(store.view({}).count,59)
  assert.deepEqual(store.live(),[])
 })
 

@@ -34,7 +34,19 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
  const $=load(original)
- let dirty=false
+ // These routes are served by the portal only, not the static design mirror.
+ const menu=$('#mobile-menu a[href="prayer.html"]').closest('li')
+ let dirty=menu.length>0
+ menu.after('<li><a href="/molitvy/" data-menu-close>Молитвослов</a></li>')
+ $('.site-header .nav__list a[href="calendar.html"]').closest('li').after('<li><a href="/molitvy/"><span class="cap">М</span>олитвослов</a></li>')
+ $('.colophon__nav a[href="calendar.html"]').after('<a href="/molitvy/">Молитвослов</a>')
+ if(page==='index'||page==='prayer'){
+  const link='<a href="/molitvy/" class="link-arrow">Открыть молитвослов <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>'
+  if(page==='index')$('.prayer__copy > .link-arrow').wrap('<div class="prayer-actions"></div>').after(link)
+  else $('a.back[href="index.html#prayer"]').before(link)
+  dirty=true
+ }
+ if(dirty)$('head').append('<style>.prayer-actions{display:flex;flex-wrap:wrap;gap:4px 24px}.site-header .nav__list{gap:clamp(12px,1.35vw,28px)}@media(min-width:1201px) and (max-width:1550px){.site-header .nav__list a{font-size:clamp(1rem,1.26vw,1.25rem)}.site-header .nav__list{gap:1vw}.site-header .header-actions{margin-left:0}.site-header .site-header__inner{gap:16px}}</style>')
  for(const item of answers){
   const entry=$('<details>').attr('id','answer-'+item.id)
   entry.append($('<summary>').text(item.title))
