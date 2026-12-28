@@ -1,3 +1,4 @@
+import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
 import {moscow,supply} from './readings.mjs'
@@ -103,6 +104,7 @@ admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
+admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
 const mail=setup({record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
 const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
 auto()
@@ -137,6 +139,7 @@ admin.post('/notes/worship',(req,res)=>{
  req.user.notice=message
  res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
+series({admin,staff,db})
 const editorial=articles(db,check)
 function checkReadings(){
  const day=moscow()

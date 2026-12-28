@@ -1,0 +1,29 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Календарь редакции · КиМ</title><link rel="stylesheet" href="/admin/series.css"></head>
+<body><a href="/admin/articles">← Материалы</a>　<a href="/admin/articles/series">Все серии</a>
+<% if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles') %>
+<p><%=r.id%> · <%=r.series%> · <%=r.format%></p><h1><%=r.title%></h1>
+<p><%=r.brief%> <%=r.reading%></p><details><summary>Шаблон рубрики</summary><p><%=styles[r.id[0]]%></p></details>
+<p>Связанный материал · <a href="?id=<%=r.link.split(' ')[0]%>"><%=r.link%></a> · <%=r.condition%>. При переносе сверьте даты и доступность вручную.</p>
+<% function hidden(){ %><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>"><% } %>
+<form method="post"><%hidden()%>
+<label>Плановая дата по Москве <input type="date" name="date" required value="<%=r.date%>" <%=edit?'':'disabled'%>></label>
+<label>Текст · версия <%=r.rev+1%><textarea name="body" rows="18" maxlength="30000" <%=edit?'':'readonly'%>><%=r.body%></textarea></label>
+<%if(edit){%><button name="action" value="save">Сохранить</button> Изменения текста или даты сбросят проверки.<%}%></form>
+<h2><%=r.todo.length?'Осталось проверить · '+r.todo.join(', '):'Готово к передаче в редакцию'%></h2>
+<p><%if(r.textReady){%>Текст готов к передаче. <%}%>По плану проверяют · <%=r.reviewers%></p>
+<p>Текст · <%=r.checked?'проверен':r.body?'черновик':'нет текста'%>　Согласовал · <%=r.reviewer||'ожидается проверка'%></p>
+<form method="post"><%hidden()%>
+<%if(edit&&r.body.trim()&&!r.checked){%><button name="action" value="check">Текст проверен</button><%}%>
+<%if(review&&r.checked){if(!r.reviewer){%><button name="action" value="approve">Подтвердить согласование священником</button><%}%>
+<button name="action" value="return">Вернуть в работу</button><%}%>
+<%if(edit&&r.id==='L02'){%><button name="action" value="image"><%=r.image?'Снять отметку о ракурсе':'Ракурс и подпись проверены'%></button><%}%></form>
+<%if(r.minutes){%><p>Запись · <%=r.minutes%> мин · <%=r.audio||'ожидается'%></p>
+<%if(edit&&r.reviewer){%><form method="post"><%hidden()%><label>Имя проверенного файла (очистите для отмены отметки) <input name="audio" maxlength="200" value="<%=r.audio%>"></label><button name="action" value="audio">Сохранить отметку</button></form><%}%><%}%>
+<%}else{const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!q.f||(q.f==='текст готов'?r.textReady:q.f==='готово'?!r.todo.length:r.todo.includes(q.f))))%>
+<h1>Календарь редакции</h1>
+<p>Всего <%=rows.length%> · с текстом <%=rows.filter(r=>r.body.trim()).length%> · согласовано <%=rows.filter(r=>r.reviewer).length%> · записано <%=rows.filter(r=>r.audio).length%> из <%=rows.filter(r=>r.minutes).length%></p>
+<form><select name="s" aria-label="Серия"><option value="">Все серии</option><%for(const k of Object.keys(styles)){%><option value="<%=k%>" <%=q.s===k?'selected':''%>><%=rows.find(r=>r.id[0]===k).series%></option><%}%></select>
+<select name="f" aria-label="Что осталось"><option value="">Все этапы</option><%for(const f of ['текст','согласование','запись','ракурс и подпись','текст готов','готово']){%><option <%=q.f===f?'selected':''%>><%=f%></option><%}%></select><button>Показать</button></form>
+<p>В выборке <%=visible.length%> · план аудио <%=visible.reduce((a,r)=>a+r.minutes,0)%> мин</p>
+<%for(const r of visible){%><article><time><%=r.date.split('-').reverse().join('.')%></time><div><small><%=r.series%> · <%=r.id%></small><br><a href="?id=<%=r.id%>"><%=r.title%></a></div><small><%=r.todo.length?'Ждём · '+r.todo.join(', '):'Готово'%></small></article><%}%>
+<%}%><footer>Внутренний план. Отметки ставятся вручную. Файлы не загружаются. Публикация выполняется отдельно.</footer></body></html>
