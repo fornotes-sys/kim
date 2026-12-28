@@ -31,7 +31,7 @@
       ? openBtn : document.activeElement;
     m.hidden = false;
     document.body.style.overflow = 'hidden';
-    var f = $('input, select, button:not([data-modal-close])', m) || $('[data-modal-close]', m);
+    var f = $('a[href], input, select, button:not([data-modal-close])', m) || $('[data-modal-close]', m);
     f && f.focus();
   }
   function closeModals() {
@@ -151,27 +151,9 @@
     if (note && FUNDRAISING.isExample) { note.textContent = 'Цифры-пример. Будут заменены данными утверждённой сметы.'; note.hidden = false; }
   })();
 
-  /* ---------- Окно пожертвования ---------- */
-  var donateForm = $('[data-donate-form]');
-  if (donateForm) {
-    var amountInput = $('#donate-amount');
-    $$('[data-amount]', donateForm).forEach(function (b) {
-      b.addEventListener('click', function () {
-        $$('[data-amount]', donateForm).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        amountInput.value = b.getAttribute('data-amount');
-      });
-    });
-    amountInput.addEventListener('input', function () {
-      $$('[data-amount]', donateForm).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-amount') === amountInput.value)); });
-    });
-    donateForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var v = parseInt(amountInput.value, 10);
-      if (!v || v < 100) { amountInput.focus(); toast('Укажите сумму от 100 ₽'); return; }
-      closeModals();
-      toast('Платёж не создан: онлайн-оплата пока не подключена');
-    });
-  }
+  $$('.support-choices a').forEach(function (link) {
+    link.addEventListener('click', closeModals);
+  });
 
   /* ---------- Записки ---------- */
   var MAX_LINES = 25;
@@ -184,10 +166,16 @@
     function refreshAdd() { addBtn.disabled = lines.children.length >= MAX_LINES; }
 
     addBtn.addEventListener('click', function () {
+      var next = Array.from(lines.children).find(function (line) { return !line.getClientRects().length; });
+      if (next) {
+        next.classList.add('is-added');
+        next.querySelector('input').focus();
+        return;
+      }
       if (lines.children.length >= MAX_LINES) return;
       counter += 1;
       var id = kind + '-' + counter;
-      var row = document.createElement('div'); row.className = 'note-line';
+      var row = document.createElement('div'); row.className = 'note-line is-added';
       var label = document.createElement('label'); label.className = 'visually-hidden'; label.htmlFor = id; label.textContent = 'Имя ' + (lines.children.length + 1);
       var input = document.createElement('input');
       input.id = id; input.name = 'name'; input.type = 'text'; input.autocomplete = 'off'; input.placeholder = ''; input.maxLength = 40;
@@ -221,31 +209,6 @@
       status.textContent = 'Онлайн-приём записок пока не подключён, записка не отправлена. Подать её можно в приходе.';
     });
   });
-
-  /* ---------- Вопрос священнику ---------- */
-  var qForm = $('[data-q-form]');
-  if (qForm) {
-    qForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var status = $('[data-q-status]', qForm);
-      var text = $('#q-text').value.trim();
-      var email = $('#q-email').value.trim();
-      status.hidden = false;
-      if (!text) { status.textContent = 'Напишите вопрос.'; $('#q-text').focus(); return; }
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = 'Проверьте адрес почты.'; $('#q-email').focus(); return; }
-      status.textContent = 'Вопрос заполнен. Передайте его настоятелю лично по ссылке в описании. Сайт ничего не отправил.';
-    });
-  }
-
-  /* ---------- Хочу помочь ---------- */
-  var volForm = $('[data-volunteer-form]');
-  if (volForm) {
-    volForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!$('#vol-contact').value.trim()) { $('#vol-contact').focus(); toast('Оставьте телефон или почту для связи'); return; }
-      toast('Предложение можно передать по телефону или по почте. Заявка не отправлена.');
-    });
-  }
 
   /* ---------- Плавные переходы между блоками ----------
      На каждом стыке — полоса, где цвет верхнего блока перетекает в цвет нижнего.
