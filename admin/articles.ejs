@@ -6,7 +6,7 @@
 <p>С сегодняшнего дня без пропусков · чтения — <%=reserve.days%> дн., опубликованные беседы — <%=reserve.notes%> дн. Цель — 14 дней.</p>
 <% if(reserve.days<7||reserve.notes<7){ %><b>Запас меньше недели</b><% } %>
 <p>Первый день без чтения — <%=reserve.first%>. Без беседы — <%=reserve.next%>.</p></div>
-<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
+<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
 <details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
 <p>Проверьте список. Импорт добавит только новые черновики.</p>
 <% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><% if(a.answer){ %><p><%=a.answer%></p><% } %><pre><%=a.body%></pre></details><% } %>
@@ -36,17 +36,17 @@
 <label>Заголовок<input name="title" required maxlength="200" value="<%=doc.title%>"></label>
 <label>Автор<input name="author" maxlength="160" value="<%=doc.author%>"></label>
 <label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
-<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="30000" rows="19"><%=doc.body%></textarea></label>
+<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
 <label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
 <label>Что изменилось<input name="comment" maxlength="1200"></label>
 <p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
 <button name="op" value="save">Сохранить и посмотреть</button>
 </form></details><% } %>
-<% if(!['rules','book','fourth'].includes(batch(doc.id))){ %><%- include('release',{latest}) %><% } %>
+<% if(!['rules','book','fourth','full'].includes(batch(doc.id))){ %><%- include('release',{latest}) %><% } %>
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
-<% if(['fourth','book','rules'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><p><%=doc.author%></p><% } %>
+<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><p><%=doc.author%></p><% } %>
 <% if(doc.answer){ %><blockquote><%=doc.answer%></blockquote><% } %>
 <% if(books.length){ %>
 <nav aria-label="Другие главы молитвослова"><strong>Молитвослов</strong><ul>
@@ -76,7 +76,7 @@
 <% if(can('editArticles')&&current.stage!=='archive'){ %>
 <% if(current.stage==='draft'){ %><button name="op" value="edit">Взять в редактуру</button><% } %>
 <% if(['draft','editing'].includes(current.stage)){ %>
-<% if(['fourth','book','rules'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
+<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
 <button name="op" value="archive">В архив</button><% } %><% } %>
 </form>

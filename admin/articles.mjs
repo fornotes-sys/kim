@@ -10,8 +10,10 @@ const actions={save:['editArticles','draft'],edit:['editArticles','editing'],sub
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
 const rules=['rule-short','rule-morning','rule-evening','rule-thanks']
-const bookIds=['prayerbook',...rules]
-const batch=id=>rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
+const fullRules=['full-morning','full-evening','full-communion','full-thanks']
+const bodyLimit=id=>fullRules.includes(id)?40000:30000
+const bookIds=['prayerbook',...rules,...fullRules]
+const batch=id=>fullRules.includes(id)?'full':rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
@@ -66,7 +68,7 @@ export function articles(db,check){
   const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
-  const result={topicsFor,publicPath,batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+  const result={bodyLimit,topicsFor,publicPath,batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
@@ -76,7 +78,7 @@ export function articles(db,check){
  function change(b,actor,can){
   const op=b.op
   if(['submit','approve','schedule','publish'].includes(op)){
-   check(typeof b.id==='string'&&!['fourth','book','rules'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
+   check(typeof b.id==='string'&&!['fourth','book','rules','full'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
   }
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
@@ -107,7 +109,7 @@ export function articles(db,check){
    doc=old.doc
    comment='Восстановлена версия '+old.rev
   }else if(op==='save'){
-   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',30000,true),seo:field('seo',200)}
+   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
    if(op==='approve')doc={...doc,reviewer:field('reviewer',120,true),checked:Date.now()}
