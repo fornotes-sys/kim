@@ -73,7 +73,7 @@
 <details class="box"><summary>Отключить терминал</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name="action" value="clear">Удалить настройки терминала</button></form></details><% } %>
 <% }else{ %>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><h2><%=stale?'Нужна свежая копия':'Последняя копия'%></h2>
-<p><%=backups[0]?.health%></p><p>Раз в сутки сохраняются материалы, загруженные фото и настройки на этом сервере. Исходные файлы сайта и ключ шифрования хранятся отдельно. Время московское.</p>
+<p><%=backups[0]?.health%></p><p>Ежечасно сохраняются и проверяются материалы, загруженные фото и настройки на этом сервере. Исходники, реестр подписок и ключ шифрования в эту копию не входят. Время московское.</p>
 <% if(write){ %><button>Создать и проверить копию</button><% } %></form>
 <% for(const f of backups){ %><div class="line file"><span><%=f.time%> · <%=Math.ceil(f.size/1024)%> КБ</span><span><%=f.health%></span><a href="?verify=<%=f.name%>">Проверить</a></div><% } %>
 <% } %></main></body></html>

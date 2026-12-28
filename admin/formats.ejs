@@ -1,0 +1,16 @@
+<details class="box" id="formats" <%=showFormats?'open':''%>><summary>Шесть серий · 28 и 90 дней</summary>
+<p>До <%=end%> включительно. Сравнение с предыдущим равным периодом. Считаем действия, число людей по этим данным определить нельзя.</p>
+<% if(!formats.summary.length){ %><p>Нет загруженных измерений.</p><% } %>
+<% for(const r of formats.summary){ %>
+<p><b><%=r.kind%> · <%=formats.measures[r.measure]%> · <%=r.period%> дней</b><br>
+Сейчас — <%=r.current?.n??'нет данных'%> (дней с данными — <%=r.current?.days||0%>). Ранее — <%=r.before?.n??'нет данных'%> (дней с данными — <%=r.before?.days||0%>).</p>
+<% } %>
+<% if(can('importVisibility')){ %>
+<form method="post" action="/admin/visibility/formats">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<p>Код серии берите из номера выпуска. W — лист недели, V — беседа, C — памятка, P — разговор с ребёнком, G — совместное занятие, L — письмо соседям.</p>
+<p>Одна строка на дату, серию и действие. Используйте opens, audio, downloads или contacts. Повторный импорт заменяет число за день.</p>
+<label>Сводка за день или несколько дней<textarea name="raw" rows="5" required placeholder="ГГГГ-ММ-ДД;W;downloads;12"></textarea></label>
+<label><input required type="checkbox" name="verified" value="yes"> Проверил итоги. Данные обезличены, тестовые посещения исключены. По детским занятиям учтены только наблюдения взрослых.</label>
+<button>Загрузить сводку</button>
+</form><% } %></details>

@@ -49,7 +49,7 @@ export function sitePolicy(app,{policy,origin,maintenance}){
   res.set('X-Robots-Tag','noindex')
   const read=req.method==='GET'||req.method==='HEAD'
   const path=req.path
-  if(maintenance&&['/notes','/subscribe','/api/questions'].includes(path)){
+  if(maintenance&&['/notes','/subscribe','/subscribe/manage','/api/questions','/materials/request-topic','/materials/feedback'].includes(path)){
    res.set('Retry-After','900')
    return res.status(503).json({error:'На сайте идут работы. Попробуйте позже.'})
   }
