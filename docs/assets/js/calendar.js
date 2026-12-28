@@ -32,6 +32,7 @@
     const current = today();
     const year = selected.getUTCFullYear(), m = selected.getUTCMonth();
     const old = new Date(selected.getTime() - 13 * day);
+    get('#kc-picker').value=key;
     get('#kc-date').dateTime = key;
     get('#kc-number').textContent = selected.getUTCDate();
     get('#kc-name').textContent = short.formatToParts(selected).find(part => part.type === 'month').value;
@@ -108,7 +109,7 @@
   }
   get('#kc-prev').addEventListener('click', () => changeMonth(-1, false));
   get('#kc-next').addEventListener('click', () => changeMonth(1, false));
-  get('#kc-today').addEventListener('click', () => pick(asDate(today()), true));
+  get('#kc-today').addEventListener('click', () => location.assign('calendar.html#kc-title'));
   nextDate.addEventListener('click', () => pick(asDate(nextDate.dataset.date), true));
   days.addEventListener('click', event => {
     if (event.target.dataset.date) pick(asDate(event.target.dataset.date), true);
@@ -123,7 +124,7 @@
   if(page.dataset.serverDay){
     const tick=()=>{
       get('#msk').textContent=new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})
-      if(!initial&&page.dataset.serverDay!==today())location.reload()
+      if(!valid&&page.dataset.serverDay!==today())location.reload()
     }
     tick()
     setInterval(tick,30000)

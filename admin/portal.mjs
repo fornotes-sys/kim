@@ -66,7 +66,7 @@ export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable
   const $=load(original)
   if(dated)$('#kc-title').text('Православный календарь · '+$('#gospel time').text())
   const list=page==='index'?[]:editorial.live().filter(a=>!a.id.startsWith('day-'))
-  const blocks=list.filter(a=>basePath(a)===path)
+  const blocks=dated?[]:list.filter(a=>basePath(a)===path)
   if(!list.length&&page==='prayer')integrate($,page,req)
   if(list.length||page==='help'){
    style($)
