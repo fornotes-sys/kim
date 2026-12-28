@@ -9,7 +9,7 @@ const template=compile(readFileSync(join(import.meta.dirname,'status.ejs'),'utf8
 const xmlHeader='<?xml version="1.0" encoding="UTF-8"?>'
 const ns='http://www.sitemaps.org/schemas/sitemap/0.9'
 const escapeXML=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const publicSections=['materials','treby','molitvy','pominovenie','prosveshchenie','vera']
+const publicSections=['materials','kalendar','treby','molitvy','pominovenie','prosveshchenie','vera']
 const statusText={
  404:['Страница не найдена','Возможно, ссылка устарела. Попробуйте найти нужный раздел в материалах прихода.'],
  500:['Не удалось открыть страницу','Попробуйте зайти немного позже. Если вы отправляли сообщение, уточните в приходе, дошло ли оно.'],
@@ -89,7 +89,7 @@ export function maps(origin,live,files){
  const articles=new Map()
  for(const a of list){
   const path=publicPath(a).split('#')[0]
-  if(path.endsWith('.html')||sections.has(path)||!/^\/(molitvy|treby|vera|prosveshchenie|pominovenie|materials)\/(?:[a-z0-9-]+\/)*$/.test(path))continue
+  if(path.endsWith('.html')||sections.has(path)||!/^\/(molitvy|kalendar|treby|vera|prosveshchenie|pominovenie|materials)\/(?:[a-z0-9-]+\/)*$/.test(path))continue
   articles.set(path,Math.max(articles.get(path)||0,a.due))
  }
  add('pages',pages)

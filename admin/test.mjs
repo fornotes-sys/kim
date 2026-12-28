@@ -39,7 +39,16 @@ test('Панель, публикация и проверка копии',async t
  for(const path of ['/calendar.html','/contacts.html'])assert.match(await read(path),/10:30 по Москве/)
  assert.equal((await post('visit/schedule',{...schedule,op:'remove'})).status,303)
  assert.match(await read('/contacts.html'),/Дату следующего молебна пока не объявили/)
- assert.equal((await call('/admin/articles/pilot/13')).status,404)
+ assert.equal((await call('/admin/articles/pilot/101')).status,404)
+ for(const id of ['13','51','82','99','100']){
+  const r=await call('/admin/articles/pilot/'+id)
+  assert.equal(r.status,200)
+  assert.equal(r.headers.get('x-robots-tag'),'noindex')
+  assert.equal(load(await r.text())('#material-'+id).length,1)
+ }
+ assert.equal((await call('/materials/request-topic',new URLSearchParams({topic:'личные слова'}))).status,400)
+ assert.equal((await call('/materials/request-topic',new URLSearchParams({topic:'road'}))).status,303)
+ assert.match(await read('/admin/articles'),/Дорога и переезд · 28 дней — 1/)
  for(let i=1;i<=12;i++){
   const id=String(i).padStart(2,'0')
   const result=await call('/admin/articles/pilot/'+id)
@@ -283,7 +292,7 @@ test('Панель, публикация и проверка копии',async t
   const response=await post('questions/'+id,{rev,op,...fields})
   assert.equal(response.status,expected,op+' '+rev)
  }
- const publicCopy={title:'Вопрос для сайта',answer:'Ответ <b>текст</b>'}
+ const publicCopy={category:'work',title:'Вопрос для сайта',answer:'Ответ <b>текст</b>'}
  assert.equal(load(priestInbox)('nav .q-count').text(),'1')
  await qAction(1,0,'draft',publicCopy,400)
  await qAction(1,0,'read',{csrf:'wrong'},403)
@@ -316,12 +325,21 @@ test('Панель, публикация и проверка копии',async t
  await qAction(2,6,'submit')
  await qAction(2,7,'approve',{checked:'yes'})
  assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
+ const answerPath='/materials/?q=Вопрос'
+ assert.doesNotMatch(await read(answerPath),/answer-2/)
  await qAction(2,8,'publish')
+ for(const path of [answerPath,'/materials/topic/work/']){
+  const catalog=await read(path)
+  assert.match(catalog,/questions.html#answer-2/)
+  assert.doesNotMatch(catalog,/asker@example.test|Исходный вопрос|Личное письмо/)
+ }
  const faq=await read('/questions.html')
  assert.match(faq,/Вопрос для сайта/)
  assert.match(faq,/&lt;b&gt;текст/)
  assert.doesNotMatch(faq,/asker@example.test|Исходный вопрос|Личное письмо/)
  await qAction(2,9,'withdraw')
+ assert.doesNotMatch(await read(answerPath),/answer-2/)
+ assert.equal((await call('/materials/topic/work/')).status,404)
  assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
  const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
  assert.equal(alerts.length,2)
@@ -1110,4 +1128,35 @@ test('E4 · соответствие чтений и сезонные ссылк
  assert.equal(links('2027-05-11').length,0)
  assert.equal(links('2027-05-11',live).attr('href'),'/calendar.html#material-22')
  assert.equal(links('2027-05-12',live).length,0)
+})
+
+test('E5 · все намерения, переходы и циклы, анализ спроса без поисковых фраз',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok),view=store.view({})
+ const pages=view.missing.filter(a=>Number(a.id)>0)
+ assert.equal(pages.length,100)
+ assert.ok(pages.every(a=>topicsFor(a.id).length>0))
+ assert.equal(new Set(pages.map(publicPath)).size,100)
+ assert.equal(store.groups(pages).length,12)
+ assert.deepEqual(store.groups(store.live()),[])
+ assert.equal(view.library.batches.length,10)
+ assert.ok(view.library.paused)
+ assert.ok(!store.requestTopic('someone@example.org'))
+ assert.ok(store.requestTopic('work'))
+ assert.deepEqual(view.library.demand,[])
+ assert.equal(store.view({}).library.demand[0].n28,1)
+ assert.equal(publicPath(pages.find(a=>a.id==='82')),'/calendar.html#material-82')
+})
+
+test('E5 · 28 и 90 дней, темы, источники и общие адреса без удвоения',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const report=visibility(db,assert.ok,()=>[{id:'61',path:'/molitvy/o-rabote/'},{id:'12',path:'contacts.html'}])
+ const day=moscow()
+ report.apply(report.parse([day+';Google;/molitvy/o-rabote/;54;8',step(day,-28)+';Google;/materials/topic/work/;10;3',day+';Алиса;/contacts.html;4;1'].join('\n')))
+ const work=period=>report.view({period}).byTopic.find(r=>r.title==='Работа и новое дело')
+ assert.equal(work('28').before.k,3)
+ assert.equal(work('90').current.k,11)
+ assert.equal(report.view().byTopic.find(r=>r.title==='Несколько тем').current.n,4)
 })

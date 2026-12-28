@@ -7,7 +7,7 @@
 <p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
 <% if(!q&&!status){ %>
 <% if(Math.min(reserve.days,reserve.notes)<7){ %><p role="alert">Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
-<%- include('calendar-plan') %><% } %>
+<%- include('calendar-plan') %><%- include('library') %><% } %>
 <% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
 <details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
 <p>Проверьте список. Импорт добавит только новые черновики.</p>
@@ -40,6 +40,14 @@
 <label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
 <label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
 <label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
+<% if(Number(doc.id)>0){ %>
+<fieldset><legend>Проверка этой версии</legend>
+<% if(doc.sourceBy){ %><p>Предыдущая сверка — <%=doc.sourceBy%></p><% } %>
+<label>Издание, страница или ссылка на источник<input name="sourceNote" maxlength="400" value="<%=doc.sourceNote||''%>"></label>
+<label><input name="verified" type="checkbox" value="yes"> Сверил текст с источником</label>
+<label><input name="linksOK" type="checkbox" value="yes"> Проверил ссылки и действие в конце текста</label>
+<label>Дата анализа после выпуска<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
+<p>При правках отметки нужно поставить заново. Они не заменяют согласование со священником.</p></fieldset><% } %>
 <label>Что изменилось<input name="comment" maxlength="1200"></label>
 <p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
 <button name="op" value="save">Сохранить и посмотреть</button>

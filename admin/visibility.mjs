@@ -1,8 +1,30 @@
+import {topics,topicsFor,publicPath} from './topics.mjs'
 import {moscow,step,validDay} from './readings.mjs'
 const sources={'Яндекс':'search','Google':'search','ChatGPT':'ai','Алиса':'ai','Perplexity':'ai','Gemini':'ai','Copilot':'ai'}
 const domains={'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','perplexity.ai':'Perplexity','www.perplexity.ai':'Perplexity','gemini.google.com':'Gemini','copilot.microsoft.com':'Copilot','alice.yandex.ru':'Алиса','www.google.com':'Google','www.google.ru':'Google','yandex.ru':'Яндекс','ya.ru':'Яндекс'}
-const pagePattern=/^\/(?:[a-z]+\.html|(?:materials|treby|molitvy|pominovenie|prosveshchenie|vera)\/(?:[a-z0-9-]+\/)?)?$/
-export function visibility(db,check){
+const pagePattern=/^\/(?:materials\/topic\/[a-z-]+\/|[a-z]+\.html|(?:materials|kalendar|treby|molitvy|pominovenie|prosveshchenie|vera)\/(?:[a-z0-9-]+\/)?)?$/
+function compareTopics(rows,live){
+ const map=new Map(topics.map(t=>['/materials/topic/'+t.key+'/',new Set([t.title])]))
+ for(const a of live){
+  if(!Number(a.id))continue
+  const path=publicPath(a).split('#')[0]
+  if(!map.has(path))map.set(path,new Set())
+  for(const t of topicsFor(a.id))map.get(path).add(t.title)
+ }
+ const result=new Map()
+ for(const r of rows){
+  const labels=[...(map.get(r.page)||[])]
+  const title=labels.length===1?labels[0]:labels.length?'Несколько тем':'Общие страницы'
+  const key=[title,r.kind,r.source].join('|')
+  if(!result.has(key))result.set(key,{title,kind:r.kind,source:r.source})
+  const group=result.get(key),period=r.recent?'current':'before'
+  const counts=group[period]??={n:0,k:0}
+  counts.n+=r.n
+  counts.k+=r.k
+ }
+ return [...result.values()].sort((a,b)=>a.title.localeCompare(b.title,'ru'))
+}
+export function visibility(db,check,live=()=>[]){
  db.exec(`CREATE TABLE IF NOT EXISTS visibility(
  day TEXT,source TEXT,page TEXT,kind TEXT,n INTEGER,k INTEGER,PRIMARY KEY(day,source,page,kind))`)
  function record(req,res){
@@ -48,7 +70,7 @@ export function visibility(db,check){
    const values=rows.filter(x=>x.kind===kind&&x.recent===recent)
    return values.length?values.reduce((a,x)=>({n:a.n+x.n,k:a.k+x.k}),{n:0,k:0}):null
   }
-  return {start,end,period,previous,items:rows.filter(x=>x.recent),summary:['search','ai','ref'].map(kind=>({kind,current:summarize(kind,1),before:summarize(kind,0)}))}
+  return {byTopic:compareTopics(rows,live()),start,end,period,previous,items:rows.filter(x=>x.recent),summary:['search','ai','ref'].map(kind=>({kind,current:summarize(kind,1),before:summarize(kind,0)}))}
  }
  return {parse,apply,view,record}
 }
