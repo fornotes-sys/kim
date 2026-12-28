@@ -1,7 +1,8 @@
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {topicsFor,publicPath} from './topics.mjs'
-import {drafts,supply} from './readings.mjs'
+import {seasonPlan} from './seasons.mjs'
+import {drafts,moscow,readings,dayDraft,preparation} from './readings.mjs'
 import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
 const md=new MarkdownIt({html:false}).disable(['image'])
@@ -68,7 +69,10 @@ export function articles(db,check){
   const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
-  const result={bodyLimit,topicsFor,publicPath,batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+  const day=moscow(),{fortnight,reserve}=preparation(overview,day)
+  const planned=list.map(a=>({...a,...overview(a.id)}))
+  const result={firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
+   fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
@@ -83,6 +87,13 @@ export function articles(db,check){
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
    return release.update(b,actor)
+  }
+  if(op==='newDay'){
+   check(can('editArticles')&&readings.has(b.day),'Нет проверенного чтения')
+   const doc=dayDraft(readings.get(b.day))
+   check(!history(doc.id).length,'Беседа уже добавлена. Обновите список.')
+   add(doc,1,'draft',actor,'Из календаря')
+   return doc.id
   }
   if(op==='import'){
    check(can('editArticles'))
@@ -121,5 +132,5 @@ export function articles(db,check){
   add(doc,v.rev+1,stage,actor,comment)
   return doc.id
  }
- return {view,change,live:release.live,render:text=>md.render(text)}
+ return {reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

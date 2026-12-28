@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
 <link rel="stylesheet" href="assets/css/calendar.css">
 <link rel="stylesheet" href="assets/css/quick.css?v=2">
-<link rel="stylesheet" href="assets/css/reading-preview.css" data-preview-only>
-<script defer src="assets/js/reading-preview.js" data-preview-only></script>
+<link rel="stylesheet" href="assets/css/reading-preview.css?v=8" data-preview-only>
+<script defer src="assets/js/reading-preview.js?v=8" data-preview-only></script>
 </head>
 <body class="inside" id="top">
 
@@ -117,6 +117,11 @@
       </div>
     </div>
   </div>
+  <form id="kc-jump" action="calendar.html#gospel" method="get">
+    <label for="kc-picker">Выбрать дату</label>
+    <input id="kc-picker" type="date" name="date" min="1901-01-01" max="2099-12-31" required>
+    <button class="btn btn--gold btn--small">К чтению дня</button>
+  </form>
   <noscript><a class="link-arrow" href="https://azbyka.ru/days/">Открыть календарь на «Азбуке веры»</a></noscript>
   <section id="gospel" data-preview-only><h2>Евангелие и чтения дня</h2><a href="https://azbyka.ru/days/">Открыть церковный календарь</a></section>
   <div class="kc-services" id="schedule">
@@ -228,12 +233,24 @@
     { "date": "2027-01-07", "title": "Рождество Христово" },
     { "date": "2027-01-19", "title": "Крещение Господне" },
     { "date": "2027-02-15", "title": "Сретение Господне" },
+    {"date": "2027-03-06", "title": "Вселенская родительская суббота"},
+    {"date": "2027-03-15", "title": "Начало Великого поста"},
+    {"date": "2027-03-27", "title": "Родительская суббота"},
+    {"date": "2027-04-03", "title": "Родительская суббота"},
+    {"date": "2027-04-07", "title": "Благовещение Пресвятой Богородицы"},
+    {"date": "2027-04-10", "title": "Родительская суббота"},
+    {"date": "2027-04-24", "title": "Лазарева суббота"},
+    {"date": "2027-04-25", "title": "Вход Господень в Иерусалим"},
+    {"date": "2027-05-02", "title": "Пасха"},
+    {"date": "2027-05-11", "title": "Радоница"},
+    {"date": "2027-06-19", "title": "Троицкая родительская суббота"},
+    {"date": "2027-11-06", "title": "Димитриевская родительская суббота"},
     { "date": "2027-05-24", "title": "Святые равноапостольные Кирилл и Мефодий" }
   ]
 }
 </script>
 <script src="assets/js/main.js?v=6" defer></script>
 <script src="assets/js/parish.js?v=6" defer></script>
-<script src="assets/js/calendar.js?v=6" defer></script>
+<script src="assets/js/calendar.js?v=8" defer></script>
 </body>
 </html>

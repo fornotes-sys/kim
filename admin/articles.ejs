@@ -5,11 +5,9 @@
 <% for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
 <p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details><% } %>
 <p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
-<div class="box" <%=reserve.days<7||reserve.notes<7?'role=alert':''%>>
-<h2>Евангелие дня</h2>
-<p>С сегодняшнего дня без пропусков · чтения — <%=reserve.days%> дн., опубликованные беседы — <%=reserve.notes%> дн. Цель — 14 дней.</p>
-<% if(reserve.days<7||reserve.notes<7){ %><b>Запас меньше недели</b><% } %>
-<p>Первый день без чтения — <%=reserve.first%>. Без беседы — <%=reserve.next%>.</p></div>
+<% if(!q&&!status){ %>
+<% if(Math.min(reserve.days,reserve.notes)<7){ %><p role="alert">Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
+<%- include('calendar-plan') %><% } %>
 <% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
 <details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
 <p>Проверьте список. Импорт добавит только новые черновики.</p>

@@ -5,7 +5,7 @@ import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
-import {moscow,supply} from './readings.mjs'
+import {moscow} from './readings.mjs'
 import {upcoming,visitRoutes} from './visit.mjs'
 import {portal,pilotPreview} from './portal.mjs'
 import {articles} from './articles.mjs'
@@ -200,7 +200,7 @@ admin.get('/articles/pilot/:id',(req,res)=>{
 function checkReadings(){
  const day=moscow()
  if(get('readingAlert').date===day||!get('routes').readings?.length)return
- const {days,notes}=supply(editorial.live(),day)
+ const {days,notes}=editorial.reserve(day)
  if(Math.min(days,notes)<7){
   staff.record('readings','Календарь')
   save('readingAlert',{date:day})

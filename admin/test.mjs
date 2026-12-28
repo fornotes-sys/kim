@@ -611,17 +611,17 @@ test('Карта открытых адресов, поиск без аналит
 })
 
 import {readings,moscow,step,supply,renderDay} from './readings.mjs'
-test('Календарь • московская полночь, запас, 90 чтений без пропусков и приватность бесед',()=>{
+test('Календарь • московская полночь, запас, 148 чтений без пропусков и приватность бесед',()=>{
  const before=new Date('2026-12-31T20:59:59Z'),after=new Date('2026-12-31T21:00:00Z')
  assert.equal(moscow(before),'2026-12-31')
  assert.equal(moscow(after),'2027-01-01')
  assert.equal(step('2028-02-28',1),'2028-02-29')
- assert.equal(supply([],'2026-12-28').days,90)
- assert.equal(supply([],'2027-03-22').days,6)
+ assert.equal(supply([],'2026-12-28').days,148)
+ assert.equal(supply([],'2027-05-19').days,6)
  assert.equal(supply([{id:'day-2027-01-22'}],'2027-01-21').notes,0)
  const source=fs.readFileSync('../docs/calendar.html','utf8')
  const day=(date,live=[])=>load(renderDay(source,date,{live:()=>live,render:x=>x},'https://example.test',after))
- for(let i=0;i<90;i++){
+ for(let i=0;i<148;i++){
   const date=step('2026-12-28',i),r=readings.get(date),$=day(date)
   assert.equal($('#gospel').length,1)
   assert.equal($('#gospel time').attr('datetime'),date)
@@ -631,7 +631,7 @@ test('Календарь • московская полночь, запас, 90
   assert.ok($('.kc-services').text().includes('не объявили'))
  }
  assert.equal(day('2027-02-29')('#gospel time').attr('datetime'),'2027-01-01')
- assert.equal(day('2027-03-28')('.rg-label').length,0)
+ assert.equal(day('2027-05-25')('.rg-label').length,0)
  const live=[{id:'day-2027-01-07',body:'Проверенный текст',reviewer:'Рецензент',author:'Автор'}]
  assert.match(day('2027-01-07',live)('.rg-note').text(),/Проверенный текст/)
  assert.equal(day('2027-01-08',live)('.rg-note').length,0)
@@ -695,7 +695,7 @@ test('50 тем имеют подборки, уникальные ссылки �
  assert.equal(new Set(pages.map(publicPath)).size,50)
  assert.equal(manifest(plan).length,52)
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
- assert.equal(readings.size,90)
+ assert.equal(readings.size,148)
  assert.equal(readings.get('2027-03-15').commentary,null)
 })
 
@@ -1079,4 +1079,35 @@ test('E2 · расписание по Москве, прошедшие и нев
  rows.push({day:'2028-02-30',time:'12:00'})
  assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T06:00:00Z')).map(x=>x.time),['10:00','11:00'])
  assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T08:00:00Z')),[])
+})
+
+import {preparation} from './readings.mjs'
+test('E4 · запас обрывается при пропуске и учитывает московскую полночь',()=>{
+ const day='2027-05-01', at=Date.parse(day+'T00:00:00+03:00')
+ const plan=preparation(id=>id==='day-'+day?{scheduled:{due:at}}:id==='day-2027-05-03'?{}:{online:true},day)
+ assert.equal(plan.fortnight.length,14)
+ assert.equal(plan.reserve.notes,2)
+ assert.equal(preparation(()=>({scheduled:{due:at+1}}),day).reserve.notes,0)
+ assert.equal(preparation(()=>({online:true}),day).reserve.notes,24)
+})
+test('E4 · черновик на выбранное чтение, права и повторы',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok), b={op:'newDay',day:'2027-05-02'}
+ assert.throws(()=>store.change(b,'А',()=>false))
+ assert.throws(()=>store.change({...b,day:'2027-05-25'},'А',()=>true))
+ const id=store.change(b,'А',()=>true)
+ assert.equal(store.view({id}).current.stage,'draft')
+ assert.throws(()=>store.change(b,'А',()=>true))
+ assert.equal(store.live().length,0)
+})
+test('E4 · соответствие чтений и сезонные ссылки только для выпущенных материалов',()=>{
+ assert.equal(readings.get('2027-05-02').ref,'Ин.1:1-17')
+ assert.equal(readings.get('2027-05-24').ref,'Мф.5:14-19')
+ const source=fs.readFileSync('../docs/calendar.html','utf8')
+ const links=(day,live=[])=>load(renderDay(source,day,{live:()=>live,render:x=>x},'https://example.test'))('.rg-season a')
+ const live=[{id:'22',path:'calendar.html',title:'Памятка'}]
+ assert.equal(links('2027-05-11').length,0)
+ assert.equal(links('2027-05-11',live).attr('href'),'/calendar.html#material-22')
+ assert.equal(links('2027-05-12',live).length,0)
 })
