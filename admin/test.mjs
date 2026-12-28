@@ -10,7 +10,8 @@ import {load} from 'cheerio'
 test('Панель, публикация и проверка копии',async t=>{
  const dir=fs.mkdtempSync(tmpdir()+'/kim-'),password=randomBytes(20).toString('hex')
  const base='http://127.0.0.1:32178'
- const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
+ const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{env:{...process.env,
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
  let cookie='',csrf=''
@@ -54,6 +55,31 @@ test('Панель, публикация и проверка копии',async t
  assert.ok(!fs.readFileSync(path).includes(secret))
  fs.appendFileSync(path,'!')
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
+ assert.match(await read('/'),/Подать записку/)
+ assert.match(await read('/prayer.html'),/Отправить в приход/)
+ const note=(kind,text)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text})})
+ assert.equal((await note('health','Марии\n'.repeat(26))).status,400)
+ assert.equal((await note('health','Марии')).status,202)
+ assert.equal((await note('request','Сбой <script>')).status,202)
+ const inbox=await read('/admin/notes')
+ assert.match(inbox,/Принято почтовым сервером/)
+ assert.match(inbox,/В очереди/)
+ assert.match(inbox,/Сбой &lt;script&gt;/)
+ await post('forgot',{})
+ const messages=fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
+ assert.equal(messages[0].to,'parish@example.test')
+ assert.match(messages[0].text,/О здравии\n\nМарии/)
+ assert.equal(messages.at(-1).to,'admin@example.test')
+ const code=messages.at(-1).text.split('#')[1],repeat=randomBytes(20).toString('hex')
+ const reset={code,password:repeat,repeat}
+ assert.equal((await post('reset',reset)).status,303)
+ assert.equal((await call('/admin/notes')).status,303)
+ assert.equal((await post('reset',reset)).status,400)
+ assert.equal((await post('login',{password})).status,401)
+ const login=await post('login',{password:repeat})
+ assert.equal(login.status,303)
+ cookie=login.headers.get('set-cookie').split(';')[0]
+ csrf=load(await read('/admin/notes'))('[name=csrf]').val()
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
 })

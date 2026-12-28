@@ -1,9 +1,10 @@
+import {setup} from './mail.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import multer from 'multer'
 import sharp from 'sharp'
 import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,createCipheriv,createDecipheriv,createHash,timingSafeEqual} from 'node:crypto'
+import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 import {resolve,join} from 'node:path'
 import fs from 'node:fs'
 import {docs,seed,names,states,renderPage} from './site.mjs'
@@ -11,7 +12,7 @@ import {docs,seed,names,states,renderPage} from './site.mjs'
 const env=process.env, port=Number(env.PORT||3010)
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
 const key=Buffer.from(env.KIM_KEY||'','hex')
-if(!/^[a-f0-9]{64}$/i.test(env.KIM_KEY||'')||!env.KIM_PASSWORD||env.KIM_PASSWORD.length<16)throw Error('Нужны KIM_KEY и KIM_PASSWORD')
+if(!/^[a-f0-9]{64}$/i.test(env.KIM_KEY||'')||!env.KIM_PASSWORD||env.KIM_PASSWORD.length<16||env.KIM_PASSWORD.length>256)throw Error('Нужны KIM_KEY и KIM_PASSWORD')
 if(new URL(origin).origin!==origin||(!origin.startsWith('https://')&&origin!=='http://127.0.0.1:'+port))throw Error('Укажите HTTPS-адрес без пути')
 process.umask(0o077)
 const home=resolve(env.KIM_DATA||join(import.meta.dirname,'data')), copies=join(home,'backups')
@@ -93,9 +94,10 @@ admin.use((req,res,next)=>{
 })
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
-admin.get('/login',(req,res)=>res.render('login',{error:false}))
+const mail=setup({env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+admin.get('/login',(req,res)=>res.render('login',{recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
- if(!timingSafeEqual(Buffer.from(hash(String(req.body?.password||''))),Buffer.from(hash(env.KIM_PASSWORD))))return res.status(401).render('login',{error:true})
+ if(!mail.valid(req.body?.password))return res.status(401).render('login',{recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
  sessions.set(id,{until:Date.now()+life,csrf:token()})
@@ -115,7 +117,7 @@ admin.get('/:section',(req,res)=>{
  const bank=get('bank')
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
- res.render('panel',{section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice
@@ -126,7 +128,7 @@ admin.post('/:section',upload,async(req,res)=>{
  let message='Изменения сохранены'
  const field=(k,n=180)=>{const v=b[k]??'';check(typeof v==='string'&&v.length<=n);return v.trim()}
  const amount=k=>{const v=field(k,12);check(/^\d{1,12}$/.test(v),'Укажите сумму в целых рублях');return Number(v)}
- if(s==='backups'){
+ if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
   const name=snapshot()
   message='Новая копия. '+verify(name)
  }else if(s==='metrics'){
@@ -199,10 +201,11 @@ admin.get('/image/:id',(req,res)=>{
  res.type('webp').send(Buffer.from(row.data))
 })
 app.use('/assets',express.static(join(docs,'assets')))
+app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
  const page=req.params[0]||'index'
  if(!fs.existsSync(join(docs,page+'.html')))return res.sendStatus(404)
- res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund')))
+ res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund'),mail.ready))
 })
 app.use((err,req,res,next)=>{
  const known=err instanceof Invalid||err instanceof multer.MulterError

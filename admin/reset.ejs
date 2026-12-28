@@ -1,0 +1,10 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Восстановление доступа · КиМ</title><link rel="stylesheet" href="/admin/panel.css">
+<body class="login"><main><h1>Восстановление доступа</h1>
+<% if(step==='form'){ %>
+<form method="post" action="/admin/reset">
+<input type="hidden" name="code">
+<label>Новый пароль, от 16 символов<input name="password" type="password" minlength="16" maxlength="256" required autocomplete="new-password"></label>
+<label>Повторите пароль<input name="repeat" type="password" minlength="16" maxlength="256" required autocomplete="new-password"></label><button>Сменить пароль</button></form>
+<script src="/admin/reset.js"></script>
+<% }else{ %><p><%=step==='sent'?'Проверьте почту администратора. Ссылка действует 15 минут.':'Ссылка недействительна или устарела. Запросите новую.'%></p><% } %>
+<a href="/admin/login">Вернуться ко входу</a></main></body></html>

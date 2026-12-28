@@ -1,7 +1,7 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css"></head>
 <body><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
 <aside><div class="brand"><img src="/assets/img/emblem-small.webp" width="56" alt=""><span>Кирилл и Мефодий<em>Пулковские высоты</em></span></div>
-<nav><% Object.entries(names).forEach(([key,name],i)=>{ %><% if(i===0||i===3){ %><small><%=i?'Настройки':'Содержание'%></small><% } %>
+<nav><% Object.entries(names).forEach(([key,name],i)=>{ %><% if(i===0||i===4){ %><small><%=i?'Настройки':'Содержание'%></small><% } %>
 <a href="/admin/<%=key%>" aria-current="<%=key===s?'page':'false'%>"><%=name%></a><% }) %></nav>
 <form method="post" action="/admin/exit"><input type="hidden" name="csrf" value="<%=csrf%>"><button class="exit">Выйти</button></form></aside>
 <main><header><span>Управление приходом</span><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a></header>
@@ -33,6 +33,14 @@
 <% if(i.image){ %><img src="<%=photo(i)%>" alt="" loading="lazy"><% }else{ %><strong><%=i.position%></strong><% } %>
 <div><h3><%=i.title%></h3><p><%=[i.status,i.date,i.price?i.price+' ₽':'',i.body].filter(Boolean).join(' · ')%></p></div>
 <span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><b>›</b></a><% } %></div>
+<% }else if(s==='notes'){ %>
+<p><%=ready?'Пересылка настроена. Отправленные записки хранятся в панели 30 дней с даты приёма.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
+<% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
+<% for(const n of notes){ %>
+<article class="box"><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
+<h2><%=n.title%></h2><p><%=n.body%></p>
+<% if(n.state==='failed'&&ready){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
+<% } %>
 <% }else if(s==='metrics'){ %>
 <form action="<%=url%>" method="post" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2>Счётчики сайта</h2><p>Счётчики подключаются только на публичных страницах. Панель управления исключена. Вебвизор выключен.</p>
