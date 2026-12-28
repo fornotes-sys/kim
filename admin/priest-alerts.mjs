@@ -1,3 +1,4 @@
+import {maxInbox} from './max-inbox.mjs'
 import express from 'express'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
 
@@ -126,6 +127,15 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  function binding(uid,id,kind){
   return config()?.bindings.find(b=>b.uid===uid&&b.id===id&&b.kinds.includes(kind)&&authorized(b))
  }
+ const inbox=maxInbox({db,hash,open,config,authorized,tell,history})
+ // Seed existing bindings from retained successful notifications once.
+ if(!get('maxInboxSeed').done){
+  for(const row of all("SELECT * FROM priest_alerts WHERE status='sent' AND created>=? ORDER BY id",Date.now()-7*24*hour)){
+   const t=open(row.target)
+   if(t.uid&&binding(t.uid,t.id,row.kind))inbox.grant(t,row)
+  }
+  save('maxInboxSeed',{done:true})
+ }
  async function deliver(row){
   const t=open(row.target)
   const title=titles[row.kind]+' №'+row.qid
@@ -133,7 +143,9 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(t.uid){
    if(!binding(t.uid,t.id,row.kind))return 'removed'
    const label='Читать №'+row.qid+(row.turn?'.'+row.turn:'')
-   const mid=await tell(config(),t.uid,title+'\nНажмите «'+label+'», чтобы открыть текст в личном чате.\nОткрыть в панели: '+link,{buttons:[label,historyLabel(row.qid)]})
+   const mid=await tell(config(),t.uid,title+'\nНажмите «'+label+'», чтобы открыть текст в личном чате.\nОткрыть в панели: '+link,{buttons:[label,historyLabel(row.qid),'Меню']})
+   if(!binding(t.uid,t.id,row.kind))return 'removed'
+   inbox.grant(t,row)
    const notice={uid:t.uid,id:t.id,kind:row.kind,qid:row.qid,turn:row.turn,until:Date.now()+7*24*hour}
    put('notice:'+mid,notice,7*24*hour)
    put('read:'+t.id+':'+label,notice,7*24*hour)
@@ -160,6 +172,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
      run('UPDATE priest_alerts SET tries=tries+1,due=?,status=? WHERE id=?',Date.now()+60000*2**row.tries,row.tries>=4?'failed':'pending',row.id)
     }
    }
+   await inbox.remind()
   }finally{running=false}
  }
  function flush(){return drain().catch(()=>console.error('Не удалось проверить очередь уведомлений'))}
@@ -196,6 +209,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(b.op==='disconnect'){
    configuring=true
    persist(null)
+   inbox.forget()
    run('DELETE FROM priest_max')
    try{await call(cfg.token,'/subscriptions?url='+encodeURIComponent(url),'DELETE')}
    catch{return done('Бот отключён в панели. Проверьте удаление подписки в MAX.')}
@@ -203,6 +217,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    return done('Бот и привязки отключены.')
   }
   if(b.op==='remove'){
+   inbox.forget({id:b.id})
    cfg.bindings=cfg.bindings.filter(p=>p.id!==b.id)
    persist(cfg)
    return done('Получатель отключён.')
@@ -221,6 +236,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const target=cfg.bindings.find(p=>p.id===b.id)
   check(target&&authorized(target))
   target.kinds=kinds
+  inbox.forget(target)
   persist(cfg)
   return done('События MAX сохранены.')
  })
@@ -245,6 +261,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const mid=await tell(cfg,uid,label+suffix+'\n\n'+parts[page]+'\n\n'+hint,{buttons:next?[next,historyLabel(notice.qid)]:[historyLabel(notice.qid)],quiet:true})
   const ttl=expires-Date.now()
   if(ttl<=0||!binding(uid,notice.id,notice.kind))return
+  inbox.opened(notice.id,notice.qid)
   const target={...notice,until:expires}
   put('notice:'+mid,target,ttl)
   permitHistory(target)
@@ -272,12 +289,17 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(page<last)nav('Дальше',page+1)
   if(page<last-1)nav('Последние',last)
   buttons.push(historyLabel(source.qid))
+  if(page===last){
+   inbox.refresh()
+   buttons.push(...inbox.actions({id:source.id,kinds:[source.kind]},source.qid))
+  }
   const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.':
    'Для ответа перейдите к последней странице.'
   const heading='История №'+source.qid+' · '+q.topic+' · '+(page+1)+' из '+pages.length+' · МСК'
   const mid=await tell(cfg,uid,heading+'\n\n'+pages[page]+'\n\n'+hint,{buttons,quiet:true})
   const ttl=until-Date.now()
   if(ttl<=0||!binding(uid,source.id,source.kind))return
+  inbox.opened(source.id,source.qid)
   const target={uid,id:source.id,kind:source.kind,qid:source.qid,turn:q.replies?.length||0,until}
   put('notice:'+mid,{...target,historyPage:page,archive:page!==last},ttl)
   permitHistory(target)
@@ -297,11 +319,15 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    remove('active:'+person.email)
    cfg.bindings.push({...person,uid})
    save('priestMax',{data:seal(cfg)})
-   return say('Уведомления подключены. Нажмите «Читать» для одного сообщения или «История» для всей переписки. Ответить можно с последней страницы.')
+   return say('Уведомления подключены. Нажмите «Читать» для одного сообщения или «История» для всей переписки. Ответить можно с последней страницы. Для списка вопросов напишите «Меню».',{buttons:['Меню']})
   }
   const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
   if(!person)return
   const quoted=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  if(message.link?.type!=='reply'){
+   const response=inbox.command(cfg,person,text)
+   if(response)return response
+  }
   if(/^история$/i.test(text)&&quoted)return history(cfg,uid,{...quoted,historyPage:undefined})
   if(/^(История|Начало|Ранее|Дальше|Последние) №\d+(?:\.\d+)?$/.test(text))
    return history(cfg,uid,lookup('history:'+person.id+':'+text))
@@ -322,7 +348,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    return say('Вопрос №'+draft.qid+'. '+result,{buttons:[historyLabel(draft.qid)]})
   }
   const notice=quoted
-  if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Выберите «Ответить» на нужном уведомлении за последние семь дней.')
+  if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Откройте «Меню» или выберите «Ответить» на уведомлении за последние семь дней.',{buttons:['Меню']})
   if(text.length>4000||message.body.attachments?.some(a=>a.type!=='share'))return say('Пришлите только текст до 4000 знаков.')
   const pin=code().slice(0,12)
   put('draft:'+uid+':'+pin,{...notice,body:text},600000)
