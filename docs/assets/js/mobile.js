@@ -22,7 +22,12 @@
     var tabs = [].slice.call(sw.querySelectorAll('[data-note-tab]'));
     var notes = [].slice.call(track.querySelectorAll('.note-form'));
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var mobile = window.matchMedia('(max-width: 760px)');
+    var current = 0;
+    mobile.addEventListener('change', function () { if (mobile.matches) go(current); else mark(current); });
     function mark(i) {
+      current = i;
+      notes.forEach(function (note, j) { note.inert = mobile.matches && i !== j; });
       tabs.forEach(function (t, j) { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; });
       sw.classList.toggle('is-second', i === 1);
     }

@@ -39,7 +39,11 @@
     const initial = answers.map(row => row.open);
     input.parentElement.hidden = false;
     input.addEventListener('input', () => {
-      const term = normalize(input.value);
+      const aliases = new Map([
+        ['исповедь', 'исповед'], ['записка', 'записк'], ['помощь', 'помочь'], ['крестить', 'крещен']
+      ]);
+      const query = normalize(input.value);
+      const term = aliases.get(query) || query;
       let count = 0;
       answers.forEach((row,i) => {
         row.hidden = !normalize(row.textContent).includes(term);

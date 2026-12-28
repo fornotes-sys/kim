@@ -14,7 +14,7 @@ PAGES = {
     'saints': ('Святые Кирилл и Мефодий', 'saints', 'merch', 'О братьях из Солуни, славянской письменности и дне памяти небесных покровителей прихода.'),
     'chronicle': ('Летопись', 'chronicle', 'build', 'Как собирается община у поклонного креста и каким задуман храм.'),
     'place': ('Пулковские высоты', 'place', 'chronicle', 'Пулковский рубеж, история места и поклонный крест на улице Евгения Котова.'),
-    'calendar': ('Календарь', 'calendar', 'events', 'Православный календарь по дням, даты по старому стилю и объявления о богослужениях.'),
+    'calendar': ('Календарь', 'calendar', 'contacts', 'Православный календарь по дням, даты по старому стилю и объявления о богослужениях.'),
     'events': ('События', 'events', 'chronicle', 'Встречи, молебны и детские занятия на Пулковских высотах. Фотографии прихода.'),
     'build': ('Ход строительства', 'build', 'help', 'Планы строительства временного и постоянного храмов, смета и отчётность.'),
     'prayer': ('Молитва общины', 'prayer', 'calendar', 'Подготовьте молитвенную просьбу или записку для личной передачи в храме.'),
@@ -44,7 +44,7 @@ def layout(source,slug,content):
         return markup.replace('class="brand" href="#top"','class="brand" href="index.html"').replace(
             f'<a href="{slug}.html"',f'<a aria-current="page" href="{slug}.html"')
     scripts = ['main','parchment-select','parish'] + ([slug] if specific else [])
-    js = ''.join(f'<script src="assets/js/{s}.js" defer></script>\n' for s in scripts)
+    js = ''.join(f'<script src="assets/js/{s}.js?v=6" defer></script>\n' for s in scripts)
     arrow = '<svg aria-hidden="true"><use href="#i-arrow"/></svg>'
     return decorate(head) + f'''<main class="page" id="main">
 <nav class="crumbs" aria-label="Путь по сайту"><a href="index.html">{arrow} Главная</a><span aria-current="page">{title}</span></nav>

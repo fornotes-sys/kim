@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
-<link rel="stylesheet" href="assets/css/styles.css">
-<link rel="stylesheet" href="assets/css/parish.css">
+<link rel="stylesheet" href="assets/css/styles.css?v=20261228v">
+<link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
 </head>
 <body class="inside" id="top">
 
@@ -166,58 +166,21 @@
 
 <!-- Окно пожертвования (интерфейс; платёжный сервис не подключён) -->
 <div class="modal" id="modal-donate" role="dialog" aria-modal="true" aria-labelledby="donate-title" hidden>
-  <form method="dialog" class="modal__box" data-donate-form novalidate>
+  <div class="modal__box support-choices">
     <button class="modal__close" type="button" aria-label="Закрыть" data-modal-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-    <span class="eyebrow">Поддержать строительство</span>
-    <h2 id="donate-title">Внести свой вклад</h2>
-    <div class="field">
-      <span>Сумма</span>
-      <div class="amounts" role="group" aria-label="Быстрый выбор суммы">
-        <button type="button" data-amount="500" aria-pressed="false">500 ₽</button>
-        <button type="button" data-amount="1000" aria-pressed="true">1 000 ₽</button>
-        <button type="button" data-amount="3000" aria-pressed="false">3 000 ₽</button>
-        <button type="button" data-amount="5000" aria-pressed="false">5 000 ₽</button>
-      </div>
-    </div>
-    <label class="field" for="donate-amount">Другая сумма, ₽<input id="donate-amount" name="amount" type="number" inputmode="numeric" min="100" step="100" value="1000"></label>
-    <label class="field" for="donate-purpose">Назначение
-      <select id="donate-purpose" name="purpose" data-parchment>
-        <option>На строительство храма</option>
-        <option>На нужды прихода</option>
-      </select>
-    </label>
-    <button class="btn btn--gold" type="submit">Продолжить <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-    <p class="modal__note">Онлайн-оплата откроется после подключения платёжного сервиса прихода. Сейчас платёж не создаётся. <a href="build.html#reports">Смета и отчёты</a></p>
-  </form>
-</div>
-
-<!-- Окно «Хочу помочь» (отправка не подключена) -->
-<div class="modal" id="modal-volunteer" role="dialog" aria-modal="true" aria-labelledby="volunteer-title" hidden>
-  <form method="dialog" class="modal__box" data-volunteer-form novalidate>
-    <button class="modal__close" type="button" aria-label="Закрыть" data-modal-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-    <span class="eyebrow">Помощь делом</span>
-    <h2 id="volunteer-title">Хочу помочь</h2>
-    <div class="field"><span>Чем можете помочь</span>
-      <div class="checks">
-        <label><input type="checkbox" name="help" value="Трудом"> Трудом</label>
-        <label><input type="checkbox" name="help" value="Материалами"> Материалами</label>
-        <label><input type="checkbox" name="help" value="Техникой"> Техникой</label>
-        <label><input type="checkbox" name="help" value="Услугой"> Профессиональной услугой</label>
-        <label><input type="checkbox" name="help" value="Консультацией"> Консультацией</label>
-      </div>
-    </div>
-    <label class="field" for="vol-text">Коротко о предложении<textarea id="vol-text" name="about" placeholder="Например: электромонтажник, могу по выходным"></textarea></label>
-    <label class="field" for="vol-name">Имя<input id="vol-name" name="name" type="text" autocomplete="name"></label>
-    <label class="field" for="vol-contact">Телефон или почта<input id="vol-contact" name="contact" type="text" autocomplete="tel"></label>
-    <button class="btn btn--gold" type="submit">Проверить заявку <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-    <p class="modal__note">Приём заявок через сайт пока не подключён: заявка не отправится. <a aria-current="page" href="contacts.html">Связаться с приходом</a></p>
-  </form>
+    <h2 id="donate-title">Как помочь</h2>
+    <p>Онлайн-оплата пока недоступна. Запросите банковские реквизиты у прихода. Письмо откроется в вашей почтовой программе.</p>
+    <a class="btn btn--gold" href="mailto:hram-km-pv@yandex.ru?subject=Реквизиты%20прихода">Запросить реквизиты</a>
+    <p>hram-km-pv@yandex.ru</p>
+    <a class="link-arrow" href="help.html">Помочь делом</a>
+    <a class="link-arrow" href="build.html#reports">Смета и отчёты</a>
+  </div>
 </div>
 
 <div class="toast" data-toast role="status" hidden></div>
 
-<script src="assets/js/main.js" defer></script>
-<script src="assets/js/parchment-select.js" defer></script>
-<script src="assets/js/parish.js" defer></script>
+<script src="assets/js/main.js?v=6" defer></script>
+<script src="assets/js/parchment-select.js?v=6" defer></script>
+<script src="assets/js/parish.js?v=6" defer></script>
 </body>
 </html>
