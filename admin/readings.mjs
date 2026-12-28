@@ -31,6 +31,7 @@ export function supply(live,day=moscow()){
 }
 export function renderDay(original,requested,editorial,origin,now=new Date(),player=()=>'' ){
  const $=load(original),day=validDay(requested)?requested:moscow(now),r=readings.get(day)
+ $('[data-preview-only]').remove()
  const current=editorial.live().find(a=>a.id==='day-'+day)
  const published=r&&current?{audio:player(current),html:editorial.render(current.body),author:current.author,reviewer:current.reviewer}:null
  const label=new Date(day).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'UTC'})

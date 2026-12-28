@@ -145,3 +145,25 @@ test('SEO · обслуживание имеет приоритет, админ�
  assert.notEqual((await read('/admin/')).status,503)
  assert.equal((await read('/api/questions',{method:'POST'})).status,503)
 })
+
+test('Три входа на первом экране, в начале меню и в подвале Pages и сервера',()=>{
+ const expected=['/materials/','/calendar.html#gospel','/molitvy/']
+ const pages=readdirSync(docs).filter(f=>f.endsWith('.html'))
+ for(const file of [...pages,'molitvy/index.html','materials/index.html']){
+  const html=readFileSync(docs+'/'+file,'utf8')
+  assert.match(html,/noindex,nofollow/)
+  const base='https://preview.invalid/kim/'+file
+  for(const server of file.includes('/')?[false]:[false,true]){
+   const $=load(server?renderPage(file.slice(0,-5),[],{},{},false,false):html)
+   for(const selector of ['.site-header .kim-quick','#mobile-menu .mobile-menu__list','.colophon__nav']){
+    const paths=$(selector+' a').slice(0,3).map((_,el)=>{
+     const url=new URL($(el).attr('href'),base)
+     if(!server)assert.ok(url.pathname.startsWith('/kim/'))
+     return (server?url.pathname:url.pathname.slice(4))+url.hash
+    }).get()
+    assert.deepEqual(paths,expected,file+' '+selector)
+   }
+  }
+ }
+ assert.ok(!readFileSync(docs+'/assets/js/reading-preview.js','utf8').includes('"note":'))
+})

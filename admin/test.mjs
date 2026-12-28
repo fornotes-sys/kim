@@ -169,7 +169,7 @@ test('Панель, публикация и проверка копии',async t
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
  const front=load(await read('/'))
- for(const place of ['.site-header .nav','#mobile-menu','.prayer__copy','.colophon__nav']){
+ for(const place of ['.site-header .kim-quick','#mobile-menu','.prayer__copy','.colophon__nav']){
   assert.equal(front(place+' a[href="/molitvy/"]').length,1,place)
  }
  assert.equal(front('.prayer__copy a[href="prayer.html"]').length,1)

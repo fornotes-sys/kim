@@ -1,0 +1,12 @@
+.kim-quick{display:flex;align-items:center;justify-content:center;height:46px;border-top:1px solid #98733440;background:#f7f1e7e8}
+.kim-quick a{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding-inline:clamp(16px,3vw,56px);font:500 15px/1.2 var(--font-body);color:#65491c;text-align:center;text-decoration:none}
+.kim-quick a:hover,.kim-quick a:focus-visible{text-decoration:underline;text-underline-offset:5px}
+.kim-quick svg{width:19px;height:19px;flex:none;stroke:#946d30;stroke-width:1.55;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.kim-quick i{height:20px;border-left:1px solid #96713455}
+@media screen{body:has(.kim-quick){padding-top:46px}html:has(.kim-quick){scroll-padding-top:146px}}
+@media(max-width:670px){
+ .kim-quick a{flex:1;padding:0 3px;gap:0;font-size:clamp(12px,3.3vw,14px)}
+ .kim-quick svg{display:none}
+ .kim-quick span{max-width:9em}
+}
+@media print{.kim-quick{display:none}}
