@@ -25,7 +25,7 @@
   const initial = new URLSearchParams(location.search).get('date');
   const valid = initial && /^\d{4}-\d\d-\d\d$/.test(initial) && !isNaN(asDate(initial)) &&
                 iso(asDate(initial)) === initial && initial >= min && initial <= max;
-  let selected = asDate(valid ? initial : today());
+  let selected = asDate(page.dataset.serverDay || (valid ? initial : today()));
 
   function render() {
     const key = iso(selected);
@@ -108,7 +108,10 @@
   }
   get('#kc-prev').addEventListener('click', () => changeMonth(-1, false));
   get('#kc-next').addEventListener('click', () => changeMonth(1, false));
-  get('#kc-today').addEventListener('click', () => pick(asDate(today()), true));
+  get('#kc-today').addEventListener('click', () => {
+    if(page.dataset.serverDay)location.assign('/calendar.html#kc-title')
+    else pick(asDate(today()), true)
+  });
   nextDate.addEventListener('click', () => pick(asDate(nextDate.dataset.date), true));
   days.addEventListener('click', event => {
     if (event.target.dataset.date) pick(asDate(event.target.dataset.date), true);
@@ -121,10 +124,14 @@
     event.preventDefault();
   });
   if(page.dataset.serverDay){
+    const opened=today()
     const tick=()=>{
       get('#msk').textContent=new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})
-      if(!initial&&page.dataset.serverDay!==today())location.reload()
+      if(!valid&&opened!==today()){
+        location.reload()
+      }
     }
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
     tick()
     setInterval(tick,30000)
   }
