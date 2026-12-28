@@ -734,7 +734,7 @@ test('Уведомления и ответ из личного диалога MA
  const dir=fs.mkdtempSync(tmpdir()+'/priest-'),password=randomBytes(20).toString('hex')
  const base='http://127.0.0.1:32179',origin='https://parish.example.test'
  const child=spawn(process.execPath,['--import','./mock-mail.mjs','--import','./mock-max.mjs','server.mjs'],{env:{...process.env,
- SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',PORT:'32179',KIM_ORIGIN:origin,
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',PORT:'32179',KIM_WHISPER_PORT:'18765',KIM_ORIGIN:origin,
  KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
@@ -752,9 +752,9 @@ test('Уведомления и ответ из личного диалога MA
  const secret=bot().find(m=>m.path==='/subscriptions').body.secret
  assert.equal((await manage('pair',{email:'Администратор',question:'on',letter:'on'})).status,303)
  const command=(await routes())('[role=status]').text().match(/\/link [a-f0-9]+/)[0]
- const hook=(mid,text,ref='',uid=55,type='dialog',key=secret)=>fetch(base+'/api/max/priest',{method:'POST',
+ const hook=(mid,text,ref='',uid=55,type='dialog',key=secret,attachments)=>fetch(base+'/api/max/priest',{method:'POST',
   headers:{'Content-Type':'application/json','X-Max-Bot-Api-Secret':key},body:JSON.stringify({update_type:'message_created',
-   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text},link:ref?{type:'reply',message:{mid:ref}}:undefined}})})
+   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text,attachments},link:ref?{type:'reply',message:{mid:ref}}:undefined}})})
  const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}assert.fail('Нет ожидаемого события')}
  assert.equal((await hook('no',command,'',55,'dialog','bad')).status,403)
  await hook('pair',command)
@@ -877,16 +877,49 @@ test('Уведомления и ответ из личного диалога MA
  assert.equal(letters().length,3)
  await hook('newer',button(earlier).text)
  await until(()=>bot().at(-1).body.text===latest.body.text)
- await hook('follow','Уточняющий ответ',bot().at(-1).mid)
- await until(confirm)
- await hook('follow-confirm',confirm())
+ const source=bot().at(-1).mid
+ const voice=(mid,ref,uid=55,type='dialog',url='https://media.max.ru/test')=>
+  hook(mid,undefined,ref,uid,type,secret,[{type:'audio',payload:{url}}])
+ await voice('voice-group',source,55,'chat')
+ await voice('voice-other',source,56)
+ assert.equal(bot().at(-1).mid,source)
+ await voice('voice-stale',notice.mid)
+ await until(()=>bot().at(-1).body.text.includes('последнее сообщение'))
+ await voice('voice-invalid',source,55,'dialog','https://invalid.example/test')
+ await until(()=>bot().at(-1).body.text.includes('Не удалось'))
+ await voice('voice-cancel',source)
+ await until(()=>bot().at(-1).body.text.includes('Распознанный текст'))
+ const cancelled=labels(bot().at(-1))
+ await tap(cancelled[1])
+ assert.match((await tap(cancelled[0])).body.text,/недействительно/)
+ await voice('voice-good',source)
+ await until(()=>bot().at(-1).body.text.includes('Распознанный текст'))
+ const preview=bot().at(-1)
+ assert.equal(preview.body.notify,false)
+ await hook('edit-preview','Уточняющий ответ',preview.mid)
+ await until(()=>bot().at(-1).body.text.includes('Уточняющий ответ'))
+ const send=button(bot().at(-1)).text
+ assert.match((await tap(button(preview).text)).body.text,/недействительно/)
+ assert.equal(letters().length,3)
+ await hook('follow-confirm',send)
  await until(()=>letters().length===4)
+ assert.match(letters()[3].text,/Уточняющий ответ/)
+ assert.doesNotMatch(letters()[3].text,/Распознанный/)
  assert.equal(letters()[3].inReplyTo,'<another@example.test>')
  assert.equal(letters()[3].to,'visitor@example.test')
  assert.equal((await call('/admin/mailbox/imap',{...incoming,version:1})).status,303)
  await hook('refresh-history','История',notice.mid)
  await until(()=>bot().at(-1).body.text.includes('Уточняющий ответ'))
  assert.match(bot().at(-1).body.text,/Личное уточнение[\s\S]*Уточняющий ответ/)
+ await voice('unchanged',bot().at(-1).mid)
+ await until(()=>bot().at(-1).body.text.includes('Распознанный текст'))
+ const original=button(bot().at(-1)).text
+ assert.equal(letters().length,4)
+ assert.match((await tap(original)).body.text,/принял ответ/)
+ assert.match((await tap(original)).body.text,/недействительно/)
+ assert.equal(letters().length,5)
+ assert.match(letters()[4].text,/Распознанный текст для проверки/)
+ assert.equal(letters()[4].to,'visitor@example.test')
  const id=(await routes())('[name=id]').first().val()
  await hook('old-read','Читать',notice.mid)
  await until(()=>bot().at(-1).body.text.includes('более поздние'))
@@ -897,7 +930,7 @@ test('Уведомления и ответ из личного диалога MA
  await hook('revoked-menu','Меню')
  assert.equal(bot().at(-1).mid,lastMid)
  assert.equal((await ask('Другой вопрос')).status,201)
- await until(()=>letters().length===5)
+ await until(()=>letters().length===6)
  assert.ok(!bot().some(m=>m.body.text?.includes('№2')))
 })
 
@@ -995,4 +1028,31 @@ test('MAX · сроки, повтор после сбоя, отмена посл
  t.mock.timers.tick(24*hour)
  await inbox.remind()
  assert.equal(out.length,2)
+})
+
+test('MAX · голосовые ответы ограничены доверенными адресами, объёмом и длительностью',async t=>{
+ const {audioURL,transcribe,wav}=await import('./max-voice.mjs')
+ const oldPort=process.env.KIM_WHISPER_PORT,oldHosts=process.env.KIM_MAX_MEDIA_HOSTS
+ t.after(()=>{
+  if(oldPort===undefined)delete process.env.KIM_WHISPER_PORT
+  else process.env.KIM_WHISPER_PORT=oldPort
+  if(oldHosts===undefined)delete process.env.KIM_MAX_MEDIA_HOSTS
+  else process.env.KIM_MAX_MEDIA_HOSTS=oldHosts
+ })
+ process.env.KIM_MAX_MEDIA_HOSTS='cdn.example.test'
+ assert.equal(audioURL('https://cdn.example.test/a'),'https://cdn.example.test/a')
+ for(const url of ['http://media.max.ru/a','https://max.ru.example.test','https://127.0.0.1','https://user@max.ru','https://max.ru:999'])
+  assert.throws(()=>audioURL(url))
+ delete process.env.KIM_WHISPER_PORT
+ await assert.rejects(transcribe('https://max.ru/a'),/disabled/)
+ process.env.KIM_WHISPER_PORT='18765'
+ const mock=t.mock.method(globalThis,'fetch',async()=>new Response('x',{headers:{'Content-Length':'11000000'}}))
+ await assert.rejects(transcribe('https://max.ru/a'),/download/)
+ assert.equal(mock.mock.callCount(),1)
+ await assert.rejects(wav(Buffer.from('not audio')))
+ const header=Buffer.from('524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000','hex')
+ const bytes=181*32000
+ header.writeUInt32LE(36+bytes,4)
+ header.writeUInt32LE(bytes,40)
+ await assert.rejects(wav(Buffer.concat([header,Buffer.alloc(bytes)])))
 })

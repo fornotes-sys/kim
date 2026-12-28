@@ -1,3 +1,4 @@
+import {voicePort,transcribe} from './max-voice.mjs'
 import {maxInbox} from './max-inbox.mjs'
 import express from 'express'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
@@ -90,7 +91,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  }
  function view(){
   const cfg=config()
-  return {connected:!!cfg,name:cfg?.name,choices:choices(),bindings:(cfg?.bindings||[]).map(b=>({
+  return {voice:!!voicePort(),connected:!!cfg,name:cfg?.name,choices:choices(),bindings:(cfg?.bindings||[]).map(b=>({
    id:b.id,email:b.email,kinds:b.kinds,valid:authorized(b)})),
    failed:one("SELECT count(*) n FROM priest_alerts WHERE status='failed'").n,
    pending:one("SELECT count(*) n FROM priest_alerts WHERE status='pending'").n}
@@ -293,7 +294,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    inbox.refresh()
    buttons.push(...inbox.actions({id:source.id,kinds:[source.kind]},source.qid))
   }
-  const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.':
+  const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.'+(voicePort()?' Можно записать голосовой ответ.':''):
    'Для ответа перейдите к последней странице.'
   const heading='История №'+source.qid+' · '+q.topic+' · '+(page+1)+' из '+pages.length+' · МСК'
   const mid=await tell(cfg,uid,heading+'\n\n'+pages[page]+'\n\n'+hint,{buttons,quiet:true})
@@ -305,14 +306,51 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   permitHistory(target)
   for(const {text,to} of links)put('history:'+target.id+':'+text,{...target,historyPage:to},ttl)
  }
+ const recording=new Set()
+ const validVoice=(uid,notice)=>{
+  if(!notice||notice.uid!==uid||notice.archive||notice.until<=Date.now()||!binding(uid,notice.id,notice.kind))return false
+  const row=one('SELECT payload FROM questions WHERE id=?',notice.qid)
+  return row&&(open(row.payload).replies?.length||0)===notice.turn
+ }
+ async function review(cfg,uid,notice,body){
+  const pin=code().slice(0,12)
+  const ttl=Math.min(600000,notice.until-Date.now())
+  if(ttl<=0||!validVoice(uid,notice))return tell(cfg,uid,'Переписка изменилась. Откройте её заново.')
+  const key='draft:'+uid+':'+pin
+  put(key,{...notice,voice:true,body},ttl)
+  const preview='Вопрос №'+notice.qid+' · проверьте текст письма\n\n'+body+
+   '\n\nДля правки ответьте на это сообщение полным исправленным текстом или новой записью. Отправка только по кнопке в течение '+Math.ceil(ttl/60000)+' мин.'
+  try{
+   const mid=await tell(cfg,uid,preview,{quiet:true,buttons:['Отправить '+pin,'Отменить '+pin]})
+   put('review:'+uid+':'+mid,{pin},ttl)
+  }catch(err){remove(key);throw err}
+ }
+ async function dictate(cfg,uid,notice,audio,oldKey){
+  const say=text=>tell(cfg,uid,text,{quiet:true})
+  if(!validVoice(uid,notice))return say('Ответьте на последнее сообщение нужной переписки в личном чате.')
+  if(!voicePort())return say('Распознавание голоса отключено. Ответьте текстом.')
+  if(recording.has(uid)||recording.size>=2)return say('Распознавание занято. Повторите запись чуть позже.')
+  if(oldKey)remove(oldKey)
+  recording.add(uid)
+  try{
+   await say('Распознаю ответ на вопрос №'+notice.qid+'. Письмо пока не отправлено.')
+   const body=await transcribe(audio.payload?.url)
+   if(!binding(uid,notice.id,notice.kind))return
+   return await review(cfg,uid,notice,body)
+  }catch{
+   if(binding(uid,notice.id,notice.kind))return say('Не удалось подготовить текст. Ничего не отправлено. Повторите запись до 3 минут и 10 МБ или ответьте текстом.')
+  }finally{recording.delete(uid)}
+ }
  async function handle(cfg,message){
   const uid=String(message.sender?.user_id)
   const text=typeof message.body?.text==='string'?message.body.text.trim():''
+  const attachments=message.body?.attachments||[]
+  const audio=attachments.find(a=>a.type==='audio')
   const mid=message.body?.mid
-  if(message.link?.type==='forward'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||!mid||!text||lookup('seen:'+mid))return
+  if(message.link?.type==='forward'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||!mid||(!text&&!audio)||lookup('seen:'+mid))return
   put('seen:'+mid,{},24*hour)
   const say=(body,options)=>tell(cfg,uid,body,options)
-  if(text.startsWith('/link ')){
+  if(!audio&&text.startsWith('/link ')){
    const pin=text.slice(6).trim(),person=lookup('pair:'+pin)
    if(!person||lookup('active:'+person.email)?.pin!==pin||!authorized(person)||cfg.bindings.some(p=>p.uid===uid||p.email===person.email))return say('Код недействителен или привязка уже существует.')
    remove('pair:'+pin)
@@ -324,6 +362,27 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
   if(!person)return
   const quoted=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  const edit=message.link?.type==='reply'&&lookup('review:'+uid+':'+message.link.message?.mid)
+  const editKey=edit&&'draft:'+uid+':'+edit.pin
+  const previous=edit&&lookup(editKey)
+  if(edit&&!previous)return say('Черновик уже закрыт. Откройте вопрос заново.')
+  if(audio){
+   if(text||attachments.length!==1)return say('Отправьте одну запись без подписи в ответ на вопрос.')
+   return dictate(cfg,uid,previous||quoted,audio,editKey)
+  }
+  if(previous){
+   if(!validVoice(uid,previous))return say('Откройте актуальную переписку.')
+   if(attachments.some(a=>a.type!=='share')||text.length>3600)return say('Нужен полный текст до 3600 знаков. Предыдущий черновик остаётся активным.')
+   remove(editKey)
+   return review(cfg,uid,previous,text)
+  }
+  const cancel=text.match(/^Отменить ([a-f0-9]{12})$/i)
+  if(cancel){
+   const key='draft:'+uid+':'+cancel[1].toLowerCase()
+   if(!lookup(key)?.voice)return say('Черновик уже закрыт.')
+   remove(key)
+   return say('Черновик отменён. Письмо не отправлено.')
+  }
   if(message.link?.type!=='reply'){
    const response=inbox.command(cfg,person,text)
    if(response)return response
@@ -344,6 +403,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    const draft=lookup(key)
    if(!draft||!binding(uid,draft.id,draft.kind))return say('Подтверждение недействительно. Начните заново.')
    remove(key)
+   if(draft.voice&&!validVoice(uid,draft))return say('Переписка изменилась. Письмо не отправлено.')
    const result=await answer(draft,person.email)
    return say('Вопрос №'+draft.qid+'. '+result,{buttons:[historyLabel(draft.qid)]})
   }
