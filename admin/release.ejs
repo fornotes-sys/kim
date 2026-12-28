@@ -3,7 +3,7 @@
 <% if(!online&&!scheduled){ %>На сайте пока нет.<% } %>
 <% for(const [item,label,op] of [[online,'На сайте','withdraw'],[scheduled,'Запланировано','cancel']]){if(!item)continue %>
 <p><%=label%> · <a href="?id=<%=item.id%>&amp;version=<%=item.rev%>">Версия <%=item.rev%></a> · <%=new Date(item.due).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</p>
-<% if(op==='withdraw'){ %><a href="<%=item.path.startsWith('/')?item.path:'/'+item.path+(item.id.startsWith('day-')?'#gospel':'#material-'+item.id)%>" target="_blank" rel="noopener">Посмотреть на сайте ↗</a><% } %>
+<% if(op==='withdraw'){ %><a href="<%=publicPath(item)%>" target="_blank" rel="noopener">Посмотреть на сайте ↗</a><% } %>
 <% if(can('publishArticles')){ %>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=item.id%>"><input type="hidden" name="token" value="<%=item.token%>">
 <button name="op" value="<%=op%>"><%=op==='withdraw'?'Снять с сайта':'Отменить выпуск'%></button></form>

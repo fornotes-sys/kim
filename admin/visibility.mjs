@@ -1,0 +1,54 @@
+import {moscow,step,validDay} from './readings.mjs'
+const sources={'Яндекс':'search','Google':'search','ChatGPT':'ai','Алиса':'ai','Perplexity':'ai','Gemini':'ai','Copilot':'ai'}
+const domains={'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','perplexity.ai':'Perplexity','www.perplexity.ai':'Perplexity','gemini.google.com':'Gemini','copilot.microsoft.com':'Copilot','alice.yandex.ru':'Алиса','www.google.com':'Google','www.google.ru':'Google','yandex.ru':'Яндекс','ya.ru':'Яндекс'}
+const pagePattern=/^\/(?:[a-z]+\.html|(?:materials|treby|molitvy|pominovenie|prosveshchenie|vera)\/(?:[a-z0-9-]+\/)?)?$/
+export function visibility(db,check){
+ db.exec(`CREATE TABLE IF NOT EXISTS visibility(
+ day TEXT,source TEXT,page TEXT,kind TEXT,n INTEGER,k INTEGER,PRIMARY KEY(day,source,page,kind))`)
+ function record(req,res){
+  if(req.method!=='GET'||!pagePattern.test(req.path)||req.headers.dnt==='1'||req.headers['sec-gpc']==='1'||!req.headers.referer)return
+  let host
+  try{host=new URL(req.headers.referer).hostname}catch{return}
+  if(!Object.hasOwn(domains,host))return
+  const page=req.path==='/index.html'?'/':req.path
+  res.once('finish',()=>{
+   if(res.statusCode!==200||!res.getHeader('content-type')?.startsWith('text/html'))return
+   try{
+    db.prepare(`INSERT INTO visibility VALUES(?,?,?,'ref',1,0) ON CONFLICT(day,source,page,kind) DO UPDATE SET n=n+1`).run(moscow(),domains[host],page)
+   }catch{console.error('Не удалось учесть переход')}
+  })
+ }
+ function parse(raw){
+  check(typeof raw==='string'&&raw.trim().length>0,'Вставьте строки отчёта')
+  const seen=new Set()
+  const rows=raw.trim().split(/\r?\n/).map((line,i)=>{
+   const [day,source,page,v,w,...extra]=line.split(/[;\t]/).map(s=>s.trim())
+   const msg='Проверьте строку '+(i+1)+' и формат данных'
+   check(validDay(day)&&day<=moscow()&&Object.hasOwn(sources,source)&&pagePattern.test(page)&&page.length<180&&!extra.length,msg)
+   check(/^\d{1,9}$/.test(v)&&/^\d{1,9}$/.test(w)&&Number(w)<=Number(v),msg)
+   const kind=sources[source],path=page==='/index.html'?'/':page
+   const id=day+source+path
+   check(!seen.has(id),'Дублируется строка '+(i+1))
+   seen.add(id)
+   return {day,source,page:path,kind,n:Number(v),k:Number(w)}
+  })
+  check(rows.length<=500,'До 500 строк за один импорт')
+  return rows
+ }
+ function apply(rows){
+  const put=db.prepare('INSERT OR REPLACE INTO visibility VALUES(?,?,?,?,?,?)')
+  for(const a of rows)put.run(a.day,a.source,a.page,a.kind,a.n,a.k)
+ }
+ function view({period='28',end=moscow()}={}){
+  check(['7','28','90'].includes(period)&&validDay(end)&&end<=moscow(),'Проверьте период')
+  const start=step(end,1-Number(period)),previous=step(start,-Number(period))
+  const rows=db.prepare(`SELECT source,page,kind,day>=? AS recent,sum(n) AS n,sum(k) AS k,count(*) AS days
+   FROM visibility WHERE day BETWEEN ? AND ? GROUP BY source,page,kind,recent ORDER BY kind,source,page`).all(start,previous,end)
+  const summarize=(kind,recent)=>{
+   const values=rows.filter(x=>x.kind===kind&&x.recent===recent)
+   return values.length?values.reduce((a,x)=>({n:a.n+x.n,k:a.k+x.k}),{n:0,k:0}):null
+  }
+  return {start,end,period,previous,items:rows.filter(x=>x.recent),summary:['search','ai','ref'].map(kind=>({kind,current:summarize(kind,1),before:summarize(kind,0)}))}
+ }
+ return {parse,apply,view,record}
+}

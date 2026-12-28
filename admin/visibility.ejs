@@ -1,0 +1,25 @@
+<section class="visibility">
+<p>Показы и клики загружаются из отчётов. Цитирование означает, что при проверке ответа в нём нашли ссылку на эту страницу.</p>
+<form class="filter">
+<label>Дней<select name="period"><% for(const n of ['7','28','90']){ %><option <%=n===period?'selected':''%>><%=n%></option><% } %></select></label>
+<label>По дату включительно<input type="date" name="end" value="<%=end%>" required></label>
+<button>Показать</button></form>
+<p>С <%=start%> по <%=end%>. Сравнение с предыдущими <%=period%> днями, начиная с <%=previous%>.</p>
+<% const labels={search:'Поиск',ai:'Цитирования в ответах ИИ',ref:'Переходы по источнику'}
+const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' переходов':(kind==='search'?'Клики / показы ':'Ссылки / проверки ')+v.k+' / '+v.n+(v.n?' · '+(100*v.k/v.n).toFixed(1)+'%':'') %>
+<div class="v-cards"><% for(const s of summary){ %><section class="box"><h2><%=labels[s.kind]%></h2>
+<strong><%=describe(s.kind,s.current)%></strong><p>Ранее · <%=describe(s.kind,s.before)%></p></section><% } %></div>
+<p>Переходы — запросы страниц с известным источником. Они могут включать повторы. Браузер может скрыть источник. Отсутствие данных не означает нулевой спрос.</p>
+<p>Учёт переходов <%=metrics.active?'включён вместе со счётчиками':'выключен'%>. Для сравнения используйте периоды с одинаковым покрытием.</p>
+<% if(items.length){ %><h2>По страницам</h2>
+<% for(const r of items){ %><div class="v-line"><b><%=r.source%> · <%=labels[r.kind]%></b><span><%=r.page%></span><span><%=describe(r.kind,r)%> · дней с данными — <%=r.days%></span></div><% } } %>
+<% if(can('importVisibility')){ %>
+<details class="box" <%=preview?'open':''%>><summary>Загрузить сводку из таблицы</summary>
+<p>Одна строка на дату, источник и адрес. Разделитель — табуляция или точка с запятой. Вставляйте без заголовков. До 500 строк.</p>
+<p>Для Яндекс или Google укажите дату, источник, путь страницы, показы, клики. Для ChatGPT, Алиса, Perplexity, Gemini или Copilot — дату, источник, путь, число проверенных ответов, число ответов со ссылкой. Считайте каждый ответ один раз на страницу.</p>
+<p>Только числа и путь без параметров. Не добавляйте тексты вопросов и имена. Повторный импорт заменит данные за тот же день по тому же источнику и пути.</p>
+<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>">
+<textarea aria-label="Строки отчёта" name="raw" rows="6" required <%=preview?'readonly':''%> placeholder="ГГГГ-ММ-ДД;Google;/materials/;показы;клики"><%=raw%></textarea>
+<% if(preview){ %><p>Проверено строк — <%=preview.length%>. Данные ещё не записаны.</p><button name="op" value="import">Подтвердить замену</button> <a href="/admin/visibility">Отменить</a>
+<% }else{ %><button name="op" value="preview">Проверить строки</button><% } %></form></details><% } %>
+</section>

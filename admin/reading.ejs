@@ -2,10 +2,10 @@
 <div class="rg-date"><time datetime="<%=day%>"><%=label%></time> · Сейчас в Москве <span id="msk"><%=clock%></span></div>
 <% if(r){ %>
 <h2 id="gospel-title"><%=r.title%></h2>
-<p class="rg-label">Евангелие дня · <%=r.ref%></p>
-<div class="rg-links"><a class="btn btn--gold" href="<%=r.bible%>">Прочитать Евангелие →</a>
-<a href="<%=r.commentary%>">Толкование блаженного Феофилакта Болгарского</a></div>
-<% if(published){ %><div class="rg-note"><h3>О прочитанном</h3><%- published.html %><small><%=published.author%> · Проверка — <%=published.reviewer%></small></div><% } %>
+<p class="rg-label"><%=r.commentary?"Евангелие дня":"Чтение из Ветхого Завета"%> · <%=r.ref%></p>
+<div class="rg-links"><a class="btn btn--gold" href="<%=r.bible%>"><%=r.commentary?"Прочитать Евангелие":"Прочитать отрывок"%> →</a>
+<% if(r.commentary){ %><a href="<%=r.commentary%>">Толкование блаженного Феофилакта Болгарского</a><% } %></div>
+<% if(published){ %><div class="rg-note"><h3>О прочитанном</h3><%- published.audio %><div data-narration><%- published.html %></div><small><%=published.author%> · Проверка — <%=published.reviewer%></small></div><% } %>
 <p>Здесь выбран один отрывок. <a href="<%=r.source%>">Все чтения и святые дня на «Азбуке веры»</a></p>
 <% }else{ %><h2 id="gospel-title">Чтения на выбранную дату</h2><p>Откройте <a href="https://azbyka.ru/days/<%=day%>">церковный календарь на «Азбуке веры»</a>. Приходская подборка на этот день пока не готова.</p><% } %>
 <nav class="rg-links" aria-label="Выбор дня">

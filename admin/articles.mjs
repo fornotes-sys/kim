@@ -1,5 +1,6 @@
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {topicsFor,publicPath} from './topics.mjs'
 import {drafts,supply} from './readings.mjs'
 import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
@@ -8,17 +9,17 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
-const batch=id=>id.startsWith('day-')?'days':Number(id)>12?'second':'first'
+const batch=id=>id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
- return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,25).flatMap(line=>{
-  const [num,,title,path,type,next,,ws,query]=line.split('\t')
+ return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,51).flatMap(line=>{
+  const [num,,title,path,type,next,,ws,query,volume]=line.split('\t')
   const id=num.padStart(2,'0'),file=join(folder,'pilot',id+'.md')
   if(!existsSync(file))return []
   const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
   if(heading!=='## '+title)return []
-  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,body:lines.join('\n').trim(),author:'',answer:'',seo:title}]
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:lines.join('\n').trim(),author:'',answer:'',seo:title}]
  })
 }
 export function articles(db,check){
@@ -37,7 +38,8 @@ export function articles(db,check){
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
   const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
-  const result={batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+  missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
+  const result={topicsFor,publicPath,batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current

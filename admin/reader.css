@@ -1,0 +1,9 @@
+.km-reader,.km-topics{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 24px;font:16px/1.45 var(--font-body)}
+.km-reader button,.km-reader select,.km-topics a{cursor:pointer;padding:9px 16px;min-height:44px;background:var(--milk);color:#674918;border:1px solid #aa874980;border-radius:26px;font:inherit;text-decoration:none}
+.km-reader button[aria-pressed=true],.km-topics a[aria-current],.km-topics a:hover{background:#75521e;color:white}
+.km-large{font-size:clamp(25px,2.4vw,31px);line-height:1.68;color:#171410}
+.km-large h3{line-height:1.25}
+@media print{.km-reader,.km-topics{display:none!important}}
+.km-track{display:block;font:15px/1.5 var(--font-body);margin:18px 0}
+.km-track audio{display:block;width:100%;margin-top:6px}
+@media print{.km-track{display:none}}

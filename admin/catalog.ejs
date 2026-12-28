@@ -1,7 +1,12 @@
 <section class="km-story"><div class="km-kicker">Молитвы и ответы на вопросы</div>
 <h1>Материалы прихода</h1>
-<form class="km-find" action="/materials/" method="get">
-<input name="q" value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
+<nav class="km-topics" aria-label="Подборки"><a href="/materials/">Все темы</a>
+<% for(const t of choices){ %><a href="?topic=<%=t.key%>" <% if(t===topic){ %>aria-current="true"<% } %>><%=t.title%></a><% } %></nav>
+<% if(topic){ %><p><%=topic.hint%></p>
+<% if(['talk','home','local'].includes(topic.key)){ %><p><a href="tel:+79112758682">Позвонить в приход · +7 911 275-86-82</a></p><% } } %>
+<form class="km-find"  action="/materials/" method="get">
+<% if(topic){ %><input type="hidden" name="topic" value="<%=topic.key%>"><% } %>
+<input name="q"  value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
 <button class="btn btn--gold">Найти</button></form>
 <% if(q){ %><a href="/materials/">Сбросить поиск</a><% } %>
 <% if(!rows.length){ %><p>Попробуйте сократить запрос или <a href="/contacts.html#rector">задать вопрос священнику</a>.</p><% } %>
