@@ -2,7 +2,7 @@ import {load} from 'cheerio'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 export const docs=resolve(import.meta.dirname,'../docs')
-export const names={merch:'Мерч',events:'Фотогалерея',build:'Ход строительства',notes:'Записки',bank:'Т-Банк',metrics:'Метрики',backups:'Резервные копии'}
+export const names={merch:'Мерч',events:'Фотогалерея',build:'Ход строительства',notes:'Записки',log:'Журнал',contacts:'Подписчики',users:'Пользователи',routes:'Уведомления',bank:'Т-Банк',metrics:'Метрики',backups:'Резервные копии'}
 export const states=['Планируется','В работе','Завершено','Приостановлено']
 const source=page=>readFileSync(resolve(docs,page+'.html'),'utf8')
 export function seed(){
@@ -29,7 +29,7 @@ function tracking($,m){
  if(m.ya)$('head').append(`<script>window.ym=function(){(ym.a=ym.a||[]).push(arguments)};ym.l=Date.now();ym(${m.ya},'init',{webvisor:false,clickmap:false,trackLinks:true})</script><script async src="https://mc.yandex.ru/metrika/tag.js"></script>`)
  if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
 }
-export function renderPage(page,items,m,fund,ready){
+export function renderPage(page,items,m,fund,ready,newsletter){
  const original=source(page)
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
@@ -127,6 +127,16 @@ export function renderPage(page,items,m,fund,ready){
    $('p').filter((_,n)=>$(n).text().includes('Автоматической отправки нет')).text('По кнопке «Отправить в приход» просьба сохранится в приходе и будет переслана на его почту. Можно также распечатать её и передать лично.')
    $('#print-prayer').before('<button type="button" class="btn btn--gold" id="send-prayer">Отправить в приход</button>')
   }
+ }
+ if(newsletter){
+  dirty=true
+  const sourcePage=['index','prayer','merch','build','events'].includes(page)?page:'other'
+  $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости прихода</summary>
+   <form action="/subscribe" method="post" style="display:grid;gap:1rem;margin-top:1rem">
+   <input type="hidden" name="source" value="${sourcePage}">
+   <label>Электронная почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
+   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение новостей прихода по почте. Отписаться можно по ссылке в письме.</label>
+   <button class="btn btn--gold">Получить письмо для подтверждения</button></form></details>`)
  }
  if(m?.active){tracking($,m);dirty=true}
  return dirty?$.html():original

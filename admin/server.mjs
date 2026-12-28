@@ -1,4 +1,5 @@
 import {setup} from './mail.mjs'
+import {team} from './team.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import multer from 'multer'
@@ -67,11 +68,10 @@ function verify(name){
 function auto(){
  try{
   const latest=backupFiles()[0]
-  if(!latest||Date.now()-Number(latest.slice(0,13))>=86400000)snapshot()
- }catch{console.error('Не удалось создать резервную копию')}
+  if(!latest||Date.now()-Number(latest.slice(0,13))>=86400000){snapshot();staff.record('backup','Сервер')}
+ }catch{staff.record('alarm','Сервер');console.error('Не удалось создать резервную копию')}
 }
-auto()
-setInterval(auto,3600000).unref()
+
 const app=express(),sessions=new Map()
 app.disable('x-powered-by')
 app.set('views',import.meta.dirname)
@@ -94,41 +94,48 @@ admin.use((req,res,next)=>{
 })
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
-const mail=setup({env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+const mail=setup({record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
+auto()
+setInterval(auto,3600000).unref()
 admin.get('/login',(req,res)=>res.render('login',{recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
- if(!mail.valid(req.body?.password))return res.status(401).render('login',{recovery:mail.recovery,error:true})
+ const user=staff.login(req.body?.email??'',req.body?.password)
+ if(!user)return res.status(401).render('login',{recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
- sessions.set(id,{until:Date.now()+life,csrf:token()})
- res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,'/admin/merch')
+ staff.record('access',user.email)
+ sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
+ res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,user.role==='owner'?'/admin/merch':'/admin/log')
 })
-admin.use((req,res,next)=>req.user?next():res.redirect(303,'/admin/login'))
-admin.get('/',(req,res)=>res.redirect('/admin/merch'))
+admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,'/admin/login'))
+admin.get('/',(req,res)=>res.redirect(req.user.role==='owner'?'/admin/merch':'/admin/log'))
 admin.post('/exit',(req,res)=>{
  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
 })
 admin.get('/:section',(req,res)=>{
- const section=req.params.section
+ const section=req.params.section,names=staff.allowed(req.user)
  if(!Object.hasOwn(names,section))return res.sendStatus(404)
  const items=list().filter(i=>i.section===section)
  const edit=items.find(i=>i.id===req.query.edit)
  const bank=get('bank')
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
- res.render('panel',{notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
+ res.render('panel',{...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice
 })
 admin.post('/:section',upload,async(req,res)=>{
  const s=req.params.section,b=req.body
- if(!Object.hasOwn(names,s)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
+ if(!staff.current(req.user)||!Object.hasOwn(staff.allowed(req.user),s)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
  let message='Изменения сохранены'
  const field=(k,n=180)=>{const v=b[k]??'';check(typeof v==='string'&&v.length<=n);return v.trim()}
  const amount=k=>{const v=field(k,12);check(/^\d{1,12}$/.test(v),'Укажите сумму в целых рублях');return Number(v)}
- if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
+ if(['users','routes','contacts'].includes(s))staff.update(s,b)
+ else if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
   const name=snapshot()
   message='Новая копия. '+verify(name)
  }else if(s==='metrics'){
@@ -185,6 +192,9 @@ admin.post('/:section',upload,async(req,res)=>{
   })
   message=item.published?'Опубликовано на серверной версии сайта':'Сохранено в черновиках. На сайте не отображается.'
  }
+ if(['merch','events','build'].includes(s))staff.record('content',req.user.email)
+ if(['bank','metrics'].includes(s))staff.record('settings',req.user.email)
+ if(s==='backups')staff.record(message.includes('Исправна')?'backup':'alarm',req.user.email)
  req.user.notice=message
  res.redirect(303,'/admin/'+s)
 })
@@ -196,6 +206,7 @@ app.get('/media/:id',(req,res)=>{
  res.type('webp').send(Buffer.from(row.data))
 })
 admin.get('/image/:id',(req,res)=>{
+ if(!staff.allowed(req.user).merch)return res.sendStatus(403)
  const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))
@@ -205,7 +216,7 @@ app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
  const page=req.params[0]||'index'
  if(!fs.existsSync(join(docs,page+'.html')))return res.sendStatus(404)
- res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund'),mail.ready))
+ res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund'),mail.ready,mail.enabled))
 })
 app.use((err,req,res,next)=>{
  const known=err instanceof Invalid||err instanceof multer.MulterError

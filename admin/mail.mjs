@@ -3,7 +3,7 @@ import {scryptSync,randomBytes,timingSafeEqual} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
 import express from 'express'
 
-export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt}){
+export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt,record}){
  const {SMTP_HOST:host,SMTP_USER:user,SMTP_PASS:pass,SMTP_FROM:from,KIM_RECOVERY_TO:owner,KIM_NOTES_TO:parish}=env
  const port=Number(env.SMTP_PORT||465)
  const address=s=>typeof s==='string'&&/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(s)
@@ -55,6 +55,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
      await send(parish,'КиМ · Записка № '+n.id.slice(0,8),kinds[n.kind]+'\n\n'+decrypt(n.body))
     }catch{
      run('UPDATE notes SET state=?,attempts=attempts+1,due=? WHERE id=?',n.attempts>=4?'failed':'pending',Date.now()+60000*2**n.attempts,n.id)
+     if(n.attempts===4)record('failed')
      continue
     }
     run("UPDATE notes SET state='sent' WHERE id=?",n.id)
@@ -75,10 +76,11 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
   const lines=text.split('\n').map(l=>l.trim()).filter(Boolean)
   if(kind!=='request'&&(lines.length>25||lines.some(l=>!/^([А-Яа-яЁё][А-Яа-яЁё -]{0,39})$/.test(l))))return res.sendStatus(400)
   run("INSERT INTO notes VALUES(?,?,?,?,'pending',0,0)",token(),Date.now(),kind,encrypt(lines.join('\n')))
+  record('note')
   res.sendStatus(202)
   flush()
  })
  const retry=id=>run("UPDATE notes SET state='pending',attempts=0,due=0 WHERE id=? AND state='failed'",id).changes&&flush()
  const inbox=()=>db.prepare("SELECT * FROM notes ORDER BY state='sent',created DESC").all().map(n=>({...n,title:kinds[n.kind],body:decrypt(n.body)}))
- return {ready,recovery,valid,inbox,retry}
+ return {enabled:!!smtp,notify:async(...a)=>{if(!smtp)throw Error();return send(...a)},ready,recovery,valid,inbox,retry}
 }

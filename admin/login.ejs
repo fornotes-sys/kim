@@ -1,4 +1,4 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход · КиМ</title><link rel="stylesheet" href="/admin/panel.css">
 <body class="login"><main><img src="/assets/img/emblem-small.webp" alt="" width="68"><small>Кирилл и Мефодий</small><h1>Панель прихода</h1>
-<form method="post" action="/admin/login"><label>Пароль<input required type="password" name="password" autocomplete="current-password"></label>
-<% if(error){ %><p role="alert">Пароль не подошёл.</p><% } %><button>Войти</button></form><% if(recovery){ %><form method="post" action="/admin/forgot"><button class="forgot">Забыли пароль? Получить ссылку</button></form><% } %></main></body></html>
+<form method="post" action="/admin/login"><label>Почта сотрудника<input name="email" type="email" autocomplete="username" placeholder="Владелец оставляет пустым"></label><label>Пароль<input required type="password" name="password" autocomplete="current-password"></label>
+<% if(error){ %><p role="alert">Пароль не подошёл.</p><% } %><button>Войти</button></form><% if(recovery){ %><form method="post" action="/admin/forgot"><button class="forgot">Восстановить доступ владельца</button></form><% } %></main></body></html>

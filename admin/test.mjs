@@ -80,6 +80,46 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(login.status,303)
  cookie=login.headers.get('set-cookie').split(';')[0]
  csrf=load(await read('/admin/notes'))('[name=csrf]').val()
+ for(const section of ['users','log','routes','contacts'])await read('/admin/'+section)
+ const ownerCookie=cookie,ownerCsrf=csrf
+ const email='observer@example.test',pw=randomBytes(18).toString('hex')
+ assert.equal((await post('users',{email,password:pw,role:'watch'})).status,303)
+ assert.equal((await post('routes',{note:email+', manager@example.test'})).status,303)
+ assert.equal((await note('repose','Иоанна')).status,202)
+ const letters=()=>fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
+ const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
+ assert.equal(alerts.length,2)
+ assert.ok(alerts.every(m=>!m.text.includes('Иоанна')))
+ const signin=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
+ const observer=signin.headers.get('set-cookie').split(';')[0]
+ cookie=observer
+ const activity=await read('/admin/log')
+ assert.match(activity,/Новая записка/)
+ csrf=load(activity)('[name=csrf]').val()
+ for(const page of ['bank','notes','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ assert.equal((await post('users',{email,role:'editor'})).status,403)
+ cookie=ownerCookie;csrf=ownerCsrf
+ await post('users',{email,action:'remove'})
+ cookie=observer
+ assert.equal((await call('/admin/log')).status,303)
+ cookie=ownerCookie
+ assert.match(await read('/'),/Подписаться на новости/)
+ const subscriber='reader@example.test'
+ const sub=new URLSearchParams({email:subscriber,source:'merch'})
+ await call('/subscribe',sub)
+ assert.ok(!letters().some(m=>m.to===subscriber))
+ sub.set('consent','yes')
+ await call('/subscribe',sub)
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ await read(confirm)
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ await call(confirm,new URLSearchParams())
+ const csv=await read('/admin/contacts.csv')
+ assert.ok(csv.includes(subscriber))
+ assert.ok((await read('/admin/contacts')).includes(subscriber))
+ await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
 })

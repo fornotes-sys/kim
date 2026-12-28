@@ -11,6 +11,14 @@ function connectNote(button,status,kind,content,clear){
    if(result.status===202){
     status.textContent='Записка принята приходом.'
     if(content()===text)clear()
+    const subscription=document.querySelector('#newsletter')
+    if(subscription){
+     const link=document.createElement('a')
+     link.href='#newsletter'
+     link.textContent='Подписаться на новости прихода'
+     link.addEventListener('click',()=>{subscription.open=true})
+     status.append(' ',link)
+    }
    }else status.textContent=result.status===400?'Проверьте текст. До 25 имён, по одному на строке, кириллицей.':result.status===429?'Слишком много запросов. Повторите через 15 минут.':'Отправка недоступна. Попробуйте позже.'
   }catch{status.textContent='Не удалось подтвердить приём. Проверьте соединение.'}
   finally{button.disabled=false}
