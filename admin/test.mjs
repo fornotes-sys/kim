@@ -1,0 +1,155 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import fs from 'node:fs'
+import {tmpdir} from 'node:os'
+import {randomBytes} from 'node:crypto'
+import {load} from 'cheerio'
+
+test('Панель, публикация и проверка копии',async t=>{
+ const dir=fs.mkdtempSync(tmpdir()+'/kim-'),password=randomBytes(20).toString('hex')
+ const base='http://127.0.0.1:32178'
+ const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{env:{...process.env,
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
+ await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
+ let cookie='',csrf=''
+ const call=(path,body,origin=base)=>fetch(base+path,{headers:{cookie,origin},redirect:'manual',method:body?'POST':'GET',body})
+ const post=(s,fields,origin)=>call('/admin/'+s,new URLSearchParams({csrf,...fields}),origin)
+ const read=async path=>{const r=await call(path);assert.equal(r.status,200,path);return r.text()}
+ assert.equal((await call('/admin/events')).status,303)
+ assert.equal((await post('login',{password},'https://example.org')).status,403)
+ cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
+ assert.equal((await post('metrics',{})).status,403)
+ csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ for(const s of ['merch','events','build','bank','metrics','backups'])await read('/admin/'+s)
+ const before=await read('/events.html')
+ const f=new FormData()
+ f.set('csrf',csrf);f.set('title','Тест <script>');f.set('photo',new Blob([fs.readFileSync('../docs/assets/img/emblem-small.webp')]),'photo.webp')
+ assert.equal((await call('/admin/events',f)).status,303)
+ assert.equal(await read('/events.html'),before)
+ const row=load(await read('/admin/events'))('a.row').first()
+ const id=row.attr('href').split('=')[1],image=row.find('img').attr('src').replace('/admin/image/','/media/')
+ assert.equal((await call(image)).status,404)
+ const fields={id,rev:2,title:'Тест <script>',action:'publish'}
+ assert.equal((await post('events',fields)).status,303)
+ assert.equal((await post('events',fields)).status,400)
+ assert.match(await read('/events.html'),/Тест &lt;script&gt;/)
+ assert.equal((await call(image)).status,200)
+ for(const [section,id] of [['merch','product0'],['build','temporary']]){
+  assert.equal((await post(section,{id,rev:1,title:'Проверяем',action:'publish'})).status,303)
+  assert.match(await read('/'+section+'.html'),/Проверяем/)
+ }
+ await post('build',{action:'fund',goal:200,raised:100})
+ assert.match(await read('/'),/50%/)
+ assert.equal((await post('metrics',{ga:'<script>'})).status,400)
+ await post('metrics',{active:'on',ya:'123456789'})
+ assert.match(await read('/'),/ym\(123456789/)
+ const secret=randomBytes(24).toString('hex')
+ assert.equal((await post('bank',{terminal:'example',mode:'test',secret})).status,303)
+ assert.ok(!(await read('/admin/bank')).includes(secret))
+ await post('backups',{})
+ assert.match(await read('/admin/backups'),/Исправна/)
+ const path=dir+'/backups/'+fs.readdirSync(dir+'/backups').filter(x=>x.endsWith('.sqlite')).sort().at(-1)
+ assert.ok(!fs.readFileSync(path).includes(secret))
+ fs.appendFileSync(path,'!')
+ assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
+ assert.match(await read('/'),/Подать записку/)
+ assert.match(await read('/prayer.html'),/Отправить в приход/)
+ const note=(kind,text)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text})})
+ assert.equal((await note('health','Марии\n'.repeat(26))).status,400)
+ assert.equal((await note('health','Марии')).status,202)
+ assert.equal((await note('request','Сбой <script>')).status,202)
+ const inbox=await read('/admin/notes')
+ assert.match(inbox,/Принято почтовым сервером/)
+ assert.match(inbox,/В очереди/)
+ assert.match(inbox,/Сбой &lt;script&gt;/)
+ await post('forgot',{})
+ const messages=fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
+ assert.equal(messages[0].to,'parish@example.test')
+ assert.match(messages[0].text,/О здравии\n\nМарии/)
+ assert.equal(messages.at(-1).to,'admin@example.test')
+ const code=messages.at(-1).text.split('#')[1],repeat=randomBytes(20).toString('hex')
+ const reset={code,password:repeat,repeat}
+ assert.equal((await post('reset',reset)).status,303)
+ assert.equal((await call('/admin/notes')).status,303)
+ assert.equal((await post('reset',reset)).status,400)
+ assert.equal((await post('login',{password})).status,401)
+ const login=await post('login',{password:repeat})
+ assert.equal(login.status,303)
+ cookie=login.headers.get('set-cookie').split(';')[0]
+ csrf=load(await read('/admin/notes'))('[name=csrf]').val()
+ for(const section of ['users','log','routes','contacts'])await read('/admin/'+section)
+ const ownerCookie=cookie,ownerCsrf=csrf
+ const email='observer@example.test',pw=randomBytes(18).toString('hex')
+ assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
+ assert.equal((await post('routes',{note:email+', manager@example.test'})).status,303)
+ assert.equal((await note('repose','Иоанна')).status,202)
+ const letters=()=>fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
+ const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
+ assert.equal(alerts.length,2)
+ assert.ok(alerts.every(m=>!m.text.includes('Иоанна')))
+ const signin=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
+ const observer=signin.headers.get('set-cookie').split(';')[0]
+ cookie=observer
+ const activity=await read('/admin/log')
+ assert.match(activity,/Новая записка/)
+ csrf=load(activity)('[name=csrf]').val()
+ for(const page of ['bank','notes','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ assert.equal((await post('users',{email,role:'admin'})).status,403)
+ cookie=ownerCookie;csrf=ownerCsrf
+ const loginStaff=async()=>{
+  const result=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
+  cookie=result.headers.get('set-cookie').split(';')[0]
+  return result.headers.get('location')
+ }
+ const rights=new URLSearchParams({csrf,email,role:'staff'})
+ for(const k of ['merch','editEvents','fund','contacts','checkBank','users'])rights.append('rights',k)
+ assert.equal((await call('/admin/users',rights)).status,303)
+ cookie=observer
+ assert.equal((await call('/admin/log')).status,303)
+ assert.equal(await loginStaff(),'/admin/merch')
+ const page=await read('/admin/merch')
+ csrf=load(page)('[name=csrf]').val()
+ assert.ok(!page.includes('?edit='))
+ assert.equal((await call('/admin/merch?edit=new')).status,403)
+ await read('/admin/events?edit=new')
+ await read('/admin/contacts')
+ assert.equal((await call('/admin/contacts.csv')).status,403)
+ assert.equal((await call('/admin/users')).status,404)
+ for(const s of ['merch','bank','contacts','build','users'])assert.equal((await post(s,{})).status,403)
+ assert.equal((await post('build',{action:'fund',goal:200,raised:30})).status,303)
+ cookie=ownerCookie;csrf=ownerCsrf
+ assert.equal((await post('users',{email,role:'admin'})).status,303)
+ await loginStaff()
+ await read('/admin/users')
+ await read('/admin/contacts.csv')
+ const extraAdmin=cookie
+ cookie=ownerCookie
+ await post('users',{email,action:'remove'})
+ cookie=extraAdmin
+ assert.equal((await call('/admin/contacts.csv')).status,403)
+ cookie=observer
+ assert.equal((await call('/admin/log')).status,303)
+ cookie=ownerCookie
+ assert.match(await read('/'),/Подписаться на новости/)
+ const subscriber='reader@example.test'
+ const sub=new URLSearchParams({email:subscriber,source:'merch'})
+ await call('/subscribe',sub)
+ assert.ok(!letters().some(m=>m.to===subscriber))
+ sub.set('consent','yes')
+ await call('/subscribe',sub)
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ await read(confirm)
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ await call(confirm,new URLSearchParams())
+ const csv=await read('/admin/contacts.csv')
+ assert.ok(csv.includes(subscriber))
+ assert.ok((await read('/admin/contacts')).includes(subscriber))
+ await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
+ assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ await post('exit',{})
+ assert.equal((await call('/admin/bank')).status,303)
+})

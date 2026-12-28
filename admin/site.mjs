@@ -1,0 +1,143 @@
+import {load} from 'cheerio'
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+export const docs=resolve(import.meta.dirname,'../docs')
+export const names={merch:'Мерч',events:'Фотогалерея',build:'Ход строительства',notes:'Записки',log:'Журнал',contacts:'Подписчики',users:'Пользователи',routes:'Уведомления',bank:'Т-Банк',metrics:'Метрики',backups:'Резервные копии'}
+export const states=['Планируется','В работе','Завершено','Приостановлено']
+const source=page=>readFileSync(resolve(docs,page+'.html'),'utf8')
+export function seed(){
+ const rows=[]
+ for(const section of ['merch','events','build']){
+  const $=load(source(section))
+  const selector={merch:'.slides figure,#shopper,.reading:has(.sheet)',events:'.ev-story',build:'.entries details'}[section]
+  $(selector).each((i,node)=>{
+   const el=$(node), img=el.find('img').first()
+   rows.push({section,id:el.attr('id')||'product'+i,title:el.find('h2,summary').first().text(),
+    body:el.find('p').map((_,p)=>$(p).text()).get().join('\n'),image:img.attr('src')||'',alt:img.attr('alt')||'',
+    status:'',price:'',date:'',position:(i+1)*10,published:true,rev:1})
+  })
+ }
+ return rows
+}
+function fill($,el,r){
+ el.find('h2,summary').first().text(r.title)
+ el.find('p').first().text([r.date,r.status,r.body].filter(Boolean).join(' · '))
+ if(r.image)el.find('img').first().attr({src:r.image,alt:r.alt||r.title}).removeAttr('width height')
+}
+function tracking($,m){
+ if(!m?.active)return
+ if(m.ya)$('head').append(`<script>window.ym=function(){(ym.a=ym.a||[]).push(arguments)};ym.l=Date.now();ym(${m.ya},'init',{webvisor:false,clickmap:false,trackLinks:true})</script><script async src="https://mc.yandex.ru/metrika/tag.js"></script>`)
+ if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
+}
+export function renderPage(page,items,m,fund,ready,newsletter){
+ const original=source(page)
+ const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
+ const list=s=>items.filter(r=>r.section===s&&r.published)
+ const $=load(original)
+ let dirty=false
+ if(changed('events')&&['events','index'].includes(page)){
+  dirty=true
+  const rows=list('events')
+  if(page==='events'){
+   const sample=$('.ev-story').first().clone()
+   $('.ev-pair').remove()
+   let pair
+   rows.forEach((r,i)=>{
+    if(i%2===0)pair=$('<div class="ev-pair">').appendTo('.ev')
+    const card=sample.clone().attr({id:r.id,href:r.image})
+    fill($,card,r)
+    pair.append(card)
+   })
+   if(!rows.length)$('.ev').append('<p>Фотографии готовятся к публикации.</p>')
+  }else $('.event-tile').each((i,n)=>{
+    const r=rows[i],el=$(n)
+    if(!r)return el.remove()
+    el.find('a').attr('href','events.html#'+r.id).text(r.title)
+    el.find('img').attr({src:r.image,alt:r.alt||r.title})
+  })
+ }
+ if(changed('merch')&&page==='merch'){
+  dirty=true
+  const sample=$('.reading:has(.sheet)').first().clone()
+  $('.service-title p').text('Коллекция прихода. Наличие и условия получения уточняйте в приходе.')
+  const cards=$('.slides figure').first().clone()
+  $('.slides').empty()
+  $('#shopper,.reading:has(.sheet)').remove()
+  let count=0
+  for(const r of list('merch')){
+   const isCard=/^product[012]$/.test(r.id)
+   const el=(isCard?cards:sample).clone().attr('id',r.id)
+   fill($,el,r)
+   if(r.price)el.find('h2').first().after($('<p>').text(r.price+' ₽'))
+   if(isCard){$('.slides').append(el);count++}
+   else{
+    if(r.id==='shopper'&&r.image.startsWith('assets/'))el.find('img').wrap('<div class="shopper-prints">').after('<img loading="lazy" src="assets/img/merch/shopper-motto.jpg" alt="Оборот шопера">')
+    $('.path-next').before(el)
+   }
+  }
+  if(!count)$('[data-gallery]').remove()
+ }
+ if(page==='index'&&changed('merch')){
+  const bag=list('merch').find(r=>r.id==='shopper')
+  if(!bag){$('#merch .mx-item').remove();$('#merch-title').text('Коллекция прихода');$('#merch .text').text('Рассмотрите предметы с символикой прихода.')}
+  else if(bag.rev>1){
+   $('#merch-title').text(bag.title);$('#merch .text').text(bag.body)
+   if(bag.image.startsWith('/media/'))$('#merch .mx-item').removeAttr('data-mx-bag').empty().append($('<img loading="lazy" style="max-width:100%;max-height:350px;object-fit:contain">').attr({src:bag.image,alt:bag.alt||bag.title}))
+  }
+  dirty=true
+ }
+ if(changed('build')&&['build','index'].includes(page)){
+  dirty=true
+  const stages=list('build'),container=$(page==='index'?'.stages__list':'.entries.numbered')
+  const template=container.find('details').first().clone()
+  const originals=new Map(container.find('details').get().map(n=>[n.attribs.id,$(n).clone()]))
+  container.empty()
+  stages.forEach((r,i)=>{
+   const label=[r.title,r.status].filter(Boolean).join(' · ')
+   if(page==='index'){
+    const li=$('<li><b></b><span><a class="path-link"></a></span></li>')
+    li.find('b').text(i+1);li.find('a').attr('href','build.html#'+r.id).text(label);container.append(li)
+   }else{
+    const el=originals.get(r.id)||template.clone()
+    if(!originals.has(r.id))el.find('a').remove()
+    el.attr('id',r.id).removeAttr('open')
+    if(!i)el.attr('open','')
+    el.find('summary').text(label);el.find('p').first().text([r.date,r.body].filter(Boolean).join(' · '))
+    if(r.image)el.append($('<img loading="lazy" style="max-width:100%">').attr({src:r.image,alt:r.alt||r.title}))
+    container.append(el)
+   }
+  })
+  $('.stages__head p').text('Выберите этап, чтобы узнать подробности.')
+ }
+ if(fund?.goal&&['index','build'].includes(page)){
+  dirty=true
+  const percent=Math.min(100,Math.round(100*fund.raised/fund.goal))
+  const text='Собрано '+fund.raised.toLocaleString('ru-RU')+' ₽ из '+fund.goal.toLocaleString('ru-RU')+' ₽'
+  $('[data-fund-pct]').text(percent+'%');$('.progress-bar').attr('aria-valuenow',percent)
+  $('[data-fund-fill]').attr('style','width:'+percent+'%')
+  $('[data-fund-sums],#reports div:first-of-type p').text(text)
+ }
+ if(ready&&['prayer','index'].includes(page)){
+  dirty=true
+  $('body').append('<script defer src="/notes.js"></script>')
+  if(page==='index'){
+   $('.text').filter((_,n)=>$(n).text().includes('Онлайн-приём пока закрыт')).each((_,n)=>$(n).text($(n).text().replace('Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт.','Записка сохранится в приходе и будет переслана на почту прихода.')))
+   $('[data-note-form] [type=submit]').text('Подать записку')
+  }else{
+   $('p').filter((_,n)=>$(n).text().includes('Автоматической отправки нет')).text('По кнопке «Отправить в приход» просьба сохранится в приходе и будет переслана на его почту. Можно также распечатать её и передать лично.')
+   $('#print-prayer').before('<button type="button" class="btn btn--gold" id="send-prayer">Отправить в приход</button>')
+  }
+ }
+ if(newsletter){
+  dirty=true
+  const sourcePage=['index','prayer','merch','build','events'].includes(page)?page:'other'
+  $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости прихода</summary>
+   <form action="/subscribe" method="post" style="display:grid;gap:1rem;margin-top:1rem">
+   <input type="hidden" name="source" value="${sourcePage}">
+   <label>Электронная почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
+   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение новостей прихода по почте. Отписаться можно по ссылке в письме.</label>
+   <button class="btn btn--gold">Получить письмо для подтверждения</button></form></details>`)
+ }
+ if(m?.active){tracking($,m);dirty=true}
+ return dirty?$.html():original
+}

@@ -1,0 +1,228 @@
+import {setup} from './mail.mjs'
+import {team} from './team.mjs'
+import express from 'express'
+import {rateLimit} from 'express-rate-limit'
+import multer from 'multer'
+import sharp from 'sharp'
+import {DatabaseSync} from 'node:sqlite'
+import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
+import {resolve,join} from 'node:path'
+import fs from 'node:fs'
+import {docs,seed,names,states,renderPage} from './site.mjs'
+
+const env=process.env, port=Number(env.PORT||3010)
+const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
+const key=Buffer.from(env.KIM_KEY||'','hex')
+if(!/^[a-f0-9]{64}$/i.test(env.KIM_KEY||'')||!env.KIM_PASSWORD||env.KIM_PASSWORD.length<16||env.KIM_PASSWORD.length>256)throw Error('Нужны KIM_KEY и KIM_PASSWORD')
+if(new URL(origin).origin!==origin||(!origin.startsWith('https://')&&origin!=='http://127.0.0.1:'+port))throw Error('Укажите HTTPS-адрес без пути')
+process.umask(0o077)
+const home=resolve(env.KIM_DATA||join(import.meta.dirname,'data')), copies=join(home,'backups')
+if(home.startsWith(docs))throw Error('Храните данные вне docs')
+fs.mkdirSync(copies,{recursive:true})
+const db=new DatabaseSync(join(home,'kim.sqlite'))
+db.exec('PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,doc TEXT NOT NULL);CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,data BLOB NOT NULL)')
+const put=r=>db.prepare('INSERT OR REPLACE INTO items VALUES(?,?)').run(r.id,JSON.stringify(r))
+const list=()=>db.prepare('SELECT doc FROM items').all().map(row=>JSON.parse(row.doc)).sort((a,b)=>a.position-b.position)
+const get=k=>JSON.parse(db.prepare('SELECT v FROM settings WHERE k=?').get(k)?.v||'{}')
+const save=(k,v)=>db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k,JSON.stringify(v))
+function transaction(work){
+ db.exec('BEGIN IMMEDIATE')
+ try{work();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+}
+if(!get('init').done)transaction(()=>{seed().forEach(put);save('init',{done:true})})
+function encrypt(value){
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv)
+ return Buffer.concat([iv,c.update(value,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
+}
+function decrypt(value){
+ const b=Buffer.from(value,'base64'),c=createDecipheriv('aes-256-gcm',key,b.subarray(0,12))
+ c.setAuthTag(b.subarray(-16))
+ return Buffer.concat([c.update(b.subarray(12,-16)),c.final()]).toString()
+}
+const hash=v=>createHash('sha256').update(v).digest('hex')
+const backupFiles=()=>fs.readdirSync(copies).filter(n=>/^\d{13}\.sqlite$/.test(n)).sort().reverse()
+function snapshot(){
+ const name=Date.now()+'.sqlite',file=join(copies,name)
+ db.prepare('VACUUM INTO ?').run(file+'.tmp')
+ fs.writeFileSync(file+'.sha256',hash(fs.readFileSync(file+'.tmp')))
+ fs.renameSync(file+'.tmp',file)
+ return name
+}
+function verify(name){
+ let copy
+ try{
+  const path=join(copies,name)
+  if(hash(fs.readFileSync(path))!==fs.readFileSync(path+'.sha256','utf8'))return 'Контрольная сумма не совпала'
+  copy=new DatabaseSync(path,{readOnly:true})
+  if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')return 'Ошибка SQLite'
+  const bank=JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='bank'").get()?.v||'{}')
+  if(bank.secret)decrypt(bank.secret)
+  const rows=copy.prepare('SELECT doc FROM items').all()
+  for(const row of rows){
+   const image=JSON.parse(row.doc).image
+   if(image.startsWith('/media/')&&!copy.prepare('SELECT 1 FROM media WHERE id=?').get(image.slice(7)))return 'Нет фотографии'
+  }
+  return 'Исправна · записей '+rows.length
+ }catch{return 'Ошибка проверки файла или ключа'}finally{copy?.close()}
+}
+function auto(){
+ try{
+  const latest=backupFiles()[0]
+  if(!latest||Date.now()-Number(latest.slice(0,13))>=86400000){snapshot();staff.record('backup','Сервер')}
+ }catch{staff.record('alarm','Сервер');console.error('Не удалось создать резервную копию')}
+}
+
+const app=express(),sessions=new Map()
+app.disable('x-powered-by')
+app.set('views',import.meta.dirname)
+app.set('view engine','ejs')
+const upload=multer({limits:{files:1,fileSize:8*1024*1024,fields:18,fieldSize:20000}}).single('photo')
+class Invalid extends Error{}
+function check(condition,message='Проверьте заполнение полей'){if(!condition)throw new Invalid(message)}
+const token=()=>randomBytes(32).toString('hex')
+const cookie='kim_session'
+const opts={httpOnly:true,sameSite:'strict',secure:origin.startsWith('https:'),path:'/admin'}
+const admin=express.Router()
+app.use('/admin',admin)
+admin.use((req,res,next)=>{
+ res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'})
+ if(req.method==='POST'&&req.get('origin')!==origin)return res.sendStatus(403)
+ req.sid=req.headers.cookie?.match(/(?:^|; *)kim_session=([a-f0-9]{64})/)?.[1]
+ const session=sessions.get(req.sid)
+ req.user=session?.until>Date.now()?session:null
+ next()
+})
+admin.use(express.urlencoded({extended:false,limit:'32kb'}))
+admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
+const mail=setup({record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
+auto()
+setInterval(auto,3600000).unref()
+admin.get('/login',(req,res)=>res.render('login',{recovery:mail.recovery,error:false}))
+admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
+ const user=staff.login(req.body?.email??'',req.body?.password)
+ if(!user)return res.status(401).render('login',{recovery:mail.recovery,error:true})
+ for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
+ const id=token(),life=8*3600000
+ staff.record('access',user.email)
+ sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
+ res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,staff.home(user))
+})
+admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,'/admin/login'))
+admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
+admin.post('/exit',(req,res)=>{
+ if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
+})
+admin.get('/:section',(req,res)=>{
+ const section=req.params.section,names=staff.allowed(req.user)
+ if(!Object.hasOwn(names,section))return res.sendStatus(404)
+ if(req.query.edit!==undefined&&!staff.writable(req.user,section))return res.sendStatus(403)
+ const items=list().filter(i=>i.section===section)
+ const edit=items.find(i=>i.id===req.query.edit)
+ const bank=get('bank')
+ const files=section==='backups'?backupFiles():[]
+ const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
+ if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
+ res.render('panel',{...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
+ stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
+ delete req.user.notice
+})
+admin.post('/:section',upload,async(req,res)=>{
+ const s=req.params.section,b=req.body
+ if(!staff.current(req.user)||!staff.writable(req.user,s,b?.action)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
+ let message='Изменения сохранены'
+ const field=(k,n=180)=>{const v=b[k]??'';check(typeof v==='string'&&v.length<=n);return v.trim()}
+ const amount=k=>{const v=field(k,12);check(/^\d{1,12}$/.test(v),'Укажите сумму в целых рублях');return Number(v)}
+ if(['users','routes','contacts'].includes(s))staff.update(s,b,req.user)
+ else if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
+  const name=snapshot()
+  message='Новая копия. '+verify(name)
+ }else if(s==='metrics'){
+  const ya=field('ya'),ga=field('ga').toUpperCase(),active=b.active==='on'
+  check(!ya||/^[1-9]\d{3,11}$/.test(ya),'Нужен числовой номер счётчика')
+  check(!ga||/^G-[A-Z0-9]{5,20}$/.test(ga),'Нужен идентификатор G-…')
+  check(!active||ya||ga,'Добавьте хотя бы один счётчик')
+  save(s,{ya,ga,active})
+ }else if(s==='bank'){
+  const prev=get(s)
+  if(b.action==='clear'){save(s,{});message='Реквизиты удалены из текущей базы'}
+  else if(b.action==='check'){
+   const PaymentId=field('payment',30),TerminalKey=prev.terminal
+   check(prev.secret&&/^\d+$/.test(PaymentId),'Введите идентификатор существующего платежа')
+   try{
+    const Token=hash(decrypt(prev.secret)+PaymentId+TerminalKey)
+    const result=await fetch('https://securepay.tinkoff.ru/v2/GetState',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({TerminalKey,PaymentId,Token})})
+    const data=await result.json()
+    message=result.ok&&data.Success===true&&String(data.PaymentId)===PaymentId?'Статус платежа · '+data.Status:'Банк не подтвердил платёж. Код '+String(data.ErrorCode||result.status).slice(0,15)
+   }catch{message='Нет ответа банка или ключ сервера не подходит'}
+  }else{
+   const terminal=field('terminal'),mode=field('mode'),password=field('secret',256)
+   check(/^[A-Za-z0-9_-]{3,64}$/.test(terminal)&&['test','live'].includes(mode))
+   check(password||(terminal===prev.terminal&&prev.mode===mode&&prev.secret),'Для нового терминала или режима введите пароль')
+   save(s,{terminal,mode,secret:password?encrypt(password):prev.secret})
+  }
+ }else if(s==='build'&&b.action==='fund'){
+  if(!field('goal')&&!field('raised'))save('fund',{})
+  else{const goal=amount('goal');check(goal>0);save('fund',{goal,raised:amount('raised')})}
+ }else{
+  const id=field('id')||token()
+  let bytes
+  if(req.file){
+   try{
+    const img=sharp(req.file.buffer,{limitInputPixels:32000000,failOn:'error'})
+    check(['webp','jpeg','png'].includes((await img.metadata()).format))
+    bytes=await img.rotate().resize({width:2200,height:2200,fit:'inside',withoutEnlargement:true}).webp({quality:90}).toBuffer()
+   }catch{throw new Invalid('Нужна фотография JPEG, PNG или WebP до 32 мегапикселей')}
+  }
+  if(!staff.current(req.user))return res.sendStatus(403)
+  const prev=list().find(r=>r.id===id)
+  check(!b.id||(prev?.section===s&&prev.rev===Number(b.rev)),'Запись изменилась. Откройте свежую версию.')
+  const title=field('title',120),position=Number(field('position')),date=field('date')
+  check(title&&Number.isInteger(position)&&position>=0&&position<=9999)
+  check(!date||/^\d{4}-\d{2}-\d{2}$/.test(date))
+  const status=field('status')
+  check(!status||states.includes(status))
+  const image=bytes?'/media/'+hash(bytes):prev?.image||''
+  check(image||s==='build','Добавьте фотографию')
+  const item={id,section:s,title,body:field('body',4000),alt:field('alt',250),image,position,date,status,
+    wasPublic:!!(prev?.published||prev?.wasPublic),price:s==='merch'&&field('price')?amount('price'):'',published:b.action==='publish',rev:(prev?.rev||1)+1}
+  transaction(()=>{
+   if(bytes)db.prepare('INSERT OR IGNORE INTO media VALUES(?,?)').run(hash(bytes),bytes)
+   put(item)
+  })
+  message=item.published?'Опубликовано на серверной версии сайта':'Сохранено в черновиках. На сайте не отображается.'
+ }
+ if(['merch','events','build'].includes(s))staff.record('content',req.user.email)
+ if(['bank','metrics'].includes(s))staff.record('settings',req.user.email)
+ if(s==='backups')staff.record(message.includes('Исправна')?'backup':'alarm',req.user.email)
+ req.user.notice=message
+ res.redirect(303,'/admin/'+s)
+})
+app.get('/media/:id',(req,res)=>{
+ const path='/media/'+req.params.id
+ if(!list().some(r=>r.image===path&&r.published))return res.sendStatus(404)
+ const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
+ if(!row)return res.sendStatus(404)
+ res.type('webp').send(Buffer.from(row.data))
+})
+admin.get('/image/:id',(req,res)=>{
+ const allowed=staff.allowed(req.user)
+ if(!list().some(r=>allowed[r.section]&&r.image==='/media/'+req.params.id))return res.sendStatus(403)
+ const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
+ if(!row)return res.sendStatus(404)
+ res.type('webp').send(Buffer.from(row.data))
+})
+app.use('/assets',express.static(join(docs,'assets')))
+app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
+app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
+ const page=req.params[0]||'index'
+ if(!fs.existsSync(join(docs,page+'.html')))return res.sendStatus(404)
+ res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund'),mail.ready,mail.enabled))
+})
+app.use((err,req,res,next)=>{
+ const known=err instanceof Invalid||err instanceof multer.MulterError
+ res.status(known?400:500).type('text').send(err instanceof Invalid?err.message:known?'Проверьте формат и размер файла. Максимум 8 МБ.':'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
+})
+app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))

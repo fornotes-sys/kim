@@ -1,0 +1,35 @@
+<% const date=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}) %>
+<% if(section==='users'){ %>
+<p>Администратор управляет всеми разделами и пользователями. Для сотрудника отметьте доступные разделы и действия. Выбор действия автоматически даёт просмотр раздела.</p>
+<% for(const u of [{email:'',role:'staff',permissions:[]},...users]){ %>
+<form method="post" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
+<h2><%=u.email||'Новый пользователь'%></h2>
+<label>Почта для входа<input type="email" name="email" required value="<%=u.email%>" <%=u.email?'readonly':''%>></label>
+<label class="role-choice">Роль<select name="role"><% for(const [k,v] of Object.entries(roles)){ %><option value="<%=k%>" <%=u.role===k?'selected':''%>><%=v%></option><% } %></select></label>
+<fieldset class="permissions"><legend>Доступ сотрудника</legend>
+<% for(const [key,actions] of Object.entries(grants)){ %>
+<div><label><input type="checkbox" name="rights" value="<%=key%>" <%=u.permissions.includes(key)?'checked':''%>><strong><%=names[key]%></strong> · просмотр</label>
+<% for(const [action,label] of Object.entries(actions)){ %><label><input type="checkbox" name="rights" value="<%=action%>" <%=u.permissions.includes(action)?'checked':''%>><%=label%></label><% } %></div>
+<% } %></fieldset>
+<label><%=u.email?'Новый пароль, если нужно изменить':'Пароль от 16 символов'%><input type="password" name="password" minlength="16" maxlength="256" autocomplete="new-password" <%=u.email?'':'required'%>></label>
+<button><%=u.email?'Сохранить':'Добавить пользователя'%></button>
+<% if(u.email){ %><details><summary>Отозвать доступ</summary><button name="action" value="remove">Удалить пользователя и убрать из уведомлений</button></details><% } %></form>
+<% } %>
+<% }else if(section==='routes'){ %>
+<p>Все события попадают в журнал. Для отправки по почте укажите адреса через запятую. Пустое поле отключает письма. Тексты записок и адреса подписчиков в уведомления не входят.</p>
+<p><%=enabled?'Почта настроена':'Для отправки писем настройте SMTP'%></p>
+<% if(users.length){ %><p>Пользователи · <%=users.map(u=>u.email).join(', ')%></p><% } %>
+<form class="box" method="post"><fieldset <%=write?"":"disabled"%>><input type="hidden" name="csrf" value="<%=csrf%>">
+<% for(const [k,v] of Object.entries(events)){ %><label><%=v%><input name="<%=k%>" value="<%=(routes[k]||[]).join(', ')%>" placeholder="Только журнал"></label><% } %>
+<% if(write){ %><button>Сохранить получателей</button><% } %></fieldset></form>
+<% }else if(section==='contacts'){ %>
+<p>Подтверждённых подписок · <%=contacts.length%>. Адреса из записок сюда не добавляются.</p>
+<% if(!enabled){ %><p>Форма подписки появится после настройки SMTP.</p><% } %>
+<% if(contacts.length&&can("exportCSV")){ %><a class="btn" href="/admin/contacts.csv">Выгрузить CSV для рассылки</a><p>Перед отправкой обновите список и включите в каждое письмо индивидуальную ссылку отписки.</p><% } %>
+<% for(const c of contacts){ %><details class="box"><summary><%=c.email%> · <%=sources[c.source]%></summary>
+<p>Заявка <%=date(c.requested)%> · Подтверждение <%=date(c.confirmed)%></p>
+<% if(write){ %><form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=c.id%>"><button>Удалить контакт</button></form><% } %></details><% } %>
+<% }else{ %>
+<p>Последние 200 событий · Московское время</p>
+<% for(const a of activity){ %><article class="box"><strong><%=events[a.kind]%></strong><div><%=date(a.stamp)%> · <%=a.actor%> · <%=a.status%></div></article><% } %>
+<% } %>
