@@ -2,14 +2,51 @@
 <div class="rg-date"><time datetime="<%=day%>"><%=label%></time> · Сейчас в Москве <span id="msk"><%=clock%></span></div>
 <% if(r){ %>
 <h2 id="gospel-title"><%=r.title%></h2>
+<% if(period.event?.text){ %><p><%=period.event.text%></p><% } %>
 <p class="rg-label"><%=r.commentary?"Евангелие дня":"Чтение из Ветхого Завета"%> · <%=r.ref%></p>
 <div class="rg-links"><a class="btn btn--gold" href="<%=r.bible%>"><%=r.commentary?"Прочитать Евангелие":"Прочитать отрывок"%> →</a>
-<% if(r.commentary){ %><a href="<%=r.commentary%>">Толкование блаженного Феофилакта Болгарского</a><% } %></div>
+<% for(const chapter of r.explanations){ %>
+<a href="<%=chapter.url%>"><%=r.commentary?'Толкование блаженного Феофилакта Болгарского':'Толковая Библия Лопухина'%> · гл. <%=chapter.n%></a>
+<% } %></div>
 <% if(published){ %><div class="rg-note"><h3>О прочитанном</h3><%- published.audio %><div data-narration><%- published.html %></div><small><%=published.author%> · Проверка — <%=published.reviewer%></small></div><% } %>
 <p>Здесь выбран один отрывок. <a href="<%=r.source%>">Все чтения и святые дня на «Азбуке веры»</a></p>
 <% }else{ %><h2 id="gospel-title">Чтения на выбранную дату</h2><p>Откройте <a href="https://azbyka.ru/days/<%=day%>">церковный календарь на «Азбуке веры»</a>. Приходская подборка на этот день пока не готова.</p><% } %>
+<% if(life){ %>
+<div class="rg-section"><h3>Святые дня</h3><a href="<%=life.url%>"><%=life.name%> · житие</a>
+<% if(day==='2027-05-24'){ %><p><a href="/saints.html">Кирилл и Мефодий, покровители нашего прихода</a></p><% } %></div>
+<% } %>
+<% if(period.fast||period.nextFast){ const f=period.fast||period.nextFast %>
+<div class="rg-section"><h3><%=period.fast?'Пост сегодня':'Скоро пост'%></h3>
+<p><strong><%=f.title%></strong> · <%=displayDate(f.day)%><% if(f.day!==f.end){ %> — <%=displayDate(f.end)%><% } %></p>
+<p>Выберите время, когда дома бывает тихо. Попробуйте каждый день читать несколько стихов из Писания. Если трудно понять, с чего начать, <a href="/contacts.html#rector">поговорите со священником</a>.</p></div>
+<% } %>
+<% if(period.event?.memorial){ %>
+<div class="rg-section"><h3>Как помянуть близких</h3>
+<p>Вспомните тех, о ком хочется помолиться. Для записки укажите имена в родительном падеже, например «Марии». Уточните в приходе, где и когда будет служба.</p>
+<a href="/prayer.html?kind=repose#note">Подготовить записку об упокоении</a></div>
+<% } %>
+<nav class="rg-section" aria-label="По теме дня">
+<% if(related.length){ %><h3>Читайте также</h3>
+<% for(const a of related){ %><p><a href="<%=publicPath(a)%>"><%=a.title%></a></p><% } } %>
+<div class="rg-links"><a href="/prayer.html">Молитва и записки</a><a href="#schedule">Расписание прихода</a></div>
+</nav>
 <nav class="rg-links" aria-label="Выбор дня">
 <% if(day>'1901-01-01'){ %><a href="?date=<%=prev%>#gospel">← Накануне</a><% } %>
 <a href="/calendar.html#gospel">Сегодня</a>
 <% if(day<'2099-12-31'){ %><a href="?date=<%=next%>#gospel">Следующий день →</a><% } %>
-</nav></section>
+</nav>
+<form class="rg-jump" method="get" action="/calendar.html#gospel">
+<label for="rg-day">Перейти к дате</label>
+<input id="rg-day" type="date" name="date" min="1901-01-01" max="2099-12-31" required value="<%=day%>">
+<button class="btn btn--gold">Открыть</button></form>
+<div class="rg-section">
+<% for(const e of period.future){ %><p><a href="?date=<%=e.day%>#gospel"><%=displayDate(e.day)%> · <%=e.title%></a></p><% } %>
+<h3>Календарь на 2027 год</h3>
+<% for(const [heading,rows] of [['Праздники и памятные дни',feasts],['Посты и подготовка',fasts],['Дни поминовения',memory]]){ %>
+<details><summary><%=heading%></summary>
+<% if(rows===fasts){ %><p>Здесь собраны многодневные и отдельные однодневные посты. Среды и пятницы уточняйте в <a href="https://azbyka.ru/days/calendar/2027">полном календаре</a>.</p><% } %>
+<% for(const e of rows){ %>
+<a class="rg-row" href="?date=<%=e.day%>#gospel"><span><%=displayDate(e.day)%><% if(e.end&&e.end!==e.day){ %> — <%=displayDate(e.end)%><% } %></span><strong><%=e.title%></strong></a>
+<% } %></details><% } %>
+<p class="rg-date">Церковная дата не означает, что в этот день назначена служба в нашем приходе.</p>
+</div></section>

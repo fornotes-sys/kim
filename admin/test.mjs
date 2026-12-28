@@ -526,6 +526,40 @@ test('50 тем имеют подборки, уникальные ссылки �
  assert.equal(new Set(pages.map(publicPath)).size,50)
  assert.equal(manifest(plan).length,52)
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
- assert.equal(readings.size,90)
+ assert.equal(readings.size,108)
  assert.equal(readings.get('2027-03-15').commentary,null)
+})
+
+import {events as calendarEvents,fasts,season} from './seasons.mjs'
+import lives from './lives.json' with {type:'json'}
+test('E4 · праздничные страницы, память, посты и границы календаря',()=>{
+ const source=fs.readFileSync('../docs/calendar.html','utf8')
+ const render=(date,live=[])=>load(renderDay(source,date,{live:()=>live,render:x=>x},'https://example.test'))
+ assert.equal(new Set(calendarEvents.map(e=>e.day)).size,23)
+ for(const e of calendarEvents){
+  const $=render(e.day)
+  assert.equal($('link[rel=canonical]').attr('href'),'https://example.test/calendar.html?date='+e.day)
+  assert.equal($('#kc-date').attr('datetime'),e.day)
+  assert.equal($('#gospel .rg-label').length,1)
+  assert.equal($('#gospel a[href*="kind=repose"]').length,e.memorial?1:0)
+  assert.ok($('.kc-services').text().includes('не объявили'))
+  if(e.text)assert.ok($('#gospel').text().includes(e.text))
+ }
+ for(const f of fasts){
+  assert.equal(season(f.day).fast,f)
+  assert.equal(season(f.end).fast,f)
+  assert.ok(!season(step(f.end,1)).fast)
+ }
+ for(const [d,life] of Object.entries(lives)){
+  assert.ok(readings.has(d))
+  assert.match(life.url,/^https:\/\/azbyka\.ru\/days\/sv-[a-z0-9-]+$/)
+  assert.doesNotMatch(life.name,/Error|Cite|https|\n/)
+ }
+ assert.equal(supply([],'2027-03-28').days,0)
+ assert.equal(render('2027-03-15')('#gospel a[href*="Lopuhin"]').length,1)
+ assert.equal(render('2027-03-20')('#gospel a[href*="Feofilakt"]').length,2)
+ const a={id:'07',title:'Память',path:'/molitvy/ob-usopshih/'}
+ assert.equal(render('2027-05-11',[a])('#gospel a[href="'+a.path+'"]').length,1)
+ assert.equal(render('2027-05-11')('#gospel a[href="'+a.path+'"]').length,0)
+ assert.equal(render('2027-05-11')('#gospel .rg-row').length,31)
 })
