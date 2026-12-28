@@ -1,0 +1,63 @@
+<div class="pb" data-current="<%=current?.id||''%>">
+<svg width="0" height="0" class="pb-icons" aria-hidden="true"><defs>
+<path id="pb-heart" d="M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z"/>
+<path id="pb-mark" d="M6 3H18V21L12 17 6 21Z"/>
+<path id="pb-find" d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/>
+<path id="pb-morning" d="M2 17h20M6 21h12M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 3M21 8l-3 3"/>
+<path id="pb-evening" d="M10 3A9 9 0 1 0 21 15 9 9 0 0 1 10 3ZM18 3v6M15 6h6"/>
+<path id="pb-book" d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
+<path id="pb-next" d="M4 12h16m-6-6 6 6-6 6"/>
+</defs></svg>
+<% function icon(id){ %><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#pb-<%=id%>"/></svg><% } %>
+<nav class="pb-path" aria-label="Путь по сайту"><a href="/">Главная</a> / <% if(current){ %><a href="/molitvy/">Молитвослов</a> / Чтение<% }else{ %>Молитвослов<% } %></nav>
+<p role="status" class="pb-status"></p>
+<% if(!current){ %>
+<div class="pb-hero">
+<div><h1>Молитвослов</h1>
+<% if(rows.length){ %><label class="pb-search"><% icon('find') %><input type="search" placeholder="Найти молитву" aria-label="Найти молитву по названию или теме"></label>
+<% }else{ %><p>Молитвы пока готовятся к публикации.</p><a href="/questions.html">Задать вопрос священнику →</a><% } %></div>
+<svg class="pb-art" aria-hidden="true" viewBox="0 0 310 150" fill="none" stroke="currentColor">
+<g transform="translate(155 81)"><% for(let i=-75;i<=75;i+=5){ %><path transform="rotate(<%=i%>)" d="M0 -34V-<%=i%15?54:69%>"/><% } %>
+<circle cy="-11" r="13"/><path d="M0 -31v35m-10-24h20m-16-6H6m-12 13 12 4" stroke-width="2"/></g>
+<path fill="#977339" d="M36 58Q101 48 155 94Q209 48 274 58L297 119Q229 110 155 142Q81 110 13 119Z"/>
+<path fill="#fff9ee" d="M43 52Q110 47 155 93Q200 47 267 52L289 114Q218 109 155 139Q92 109 21 114Z"/>
+<% for(const side of [1,-1]){ %><g transform="translate(155 0) scale(<%=side%> 1)">
+<% for(let i=0;i<5;i++){ %><path fill="#faf2df" d="M0 <%=136-i%>Q54 <%=102-i*4%> <%=130-i*4%> <%=111-i*3%>L102 43Q47 41 0 91Z"/><% } %>
+<% for(let i=0;i<7;i++){ %><path opacity=".6" d="M12 <%=88+i*5%>Q51 <%=55+i*5%> <%=92+i*2%> <%=54+i*6%>"/><% } %></g><% } %>
+<path fill="#9e3732" stroke="none" d="M177 73Q198 99 203 143L210 136 217 141Q209 94 185 68Z"/></svg>
+</div>
+<% if(rows.length){ %>
+<div class="pb-tabs" role="group" aria-label="Моя библиотека">
+<button data-view="all" aria-pressed="true"><% icon('book') %>Все молитвы</button>
+<button data-view="fav" aria-pressed="false"><% icon('heart') %>Избранное</button>
+<button data-view="marks" aria-pressed="false"><% icon('mark') %>Закладки</button></div>
+<div class="pb-grid">
+<aside><h2>По темам</h2><div class="pb-topics"><% for(const t of ['Все темы',...topics]){ %><button data-topic="<%=t%>" aria-pressed="<%=t==='Все темы'%>"><%=t%></button><% } %></div></aside>
+<div class="pb-list">
+<% for(const a of rows){ %>
+<div class="pb-row" data-id="<%=a.id%>" data-parts="<%=JSON.stringify(a.parts)%>" data-groups="<%=a.groups.join('|')%>">
+<span class="pb-symbol"><% icon(a.rank===0?'morning':a.rank===1?'evening':'book') %></span>
+<div><a href="<%=a.href%>"><%=a.title%></a><small><%=a.groups.join(' · ')||'Молитвослов'%></small></div>
+<button data-fav="<%=a.id%>" aria-pressed="false" aria-label="В избранное · <%=a.title%>"><% icon('heart') %></button>
+<a class="pb-arrow" href="<%=a.href%>" aria-label="Читать · <%=a.title%>"><% icon('next') %></a></div>
+<% } %>
+<div class="pb-saved"></div><p class="pb-empty" role="status" hidden></p>
+<p class="pb-hint">Избранное и закладки хранятся только в этом браузере.</p>
+</div></div><% } %>
+<% }else{ %>
+<div class="pb-read">
+<aside><details open><summary>В этой главе</summary>
+<% for(const s of sections){ %><a href="#<%=s.id%>"><%=s.title%></a><% } %></details>
+<a href="/molitvy/#marks">Мои закладки →</a></aside>
+<article><h1><%=current.title%></h1>
+<div class="pb-tools"><button data-size="-1" aria-label="Уменьшить шрифт">А−</button><button data-size="1" aria-label="Увеличить шрифт">А+</button>
+<button data-night aria-pressed="false"><% icon('evening') %>Ночь</button>
+<button data-fav="<%=current.id%>" aria-pressed="false"><% icon('heart') %>В избранное</button></div>
+<p class="pb-intro"><%=current.answer%></p>
+<% for(const s of sections){ %>
+<section id="<%=s.id%>"><div class="pb-heading"><h2><%=s.title%></h2>
+<button data-mark="<%=s.id%>" aria-pressed="false" aria-label="Закладка · <%=s.title%>" title="Сохранить место"><% icon('mark') %></button></div>
+<%-s.html%></section><% } %>
+<a href="/molitvy/">← Все молитвы</a></article></div>
+<% } %>
+</div>
