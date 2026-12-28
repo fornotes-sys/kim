@@ -1,0 +1,29 @@
+<% const stamp=n=>new Date(n).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}), waiting=probe.state==='waiting' %>
+<section class="box" id="mail-test" data-state="<%=probe.state||'idle'%>">
+<h2>Проверка почты с ответом</h2>
+<% if(locals.testNotice){ %><p role="status"><%=testNotice%></p><% } %>
+<% if(!probe.ready){ %><p>Сначала подключите SMTP и IMAP ниже.</p>
+<% }else{ %>
+<% if(probe.state){ %>
+<p>Получатель · <%=probe.to%> · время московское</p>
+<% if(probe.accepted){ %><p><strong>SMTP</strong> · сервер принял письмо в <%=stamp(probe.accepted)%>.</p><% } %>
+<% if(waiting){ %>
+<p><strong>IMAP</strong> · ждём ответ до <%=stamp(probe.deadline)%>. Откройте письмо «КиМ · Проверка почты», нажмите «Ответить» и отправьте несколько слов с того же адреса.</p>
+<p role="status"><%=probe.error?'Не удалось проверить папку. Повторим через минуту.':'Проверяем папку каждую минуту.'%><%=probe.last?' Последняя попытка в '+stamp(probe.last):''%></p>
+<form method="post" action="/admin/mail-test" class="actions">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="started" value="<%=probe.started%>">
+<button name="action" value="check">Проверить ответ сейчас</button><button name="action" value="cancel" class="sub">Остановить ожидание</button></form>
+<% }else if(probe.state==='received'){ %>
+<p role="status"><strong>IMAP · ответ найден в <%=stamp(probe.received)%>.</strong> Отправка и приём работают.</p>
+<% }else if(probe.state==='expired'){ %><p role="status">За 30 минут ответ не найден. Проверьте папку IMAP, спам и адрес отправителя ответа.</p>
+<% }else if(probe.state==='sending'){ %><p>Отправляем письмо…</p>
+<% }else{ %><p role="status">SMTP не подтвердил отправку. Проверьте настройки и почту получателя перед повтором.</p><% } %>
+<% } %>
+<% if(!waiting&&probe.state!=='sending'){ %>
+<form method="post" action="/admin/mail-test">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Второй адрес, с которого вы сможете ответить<input type="email" name="to" maxlength="254" required autocomplete="off" placeholder="Например, ваша личная почта"></label>
+<button name="action" value="send">Отправить тестовое письмо</button>
+<p>Используются сохранённые настройки. Ответ проверяем 30 минут. Текст ответа в панели не сохраняется.</p>
+</form>
+<% } %><% } %></section>

@@ -28,3 +28,18 @@ for(const form of document.querySelectorAll('form[data-connection]')){
   }
  })
 }
+
+async function refreshTest(){
+ const box=document.getElementById('mail-test')
+ if(!box||!['waiting','sending'].includes(box.dataset.state))return
+ try{
+  const response=await fetch('/admin/mail-test',{redirect:'error',cache:'no-store'})
+  if(response.ok){
+   const next=new DOMParser().parseFromString(await response.text(),'text/html').getElementById('mail-test')
+   if(next&&next.dataset.state!==box.dataset.state)box.replaceWith(next)
+   else if(next&&box.querySelector('[role=status]'))box.querySelector('[role=status]').textContent=next.querySelector('[role=status]').textContent
+  }
+ }catch{}
+ setTimeout(refreshTest,15000)
+}
+setTimeout(refreshTest,15000)
