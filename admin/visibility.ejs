@@ -23,6 +23,9 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
 <strong><%=describe(s.kind,s.current)%></strong><p>Ранее · <%=describe(s.kind,s.before)%></p></section><% } %></div>
 <p>Переходы — запросы страниц с известным источником. Они могут включать повторы. Браузер может скрыть источник. Отсутствие данных не означает нулевой спрос.</p>
 <p>Учёт переходов <%=metrics.active?'включён вместе со счётчиками':'выключен'%>. Для сравнения используйте периоды с одинаковым покрытием.</p>
+<% if(byTopic.length){ %><details class="box"><summary>По темам и источникам · <%=period%> дней</summary>
+<p>Группировка по текущей библиотеке. Страницы нескольких тем учитываются один раз. Для статей на общем адресе показатели видны только по всей странице.</p>
+<% for(const r of byTopic){ %><div class="v-line"><b><%=r.title%> · <%=r.source%> · <%=labels[r.kind]%></b><span><%=describe(r.kind,r.current)%></span><span>Ранее · <%=describe(r.kind,r.before)%></span></div><% } %></details><% } %>
 <% if(items.length){ %><h2>По страницам</h2>
 <% for(const r of items){ %><div class="v-line"><b><%=r.source%> · <%=labels[r.kind]%></b><span><%=r.page%></span><span><%=describe(r.kind,r)%> · дней с данными — <%=r.days%></span></div><% } } %>
 <% if(can('importVisibility')){ %>

@@ -191,7 +191,7 @@ visitRoutes(admin,get,save,check)
 admin.get('/articles/pilot/:id',(req,res)=>{
  if(!staff.view('articles',req.user).can('articles'))return res.sendStatus(403)
  const id=req.params.id
- if(!/^(0[1-9]|1[012])$/.test(id))return res.sendStatus(404)
+ if(!/^(0[1-9]|[1-9]\d|100)$/.test(id))return res.sendStatus(404)
  const view=editorial.view({})
  const doc=[...view.rows,...view.missing].find(a=>a.id===id)
  if(!doc)return res.sendStatus(404)
@@ -219,7 +219,7 @@ admin.post('/articles',(req,res)=>{
  req.user.notice=publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
-const stats=visibility(db,check)
+const stats=visibility(db,check,editorial.live)
 seoControls({admin,policy,origin,save,staff,check})
 admin.post('/visibility',(req,res)=>{
  const {can}=staff.view('visibility',req.user)
@@ -350,7 +350,11 @@ app.use((req,res,next)=>{
 const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery())
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
-const decorate=portal({app,origin,editorial,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
+app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express.urlencoded({extended:false,limit:'1kb'}),(req,res)=>{
+ if(req.get('sec-fetch-site')==='cross-site'||!editorial.requestTopic(req.body?.topic))return res.sendStatus(400)
+ res.set('Referrer-Policy','no-referrer').redirect(303,'/materials/?thanks=1#requested')
+})
+const decorate=portal({app,origin,editorial,answers:desk.published,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{

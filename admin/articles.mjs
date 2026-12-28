@@ -1,8 +1,9 @@
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {library,groups} from './library.mjs'
 import {topicsFor,publicPath} from './topics.mjs'
 import {seasonPlan} from './seasons.mjs'
-import {drafts,moscow,readings,dayDraft,preparation} from './readings.mjs'
+import {validDay,drafts,moscow,readings,dayDraft,preparation} from './readings.mjs'
 import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
 const md=new MarkdownIt({html:false}).disable(['image'])
@@ -54,6 +55,7 @@ export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
+ const shelf=library(db)
  const release=releases(db,check)
  const cyclesFile=join(folder,'pilot','cycles.json')
  const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
@@ -71,7 +73,7 @@ export function articles(db,check){
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
   const day=moscow(),{fortnight,reserve}=preparation(overview,day)
   const planned=list.map(a=>({...a,...overview(a.id)}))
-  const result={firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
+  const result={library:shelf.dashboard([...planned,...missing],reserve,day),firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
    fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
@@ -121,6 +123,11 @@ export function articles(db,check){
    comment='Восстановлена версия '+old.rev
   }else if(op==='save'){
    doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
+   if(Number(doc.id)>0){
+    const sourceNote=field('sourceNote',400),reviewDate=field('reviewDate',10)
+    check(!reviewDate||validDay(reviewDate),'Проверьте дату анализа')
+    doc={...doc,sourceNote,sourceBy:sourceNote&&b.verified==='yes'?actor:'',linksOK:b.linksOK==='yes',reviewDate}
+   }
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
    if(op==='approve')doc={...doc,reviewer:field('reviewer',120,true),checked:Date.now()}
@@ -132,5 +139,5 @@ export function articles(db,check){
   add(doc,v.rev+1,stage,actor,comment)
   return doc.id
  }
- return {reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
+ return {requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

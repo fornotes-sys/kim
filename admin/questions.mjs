@@ -1,3 +1,4 @@
+import {topics} from './topics.mjs'
 import {questionMail} from './question-mail.mjs'
 const rights={
  read:'questions',unread:'questions',work:'replyQuestions',reply:'replyQuestions',
@@ -39,7 +40,7 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
    const selected=db.prepare('SELECT * FROM questions WHERE id=?').get(query.open)
    if(selected)rows.unshift(selected)
   }
-  return {mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
+  return {topics,mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
  }
  async function sendReply(q,actor,body){
    check(mail.enabled,'Почта пока не настроена.')
@@ -97,7 +98,9 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
     check(!q.live,'Сначала снимите ответ с сайта.')
     const title=field('title',300),answer=field('answer',6000)
     check(!/@|(?:\d[ ().+-]*){10}/.test(title+' '+answer),'Уберите адрес почты и телефон из публичного текста.')
-    q.draft={title,answer,stage:'draft',author:actor}
+    const category=req.body.category??''
+    check(category===''||topics.some(t=>t.key===category),'Выберите тему из списка.')
+    q.draft={title,answer,category,stage:'draft',author:actor}
    }else{
     const transition={submit:['draft','review'],approve:['review','approved'],revise:['review','draft'],publish:['approved','published'],withdraw:['published','draft']}[op]
     check(transition&&d?.stage===transition[0],'Сначала пройдите предыдущий этап.')
@@ -121,6 +124,6 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   count:()=>db.prepare('SELECT count(*) AS n FROM questions WHERE seen=0').get().n,
   published:()=>db.prepare('SELECT * FROM questions WHERE live=1 ORDER BY id DESC').all().map(unpack)
    .filter(q=>q.visibility==='public'&&q.draft?.stage==='published'&&q.draft.reviewer)
-   .map(({id,draft})=>({id,title:draft.title,answer:draft.answer}))
+   .map(({id,draft})=>({id,title:draft.title,answer:draft.answer,category:draft.category||""}))
  }
 }

@@ -44,7 +44,7 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
  <% } %>
  <% if(q.visibility==='public'&&!locked){ %>
  <details <%=d?'open':''%>><summary>Для сайта · <%=d?stages[d.stage]:'Подготовить ответ'%></summary>
- <% if(d){ %><h3><%=d.title%></h3><p class="q-copy"><%=d.answer%></p>
+ <% if(d){ %><h3><%=d.title%></h3><p><%=questions.topics.find(t=>t.key===d.category)?.title||"Без подборки"%></p><p class="q-copy"><%=d.answer%></p>
  <% if(q.live){ %><a href="/questions.html#answer-<%=q.id%>">Посмотреть на сайте</a><% } %>
  <details><summary>История согласования</summary>
  <% for(const event of q.decisions){ %><p><%=date(event.time)%> · <%=event.actor%> · <%=stages[event.stage]%></p><% } %></details>
@@ -53,6 +53,7 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
  <details <%=d?'':'open'%>><summary>Редактировать текст</summary>
  <p>Уберите имена, контакты и обстоятельства, по которым можно узнать человека. После правок нужно повторное согласование.</p>
  <form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <label>Подборка в библиотеке<select name="category"><option value="">Без подборки</option><% for(const t of questions.topics){ %><option value="<%=t.key%>" <%=t.key===d?.category?'selected':''%>><%=t.title%></option><% } %></select></label>
  <label>Вопрос для сайта<input required maxlength="300" name="title" value="<%=d?.title||''%>"></label>
  <label>Публичный ответ<textarea required maxlength="6000" rows="6" name="answer"><%=d?.answer||''%></textarea></label>
  <button name="op" value="draft">Сохранить черновик</button></form></details>

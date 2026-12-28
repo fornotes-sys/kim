@@ -25,7 +25,7 @@ function body(a,render){
 }
 export function pilotPreview(a,render){
  const markup=article({a,primary:true,preview:true,date,audio:'',publicPath,...body(a,render),related:[]})
- return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Просмотр · '+a.id+'</title><link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script></head><body><main><nav class="km-links"><a href="/admin/articles">← Редакция</a> · Предпросмотр '+a.id+' из 12</nav>'+markup+'</main></body></html>'
+ return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Просмотр · '+a.id+'</title><link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script></head><body><main><nav class="km-links"><a href="/admin/articles">← Редакция</a> · Предпросмотр '+a.id+' из 100</nav>'+markup+'</main></body></html>'
 }
 function shell(original){
  const $=load(original)
@@ -37,7 +37,7 @@ function shell(original){
  })
  return $
 }
-export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable,player=()=>''}){
+export function portal({app,origin,editorial,answers=()=>[],reports=()=>({}),pageHTML,indexable,player=()=>''}){
  app.get('/readings.css',(req,res)=>res.sendFile(join(import.meta.dirname,'readings.css')))
  app.get('/kalendar/evangelie/',(req,res)=>res.redirect(302,'/calendar.html'+(validDay(req.query.date)?'?date='+req.query.date:'')+'#gospel'))
  const enabled=res=>typeof indexable==='function'?indexable(res):indexable===true
@@ -94,11 +94,12 @@ export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable
   metadata($,origin,path,current?.title||'Молитвослов',current?.answer||'Молитвы на каждый день и в разных жизненных обстоятельствах.',[],true)
   res.send($.html())
  })
- app.get(/^\/(?:materials|molitvy|treby|pominovenie|prosveshchenie|vera)(?:\/.*)?$/,(req,res)=>{
+ app.get(/^\/(?:materials|kalendar|molitvy|treby|pominovenie|prosveshchenie|vera)(?:\/.*)?$/,(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   const path=req.path.endsWith('/')?req.path:req.path+'/'
   const pageItems=list.filter(x=>x.path===path),a=pageItems[0]
-  const choices=topics.filter(t=>list.some(x=>t.ids.includes(+x.id)))
+  const publishedAnswers=a?[]:answers()
+  const choices=topics.filter(t=>list.some(x=>t.ids.includes(+x.id))||publishedAnswers.some(x=>x.category===t.key))
   const topic=choices.find(t=>path===home+'topic/'+t.key+'/')
   const legacy=choices.find(t=>t.key===req.query.topic)
   if(path===home&&legacy){
@@ -119,7 +120,9 @@ export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(title))
-  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,topics,thanks:req.query.thanks==='1',
+   replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
+   groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
   metadata($,origin,path,a?.seo||title,a?.answer||topic?.hint||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
   robots(res,!filtered)
@@ -178,7 +181,7 @@ function metadata($,origin,path,title,desc,items,standalone){
 }
 
 const families=['записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
-function terms(s){
+function terms(s=""){
  return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что'].includes(x)).map(x=>{
   if(/^(упок|поко|усопш)/.test(x))return 'упокой'
   if(/^(здоров|здрав)/.test(x))return 'здравие'
