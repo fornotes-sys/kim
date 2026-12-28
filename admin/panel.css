@@ -73,3 +73,9 @@ body.worship{display:block}
 .editorial blockquote,.editorial .feedback{border-left:2px solid #ab8644;background:#f1e9d8;padding:12px 20px;margin:20px 0}
 .editorial textarea[name=body]{min-height:48vh;font:17px/1.5 Georgia,serif}
 @media(max-width:720px){.editorial .story{grid-template-columns:24px minmax(0,1fr)}.editorial .story span:last-child{grid-column:2}.editorial .comparison{grid-template-columns:minmax(0,1fr)}}
+.visibility{overflow-wrap:anywhere}
+.visibility .filter,.visibility .v-line,.v-cards{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.visibility .v-line{justify-content:space-between;border-top:1px solid #d8c8ab;padding:14px 0}
+.v-cards{align-items:stretch}
+.v-cards .box{flex:1 1 200px;display:block}
+.visibility summary{cursor:pointer}

@@ -1,3 +1,5 @@
+import {audioLibrary} from './narration.mjs'
+import {visibility} from './visibility.mjs'
 import {moscow,supply} from './readings.mjs'
 import {portal} from './portal.mjs'
 import {articles} from './articles.mjs'
@@ -96,6 +98,7 @@ admin.use((req,res,next)=>{
  req.user=session?.until>Date.now()?session:null
  next()
 })
+admin.use('/visibility',express.urlencoded({extended:false,limit:'512kb'}))
 admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
@@ -157,8 +160,24 @@ admin.post('/articles',(req,res)=>{
  req.user.notice=publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
-admin.get('/:section',(req,res)=>{
- const section=req.params.section,names=staff.allowed(req.user)
+const stats=visibility(db,check)
+admin.post('/visibility',(req,res)=>{
+ const {can}=staff.view('visibility',req.user)
+ if(!can('visibility')||!can('importVisibility')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ const {op}=req.body
+ const raw=typeof req.body.raw==='string'?req.body.raw.replaceAll('\r\n','\n'):''
+ const rows=stats.parse(raw)
+ if(op==='preview')return panel(req,res,rows,raw)
+ check(op==='import'&&req.user.reportHash===hash(raw),'Сначала проверьте сводку')
+ transaction(()=>stats.apply(rows))
+ delete req.user.reportHash
+ req.user.notice='Загружено строк — '+rows.length
+ res.redirect(303,'/admin/visibility')
+})
+admin.get('/:section',(req,res)=>panel(req,res))
+function panel(req,res,preview=null,raw=''){
+ if(preview)req.user.reportHash=hash(raw)
+ const section=preview?'visibility':req.params.section,names=staff.allowed(req.user)
  if(!Object.hasOwn(names,section))return res.sendStatus(404)
  if(req.query.edit!==undefined&&!staff.writable(req.user,section))return res.sendStatus(403)
  const items=list().filter(i=>i.section===section)
@@ -167,11 +186,11 @@ admin.get('/:section',(req,res)=>{
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice
-})
+}
 admin.post('/:section',upload,async(req,res)=>{
  const s=req.params.section,b=req.body
  if(!staff.current(req.user)||!staff.writable(req.user,s,b?.action)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
@@ -257,8 +276,14 @@ admin.get('/image/:id',(req,res)=>{
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))
 })
+app.use((req,res,next)=>{
+ if(req.headers.referer&&get('metrics').active)stats.record(req,res)
+ next()
+})
 const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled)
-const decorate=portal({app,origin,editorial,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})
+const narration=audioLibrary(join(home,'narration'),editorial.live)
+app.get('/narration/:name',narration.serve)
+const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{

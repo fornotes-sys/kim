@@ -141,7 +141,7 @@ test('Панель, публикация и проверка копии',async t
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
- for(const page of ['bank','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ for(const page of ['bank','visibility','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)
  assert.equal((await post('notes/worship',done)).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
@@ -367,27 +367,27 @@ test('Карта открытых адресов, поиск без аналит
 })
 
 import {readings,moscow,step,supply,renderDay} from './readings.mjs'
-test('Календарь • московская полночь, запас, 30 чтений без пропусков и приватность бесед',()=>{
+test('Календарь • московская полночь, запас, 90 чтений без пропусков и приватность бесед',()=>{
  const before=new Date('2026-12-31T20:59:59Z'),after=new Date('2026-12-31T21:00:00Z')
  assert.equal(moscow(before),'2026-12-31')
  assert.equal(moscow(after),'2027-01-01')
  assert.equal(step('2028-02-28',1),'2028-02-29')
- assert.equal(supply([],'2026-12-28').days,30)
- assert.equal(supply([],'2027-01-21').days,6)
+ assert.equal(supply([],'2026-12-28').days,90)
+ assert.equal(supply([],'2027-03-22').days,6)
  assert.equal(supply([{id:'day-2027-01-22'}],'2027-01-21').notes,0)
  const source=fs.readFileSync('../docs/calendar.html','utf8')
  const day=(date,live=[])=>load(renderDay(source,date,{live:()=>live,render:x=>x},'https://example.test',after))
- for(let i=0;i<30;i++){
+ for(let i=0;i<90;i++){
   const date=step('2026-12-28',i),r=readings.get(date),$=day(date)
   assert.equal($('#gospel').length,1)
   assert.equal($('#gospel time').attr('datetime'),date)
   assert.ok($('#gospel').text().includes(r.ref))
-  assert.ok(!$.html().includes(r.note))
+  assert.ok(!$.html().includes(r.note||"NO_DRAFT_TEXT"))
   assert.equal($('#gospel a').first().attr('href'),r.bible)
   assert.ok($('.kc-services').text().includes('не объявили'))
  }
  assert.equal(day('2027-02-29')('#gospel time').attr('datetime'),'2027-01-01')
- assert.equal(day('2027-01-27')('.rg-label').length,0)
+ assert.equal(day('2027-03-28')('.rg-label').length,0)
  const live=[{id:'day-2027-01-07',body:'Проверенный текст',reviewer:'Рецензент',author:'Автор'}]
  assert.match(day('2027-01-07',live)('.rg-note').text(),/Проверенный текст/)
  assert.equal(day('2027-01-08',live)('.rg-note').length,0)
@@ -397,7 +397,7 @@ test('Независимый импорт второй партии и 30 бес
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const store=articles(db,assert.ok)
- for(const [batch,n] of [['second',12],['days',30]]){
+ for(const [batch,n] of [['second',12],['third',26],['days',30]]){
   const v=store.view({})
   const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
   assert.equal(ids.length,n)
@@ -405,7 +405,52 @@ test('Независимый импорт второй партии и 30 бес
   store.change(request,'Тест',()=>true)
   assert.throws(()=>store.change(request,'Тест',()=>true))
  }
- assert.equal(store.view({}).count,42)
+ assert.equal(store.view({}).count,68)
  assert.equal(store.view({id:'22'}).doc.ws,'68')
  assert.equal(store.live().length,0)
+})
+
+import {visibility} from './visibility.mjs'
+import {EventEmitter} from 'node:events'
+import {audioLibrary,manifest} from './narration.mjs'
+import {topicsFor,publicPath} from './topics.mjs'
+test('Поиск и ИИ — раздельные источники, повторы, пустые периоды, защита личных данных',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const stats=visibility(db,assert.ok)
+ const day=moscow(),raw=day+';Яндекс;/;100;5\n'+day+';ChatGPT;/;8;2'
+ assert.equal(stats.view().summary[0].current,null)
+ for(const bad of [raw+'\n'+raw,day+';Google;/;1;2',day+';Google;/prayer.html?name=X;3;2',day+';Google;/admin/notes;1;1'])assert.throws(()=>stats.parse(bad))
+ stats.apply(stats.parse(raw));stats.apply(stats.parse(raw))
+ const res=Object.assign(new EventEmitter(),{statusCode:200,getHeader:()=> 'text/html'})
+ for(const dnt of ['1','0'])stats.record({method:'GET',path:'/',headers:{referer:'https://chatgpt.com/private?q=text',dnt}},res)
+ res.emit('finish')
+ const report=stats.view()
+ assert.deepEqual(report.summary.map(x=>x.current),[{n:100,k:5},{n:8,k:2},{n:1,k:0}])
+ assert.ok(!JSON.stringify(report).includes('private'))
+ assert.ok(report.summary.every(x=>x.before===null))
+})
+test('Озвучка привязана к тексту и доступна только в открытой версии',t=>{
+ const dir=fs.mkdtempSync(tmpdir()+'/km-audio-')
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const a={id:'50',body:'> Господи, помоги.',title:'Проба'}
+ const [track]=manifest([a])
+ const library=audioLibrary(dir,()=>[])
+ fs.writeFileSync(dir+'/'+track.name,'fixture')
+ assert.match(library.player(a),/preload="none"/)
+ assert.equal(library.player({...a,body:'Обновление'}),'')
+ assert.equal(library.serve({params:{name:track.name}},{sendStatus:n=>n}),404)
+})
+test('50 тем имеют подборки, уникальные ссылки и данные редакционного плана',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const plan=articles(db,assert.ok).view({}).missing
+ const pages=plan.filter(x=>!x.id.startsWith('day-'))
+ assert.equal(pages.length,50)
+ assert.ok(pages.every(a=>topicsFor(a.id).length>0))
+ assert.equal(new Set(pages.map(publicPath)).size,50)
+ assert.equal(manifest(plan).length,52)
+ assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
+ assert.equal(readings.size,90)
+ assert.equal(readings.get('2027-03-15').commentary,null)
 })

@@ -6,7 +6,7 @@ import {compile} from 'ejs'
 const template=name=>compile(readFileSync(join(import.meta.dirname,name+'.ejs'),'utf8'))
 const article=template('story'),catalog=template('catalog')
 const home='/materials/'
-const publicPath=a=>a.path.startsWith('/')?a.path:'/'+a.path+'#material-'+a.id
+import {publicPath,topics} from './topics.mjs'
 const basePath=a=>publicPath(a).split('#')[0]
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'})
 function body(a,render){
@@ -28,23 +28,24 @@ function shell(original){
  })
  return $
 }
-export function portal({app,origin,editorial,pageHTML,indexable}){
+export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
  app.get('/readings.css',(req,res)=>res.sendFile(join(import.meta.dirname,'readings.css')))
  app.get('/kalendar/evangelie/',(req,res)=>res.redirect(302,'/calendar.html'+(validDay(req.query.date)?'?date='+req.query.date:'')+'#gospel'))
  app.get('/sitemap-calendar.xml',(req,res)=>{
   if(!indexable)return res.sendStatus(404)
   res.type('application/xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...readings.keys()].map(day=>'<url><loc>'+origin+'/calendar.html?date='+day+'</loc></url>').join('')+'</urlset>')
  })
- app.get(['/portal.css','/portal.js'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
+ app.get(['/portal.css','/portal.js','/reader.js','/reader.css'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
  app.get('/sitemap-articles.xml',(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   if(!indexable||!list.length)return res.sendStatus(404)
   res.set('Cache-Control','no-cache').type('application/xml').send(mapXML(list,origin))
  })
- function story(a,list){
-  return article({a,date,publicPath,...body(a,editorial.render),related:related(a,list)})
+ function story(a,list,primary=false){
+  return article({a,primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
  }
  function style($){
+  if(!$('script[src="/reader.js"]').length)$('head').append('<link rel="stylesheet" href="/reader.css"><script src="/reader.js" defer></script>')
   $('head').append('<link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script>')
  }
  function decorate(page,original,req,res){
@@ -54,7 +55,7 @@ export function portal({app,origin,editorial,pageHTML,indexable}){
   if(calendar){
    const requested=req.query.date
    if(!indexable||!readings.has(requested||moscow())||Object.keys(req.query).some(k=>k!=='date'))res.set('X-Robots-Tag','noindex')
-   original=renderDay(original,requested,editorial,origin)
+   original=renderDay(original,requested,editorial,origin,new Date(),player)
   }
   if(!list.length)return original
   const $=load(original)
@@ -68,10 +69,12 @@ export function portal({app,origin,editorial,pageHTML,indexable}){
   if(!calendar&&((blocks.length&&!indexable)||Object.keys(req.query).length))res.set('X-Robots-Tag','noindex')
   return $.html()
  }
- app.get(/^\/(?:materials|molitvy|treby|pominovenie)(?:\/.*)?$/,(req,res)=>{
+ app.get(/^\/(?:materials|molitvy|treby|pominovenie|prosveshchenie|vera)(?:\/.*)?$/,(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   const path=req.path.endsWith('/')?req.path:req.path+'/'
-  const a=list.find(x=>x.path===path)
+  const pageItems=list.filter(x=>x.path===path),a=pageItems[0]
+  const choices=topics.filter(t=>list.some(x=>t.ids.includes(+x.id)))
+  const topic=choices.find(t=>t.key===req.query.topic)
   if(!list.length||(!a&&path!==home))return res.sendStatus(404)
   if(path!==req.path)return res.redirect(301,path+req.originalUrl.slice(req.path.length))
   const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,120):''
@@ -83,8 +86,8 @@ export function portal({app,origin,editorial,pageHTML,indexable}){
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(a?title:'Материалы прихода'))
-  $('main').append(crumbs).append(a?story(a,list):catalog({q,rows:search(list,q),publicPath}))
-  metadata($,origin,path,a?.seo||title,a?.answer||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',a?[a]:[],true)
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+  metadata($,origin,path,a?.seo||title,a?.answer||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
   if(!indexable||Object.keys(req.query).length)res.set('X-Robots-Tag','noindex')
   res.set('Cache-Control',filtered?'no-store':'no-cache').send($.html())
  })
