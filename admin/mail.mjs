@@ -1,16 +1,15 @@
 import {initWorship,expireNotes} from './worship.mjs'
-import nodemailer from 'nodemailer'
+
 import {scryptSync,randomBytes,timingSafeEqual} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
 import express from 'express'
 
-export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt,record}){
- const {SMTP_HOST:host,SMTP_USER:user,SMTP_PASS:pass,SMTP_FROM:from,KIM_RECOVERY_TO:owner,KIM_NOTES_TO:parish}=env
- const port=Number(env.SMTP_PORT||465)
+export function setup({connections,env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt,record}){
+ const {KIM_RECOVERY_TO:owner,KIM_NOTES_TO:parish}=env
  const address=s=>typeof s==='string'&&/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(s)
- const smtp=host&&user&&pass&&address(from)&&nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:10000,socketTimeout:20000})
- const ready=!!smtp&&address(parish),recovery=!!smtp&&address(owner)
- const send=(to,subject,text,thread={})=>smtp.sendMail({...thread,from,to,subject,text,disableFileAccess:true,disableUrlAccess:true})
+ const ready=()=>connections.enabled&&address(parish)
+ const recovery=()=>connections.enabled&&address(owner)
+ const send=connections.send
  const limit=n=>rateLimit({limit:n,windowMs:900000,message:'Слишком много попыток. Попробуйте через 15 минут.'})
  const derive=(v,salt)=>scryptSync(v,salt,64,{N:32768,maxmem:67108864})
  function change(v){
@@ -25,7 +24,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  let links=[]
  admin.post('/forgot',limit(3),(req,res)=>{
   res.render('reset',{step:'sent'})
-  if(!recovery)return
+  if(!recovery())return
   const code=token(),now=Date.now()
   links=links.filter(l=>l.until>now)
   links.push({id:hash(code),until:now+900000})
@@ -49,7 +48,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  initWorship(db)
  let busy=false
  async function flush(){
-  if(!ready||busy)return
+  if(!ready()||busy)return
   busy=true
   try{
    for(const n of db.prepare("SELECT * FROM notes WHERE state='pending' AND due<=? ORDER BY created LIMIT 10").all(Date.now())){
@@ -71,7 +70,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  tick()
  setInterval(tick,60000).unref()
  app.post('/notes',limit(15),express.json({limit:'10kb'}),(req,res)=>{
-  if(!ready)return res.sendStatus(503)
+  if(!ready())return res.sendStatus(503)
   if(req.get('origin')!==origin)return res.sendStatus(403)
   const {kind,text}=req.body||{}
   if(typeof kind!=='string'||!Object.hasOwn(kinds,kind)||typeof text!=='string'||!text.trim()||text.length>1200)return res.sendStatus(400)
@@ -84,5 +83,5 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  })
  const retry=id=>run("UPDATE notes SET state='pending',attempts=0,due=0 WHERE id=? AND state='failed'",id).changes&&flush()
  const inbox=()=>db.prepare("SELECT * FROM notes ORDER BY state='sent',created DESC").all().map(n=>({...n,title:kinds[n.kind],body:decrypt(n.body)}))
- return {enabled:!!smtp,notify:async(...a)=>{if(!smtp)throw Error();return send(...a)},ready,recovery,valid,inbox,retry}
+ return {get enabled(){return connections.enabled},notify:send,get ready(){return ready()},get recovery(){return recovery()},valid,inbox,retry}
 }

@@ -31,6 +31,33 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
  const priestInbox=await read('/admin/questions')
+ const config={host:'smtp.example.test',port:'465',user:'site@example.test',pass:randomBytes(20).toString('hex'),from:'site@example.test',version:'0',action:'test'}
+ const settings='/admin/mailbox'
+ const applyMail=async(kind,data,status=303)=>{
+  const response=await post('mailbox/'+kind,data)
+  assert.equal(response.status,status)
+  if(status===303)return read(settings)
+ }
+ assert.match(await read(settings),/Проверить SMTP/)
+ await applyMail('smtp',{...config,csrf:'no'},403)
+ assert.match(await applyMail('smtp',config),/Вход выполнен/)
+ assert.match(await applyMail('smtp',{...config,host:'private.example.test'}),/публичный сервер/)
+ assert.match(await applyMail('smtp',{...config,action:'apply',pass:'wrong'}),/Проверьте логин/)
+ const connected=await applyMail('smtp',{...config,action:'apply',port:'587'})
+ assert.match(connected,/Настройки применены/)
+ assert.ok(!connected.includes(config.pass))
+ await applyMail('smtp',config,409)
+ const existing={...config,version:'1',port:'587',pass:''}
+ assert.match(await applyMail('smtp',{...existing,host:'different.example.test'}),/нужен заново/)
+ assert.match(await applyMail('smtp',existing),/Вход выполнен/)
+ const incomingConfig={...config,host:'imap.example.test',folder:'INBOX',port:'993'}
+ assert.match(await applyMail('imap',{...incomingConfig,folder:'bad'}),/папка недоступна/)
+ assert.match(await applyMail('imap',{...incomingConfig,action:'apply'}),/Настройки применены/)
+ assert.match(await applyMail('imap',{...incomingConfig,version:'1',pass:''}),/Папка доступна/)
+ assert.ok(!fs.existsSync(dir+'/outbox'))
+ for(const kind of ['smtp','imap']){
+  assert.match(await applyMail(kind,{version:'1',action:'reset',confirm:'yes'}),/Используются настройки сервера/)
+ }
  assert.match(priestInbox,/&lt;b&gt;Проверка/)
  assert.match(priestInbox,/Только личный ответ/)
  assert.equal(load(await read('/'))('[data-q-form] option').length,6)
@@ -216,6 +243,8 @@ test('Панель, публикация и проверка копии',async t
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
+ assert.equal((await call(settings)).status,404)
+ await applyMail("smtp",config,403)
  await qAction(1,5,'reply',{body:'Тест'},403)
  for(const page of ['questions','bank','visibility','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)

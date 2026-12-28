@@ -1,0 +1,28 @@
+<p>Настройте отправку и приём писем для одного ящика. Проверка не отправляет письма и не меняет отметки о прочтении.</p>
+<% for(const c of connections){const smtp=c.kind==='smtp', prefix=c.kind.toUpperCase() %>
+<section class="box" id="<%=c.kind%>">
+<h2><%=smtp?'Исходящая почта · SMTP':'Входящие ответы · IMAP'%></h2>
+<p><%=c.managed?'Настройки панели':c.connected?'Настройки сервера':'Не настроено'%><% if(c.checked){ %> · Проверено при сохранении <%=new Date(c.checked).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> МСК<% } %></p>
+<% if(mailNotice?.kind===c.kind){ %><p role="status"><%=mailNotice.message%></p><% } %>
+<form data-connection action="/admin/mailbox/<%=c.kind%>" method="post" autocomplete="off">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="version" value="<%=c.version%>">
+<div class="fields">
+<label>Сервер <%=prefix%><input required name="host" maxlength="253" placeholder="<%=c.kind%>.example.org" value="<%=c.host%>"></label>
+<label>Порт и защита<select name="port"><% for(const port of c.ports){ %><option value="<%=port%>" <%=c.port===port?'selected':''%>><%=port%> · <%=port===587?'STARTTLS':'TLS'%></option><% } %></select></label>
+<label>Логин<input required name="user" maxlength="254" value="<%=c.user%>"></label>
+<label>Пароль приложения<input type="password" name="pass" autocomplete="new-password" maxlength="1024" placeholder="<%=c.hasPassword?'Оставьте пустым, чтобы сохранить':'Введите пароль приложения'%>" <%=c.hasPassword?'':'required'%>></label>
+</div>
+<% if(smtp){ %><label>Адрес отправителя<input required type="email" name="from" maxlength="254" value="<%=c.from%>"></label>
+<% }else{ %><label>Папка для ответов<input required name="folder" value="<%=c.folder%>" maxlength="254"></label>
+<p>Ответы должны приходить на адрес отправителя SMTP. Проверка папки выполняется каждую минуту.</p><% } %>
+<p role="status" hidden></p>
+<div class="actions"><button name="action" value="test" class="sub">Проверить <%=prefix%></button>
+<button name="action" value="apply">Проверить и подключить</button></div>
+</form>
+<% if(c.managed){ %><details><summary>Вернуть настройки сервера</summary>
+<form method="post" action="/admin/mailbox/<%=c.kind%>">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="version" value="<%=c.version%>">
+<label><input required type="checkbox" name="confirm" value="yes"> Удалить настройки <%=prefix%> из панели. Если на сервере нет настроек, подключение отключится.</label>
+<button name="action" value="reset">Вернуть настройки сервера</button></form></details><% } %>
+</section><% } %>
+<script defer src="/admin/mailbox.js"></script>
