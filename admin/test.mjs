@@ -20,6 +20,7 @@ test('Панель, публикация и проверка копии',async t
  const post=(s,fields,origin)=>call('/admin/'+s,new URLSearchParams({csrf,...fields}),origin)
  const read=async path=>{const r=await call(path);assert.equal(r.status,200,path);return r.text()}
  assert.equal((await call('/admin/events')).status,303)
+ assert.equal((await call('/admin/articles/pilot/01')).status,303)
  assert.equal((await call('/admin/articles?id=01')).status,303)
  assert.equal((await post('login',{password},'https://example.org')).status,403)
  const ask=new URLSearchParams({topic:'Пост',question:'<b>Проверка</b>',email:'asker@example.test','q-visibility':'private'})
@@ -30,6 +31,31 @@ test('Панель, публикация и проверка копии',async t
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const schedule={op:'add',day:'2098-01-01',time:'10:30'}
+ assert.equal((await post('visit/schedule',schedule)).status,400)
+ assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,303)
+ assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,400)
+ for(const path of ['/calendar.html','/contacts.html'])assert.match(await read(path),/10:30 по Москве/)
+ assert.equal((await post('visit/schedule',{...schedule,op:'remove'})).status,303)
+ assert.match(await read('/contacts.html'),/Дату следующего молебна пока не объявили/)
+ assert.equal((await call('/admin/articles/pilot/13')).status,404)
+ for(let i=1;i<=12;i++){
+  const id=String(i).padStart(2,'0')
+  const result=await call('/admin/articles/pilot/'+id)
+  assert.equal(result.headers.get('x-robots-tag'),'noindex')
+  assert.equal(result.headers.get('cache-control'),'no-store')
+  const page=load(await result.text())
+  assert.ok(page('#material-'+id+' .km-text').text().length>200)
+  const href=page('.km-action').attr('href')
+  if(i===12||i===9||i===10)assert.equal(href,'/contacts.html#'+(i===12?'route':'rector'))
+  else{
+   const kind=[6,7,8].includes(i)?'repose':'health'
+   assert.equal(href,'/prayer.html?kind='+kind+'#note')
+   const note=load(await read(href))
+   assert.equal(note('#note #prayer-kind').val(),kind)
+   assert.ok(note('#print-prayer').length)
+  }
+ }
  const seoScreen=await read('/admin/visibility')
  assert.match(seoScreen,/Индексация портала/)
  assert.match(seoScreen,/Закрыта/)
@@ -1027,4 +1053,12 @@ test('MAX · сроки, повтор после сбоя, отмена посл
  t.mock.timers.tick(24*hour)
  await inbox.remind()
  assert.equal(out.length,2)
+})
+
+import {upcoming} from './visit.mjs'
+test('E2 · расписание по Москве, прошедшие и неверные даты исключены',()=>{
+ const rows=['11:00','10:00','09:00','25:00'].map(time=>({day:'2028-02-29',time}))
+ rows.push({day:'2028-02-30',time:'12:00'})
+ assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T06:00:00Z')).map(x=>x.time),['10:00','11:00'])
+ assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T08:00:00Z')),[])
 })

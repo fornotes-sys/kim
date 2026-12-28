@@ -8,6 +8,7 @@
 <div class="line"><h1><%=names[s]%></h1>
 <% if(content&&!form&&write){ %><a class="btn" href="?edit=new">＋ <%=({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]%></a><% } %></div>
 <% if(notice){ %><p role="status"><%=notice%></p><% } %>
+<% if(visits&&!form){ %><%- include('visit') %><% } %>
 <% if(s==='mailbox'){ %><%- include('mailbox') %>
 <% }else if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
 <% }else if(s==='articles'){ %><p><a class="btn" href="/admin/articles/series">Календарь шести серий · 90 дней</a></p><%- include('articles',editor) %>

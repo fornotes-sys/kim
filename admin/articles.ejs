@@ -1,5 +1,9 @@
 <div class="editorial">
 <% if(!current){ %>
+<% if(!q&&!status){ %><details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
+<p>Закрытый просмотр последней версии. До импорта показываем исходный текст. Ссылки на формы ведут на сайт.</p>
+<% for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
+<p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details><% } %>
 <p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
 <div class="box" <%=reserve.days<7||reserve.notes<7?'role=alert':''%>>
 <h2>Евангелие дня</h2>

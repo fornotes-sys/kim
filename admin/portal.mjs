@@ -22,6 +22,10 @@ function body(a,render){
  })
  return {html:$.html(),toc}
 }
+export function pilotPreview(a,render){
+ const markup=article({a,primary:true,preview:true,date,audio:'',publicPath,...body(a,render),related:[]})
+ return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Просмотр · '+a.id+'</title><link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script></head><body><main><nav class="km-links"><a href="/admin/articles">← Редакция</a> · Предпросмотр '+a.id+' из 12</nav>'+markup+'</main></body></html>'
+}
 function shell(original){
  const $=load(original)
  $('main').empty()
@@ -62,6 +66,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   if(dated)$('#kc-title').text('Православный календарь · '+$('#gospel time').text())
   const list=page==='index'?[]:editorial.live().filter(a=>!a.id.startsWith('day-'))
   const blocks=list.filter(a=>basePath(a)===path)
+  if(!list.length&&page==='prayer')integrate($,page,req)
   if(list.length){
    style($)
    const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)

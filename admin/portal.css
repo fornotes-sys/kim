@@ -29,3 +29,6 @@
 @media print{.km-rail,.km-end,.km-next,.km-find{display:none}.km-grid{display:block}}
 
 .km-toc summary{cursor:pointer;display:list-item}.km-toc summary::marker{font-size:.7em}.km-grid>.km-answer{margin-bottom:20px}.km-story .km-text pre{white-space:pre-wrap}
+#km-clear:not([hidden]){display:block;color:var(--gold-ink);text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-bottom:8px;cursor:pointer}
+#km-days{white-space:pre-line}
+#note{scroll-margin-top:110px}

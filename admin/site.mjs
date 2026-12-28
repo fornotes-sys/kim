@@ -30,7 +30,8 @@ function tracking($,m){
  if(m.ya)$('head').append(`<script>window.ym=function(){(ym.a=ym.a||[]).push(arguments)};ym.l=Date.now();ym(${m.ya},'init',{webvisor:false,clickmap:false,trackLinks:true})</script><script async src="https://mc.yandex.ru/metrika/tag.js"></script>`)
  if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
 }
-export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
+import {showVisit} from './visit.mjs'
+export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[]){
  const original=source(page).replace('<meta name="robots" content="noindex,nofollow" data-static-preview>','')
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
@@ -38,6 +39,8 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
  // These routes are served by the portal only, not the static design mirror.
  const menu=$('#mobile-menu a[href="prayer.html"]').closest('li')
  let dirty=menu.length>0
+ if(page==='calendar'||page==='contacts'){showVisit($,page,visits);dirty=true}
+ if(page==='prayer')m={}
  menu.after('<li><a href="/molitvy/" data-menu-close>Молитвослов</a></li>')
  $('.site-header .nav__list a[href="calendar.html"]').closest('li').after('<li><a href="/molitvy/"><span class="cap">М</span>олитвослов</a></li>')
  $('.colophon__nav a[href="calendar.html"]').after('<a href="/molitvy/">Молитвослов</a>')
