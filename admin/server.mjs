@@ -1,3 +1,4 @@
+import {moscow,supply} from './readings.mjs'
 import {portal} from './portal.mjs'
 import {articles} from './articles.mjs'
 import {worship,today} from './worship.mjs'
@@ -134,6 +135,17 @@ admin.post('/notes/worship',(req,res)=>{
  res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
 const editorial=articles(db,check)
+function checkReadings(){
+ const day=moscow()
+ if(get('readingAlert').date===day||!get('routes').readings?.length)return
+ const {days,notes}=supply(editorial.live(),day)
+ if(Math.min(days,notes)<7){
+  staff.record('readings','Календарь')
+  save('readingAlert',{date:day})
+ }
+}
+checkReadings()
+setInterval(checkReadings,3600000).unref()
 admin.post('/articles',(req,res)=>{
  const {can}=staff.view('articles',req.user)
  if(!can('articles')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)

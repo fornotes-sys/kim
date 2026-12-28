@@ -301,7 +301,7 @@ test('Редакция — замечания, согласование, пои�
  t.after(()=>db.close())
  const store=articles(db,assert.ok)
  const send=(op,rev,data={})=>store.change({id:'03',op,rev:String(rev),...data},'Тест',()=>true)
- send('import',0,{ids:store.view({}).missing.map(x=>x.id).join(',')})
+ send('import',0,{ids:store.view({}).missing.filter(x=>Number(x.id)<=12).map(x=>x.id).join(',')})
  send('save',1,{title:'Ребёнок',author:'Автор',body:'Текст'})
  assert.equal(store.view({q:'ребенок'}).rows.some(x=>x.id==='03'),true)
  send('submit',2)
@@ -324,7 +324,7 @@ test('Выпуск по Москве, отмена, сохранение про�
  t.after(()=>db.close())
  const store=articles(db,assert.ok),rel=releases(db,assert.ok)
  const send=(op,rev,data={})=>store.change({id:'01',op,rev:String(rev),...data},'Редактор',()=>true)
- send('import',0,{ids:store.view({}).missing.map(x=>x.id).join(',')})
+ send('import',0,{ids:store.view({}).missing.filter(x=>Number(x.id)<=12).map(x=>x.id).join(',')})
  const fields={title:'Публикация',author:'Автор',seo:'Поиск',answer:'Ответ',body:'Текст'}
  send('save',1,fields);send('submit',2);send('approve',3,{reviewer:'Проверяющий'})
  const now=Date.parse('2026-12-28T15:00:00Z')
@@ -364,4 +364,48 @@ test('Карта открытых адресов, поиск без аналит
  assert.equal($('.km-result').length,3)
  assert.equal($('.km-result').first().attr('href'),'/prayer.html#material-05')
  assert.equal((await read('/treby/')).headers.get('x-robots-tag'),null)
+})
+
+import {readings,moscow,step,supply,renderDay} from './readings.mjs'
+test('Календарь • московская полночь, запас, 30 чтений без пропусков и приватность бесед',()=>{
+ const before=new Date('2026-12-31T20:59:59Z'),after=new Date('2026-12-31T21:00:00Z')
+ assert.equal(moscow(before),'2026-12-31')
+ assert.equal(moscow(after),'2027-01-01')
+ assert.equal(step('2028-02-28',1),'2028-02-29')
+ assert.equal(supply([],'2026-12-28').days,30)
+ assert.equal(supply([],'2027-01-21').days,6)
+ assert.equal(supply([{id:'day-2027-01-22'}],'2027-01-21').notes,0)
+ const source=fs.readFileSync('../docs/calendar.html','utf8')
+ const day=(date,live=[])=>load(renderDay(source,date,{live:()=>live,render:x=>x},'https://example.test',after))
+ for(let i=0;i<30;i++){
+  const date=step('2026-12-28',i),r=readings.get(date),$=day(date)
+  assert.equal($('#gospel').length,1)
+  assert.equal($('#gospel time').attr('datetime'),date)
+  assert.ok($('#gospel').text().includes(r.ref))
+  assert.ok(!$.html().includes(r.note))
+  assert.equal($('#gospel a').first().attr('href'),r.bible)
+  assert.ok($('.kc-services').text().includes('не объявили'))
+ }
+ assert.equal(day('2027-02-29')('#gospel time').attr('datetime'),'2027-01-01')
+ assert.equal(day('2027-01-27')('.rg-label').length,0)
+ const live=[{id:'day-2027-01-07',body:'Проверенный текст',reviewer:'Рецензент',author:'Автор'}]
+ assert.match(day('2027-01-07',live)('.rg-note').text(),/Проверенный текст/)
+ assert.equal(day('2027-01-08',live)('.rg-note').length,0)
+ assert.equal(readings.get('2027-01-19').ref,'Мф.3:13-17')
+})
+test('Независимый импорт второй партии и 30 бесед',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok)
+ for(const [batch,n] of [['second',12],['days',30]]){
+  const v=store.view({})
+  const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
+  assert.equal(ids.length,n)
+  const request={op:'import',batch,ids:ids.join(',')}
+  store.change(request,'Тест',()=>true)
+  assert.throws(()=>store.change(request,'Тест',()=>true))
+ }
+ assert.equal(store.view({}).count,42)
+ assert.equal(store.view({id:'22'}).doc.ws,'68')
+ assert.equal(store.live().length,0)
 })

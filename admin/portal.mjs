@@ -1,3 +1,4 @@
+import {renderDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
 import {readFileSync} from 'node:fs'
@@ -28,9 +29,15 @@ function shell(original){
  return $
 }
 export function portal({app,origin,editorial,pageHTML,indexable}){
+ app.get('/readings.css',(req,res)=>res.sendFile(join(import.meta.dirname,'readings.css')))
+ app.get('/kalendar/evangelie/',(req,res)=>res.redirect(302,'/calendar.html'+(validDay(req.query.date)?'?date='+req.query.date:'')+'#gospel'))
+ app.get('/sitemap-calendar.xml',(req,res)=>{
+  if(!indexable)return res.sendStatus(404)
+  res.type('application/xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...readings.keys()].map(day=>'<url><loc>'+origin+'/calendar.html?date='+day+'</loc></url>').join('')+'</urlset>')
+ })
  app.get(['/portal.css','/portal.js'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
  app.get('/sitemap-articles.xml',(req,res)=>{
-  const list=editorial.live()
+  const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   if(!indexable||!list.length)return res.sendStatus(404)
   res.set('Cache-Control','no-cache').type('application/xml').send(mapXML(list,origin))
  })
@@ -42,7 +49,13 @@ export function portal({app,origin,editorial,pageHTML,indexable}){
  }
  function decorate(page,original,req,res){
   if(page==='index')return original
-  const list=editorial.live()
+  const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
+  const calendar=page==='calendar'
+  if(calendar){
+   const requested=req.query.date
+   if(!indexable||!readings.has(requested||moscow())||Object.keys(req.query).some(k=>k!=='date'))res.set('X-Robots-Tag','noindex')
+   original=renderDay(original,requested,editorial,origin)
+  }
   if(!list.length)return original
   const $=load(original)
   style($)
@@ -50,13 +63,13 @@ export function portal({app,origin,editorial,pageHTML,indexable}){
   const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)
   for(const a of blocks)insert(story(a,list))
   insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
-  if(blocks.length)metadata($,origin,'/'+page+'.html',$('h1').first().text(),$('meta[name=description]').attr('content'),blocks,false)
+  if(blocks.length&&!calendar)metadata($,origin,'/'+page+'.html',$('h1').first().text(),$('meta[name=description]').attr('content'),blocks,false)
   integrate($,page,req)
-  if((blocks.length&&!indexable)||Object.keys(req.query).length)res.set('X-Robots-Tag','noindex')
+  if(!calendar&&((blocks.length&&!indexable)||Object.keys(req.query).length))res.set('X-Robots-Tag','noindex')
   return $.html()
  }
  app.get(/^\/(?:materials|molitvy|treby|pominovenie)(?:\/.*)?$/,(req,res)=>{
-  const list=editorial.live()
+  const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   const path=req.path.endsWith('/')?req.path:req.path+'/'
   const a=list.find(x=>x.path===path)
   if(!list.length||(!a&&path!==home))return res.sendStatus(404)
@@ -112,7 +125,7 @@ function metadata($,origin,path,title,desc,items,standalone){
 
 function mapXML(list,origin){
  const pages=new Map([[home,0]])
- for(const a of list)pages.set(basePath(a),Math.max(pages.get(basePath(a))||0,a.due))
+ for(const a of list)if(basePath(a)!=='/calendar.html')pages.set(basePath(a),Math.max(pages.get(basePath(a))||0,a.due))
  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
   [...pages].map(([path,time])=>'<url><loc>'+origin+path+'</loc>'+(time?'<lastmod>'+new Date(time).toISOString()+'</lastmod>':'')+'</url>').join('')+'</urlset>'
 }
