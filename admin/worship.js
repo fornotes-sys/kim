@@ -3,6 +3,12 @@ for(const all of document.querySelectorAll('.all')){
 }
 document.addEventListener('submit',e=>{
  const op=e.submitter?.value
+ if(e.target.elements.scope?.value==='selected'){
+  const count=e.target.querySelectorAll('[name=selected]:checked').length
+  if(!count){e.preventDefault();alert('Выберите хотя бы одну записку.');return}
+  if(!confirm((op==='done'?'Подтвердить поминовение':'Отменить подтверждение')+' для выбранных записок ('+count+')?'))e.preventDefault()
+  return
+ }
  const message={done:'Все имена этого списка помянуты за эту службу?',undo:'Отменить поминовение всего списка за эту дату и вернуть его в работу?'}[op]
  if(message&&!confirm(message))e.preventDefault()
 })

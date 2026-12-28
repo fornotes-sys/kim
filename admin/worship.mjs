@@ -69,11 +69,18 @@ export function worship(db,mail,check){
   check(g,'Список изменился. Обновите страницу и проверьте имена.')
   check(['print','unprint','done','undo'].includes(op)&&g.done===(op==='undo'))
   check(op!=='done'||day<=v.now,'Подтвердить поминовение можно только в день службы или позднее')
-  for(const n of g.items){
+  const selected=new Set([b.selected].flat())
+  const items=b.scope==='selected'?g.items.filter(n=>selected.has(n.id)):g.items
+  check(!b.scope||b.scope==='selected')
+  if(b.scope==='selected'){
+   check(['done','undo'].includes(op)&&items.length>0&&items.length===selected.size,'Выберите записки из текущего списка')
+  }
+  for(const n of items){
    if(op==='unprint'){
     run('DELETE FROM readings WHERE id=? AND day=? AND done IS NULL',n.id,day)
    }else if(op==='undo'){
-    run('DELETE FROM readings WHERE id=? AND day=?',n.id,day)
+    if(n.printed)run('UPDATE readings SET done=NULL WHERE id=? AND day=?',n.id,day)
+    else run('DELETE FROM readings WHERE id=? AND day=?',n.id,day)
     run('UPDATE intentions SET closed=NULL WHERE id=?',n.id)
    }else{
     run(`INSERT INTO readings(id,day,printed,done) VALUES(?,?,?,?)

@@ -231,3 +231,26 @@ test('Сорокоуст — 40 разных литургий, повторна�
  assert.equal(db.prepare('SELECT count(*) n FROM readings').get().n,0)
  assert.deepEqual(mail.inbox().map(n=>n.id),['c'])
 })
+
+test('Часть списка, тёзки, устаревшая вкладка и отмена по одной записке',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec("CREATE TABLE notes(id TEXT PRIMARY KEY); INSERT INTO notes VALUES('a'),('b'),('c')")
+ initWorship(db)
+ const mail={inbox:()=>['a','b','c'].map(id=>({id,created:0,body:'Тест',kind:'health'}))}
+ const s=worship(db,mail,assert.ok),day='2025-01-01'
+ s.change({op:'assign',day,rite:'forty',id:['a','b','c']})
+ const group=done=>s.view(day).groups.find(g=>g.done===done)
+ s.change({op:'print',day,key:group(false).key})
+ const partial={day,key:group(false).key,scope:'selected',op:'done'}
+ assert.throws(()=>s.change(partial))
+ assert.throws(()=>s.change({...partial,selected:['a','other']}))
+ s.change({...partial,selected:['a','b']})
+ assert.throws(()=>s.change({...partial,selected:'c'}))
+ assert.deepEqual(group(false).items.map(x=>x.id),['c'])
+ s.change({...partial,op:'undo',key:group(true).key,selected:'b'})
+ assert.equal(group(false).printed,true)
+ assert.deepEqual(group(false).items.map(x=>x.id),['b','c'])
+ assert.deepEqual(group(true).items.map(x=>x.id),['a'])
+ assert.deepEqual(s.view('2025-01-02').assigned.map(x=>x.total),[1,0,0])
+})
