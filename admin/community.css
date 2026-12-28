@@ -1,0 +1,14 @@
+.community{margin:0;background:#f8f5ed;color:#153b39;font:18px/1.6 system-ui;overflow-wrap:anywhere}
+.community main{max-width:740px;padding:4vw;margin:auto}
+.community h1,.community h2{font:normal clamp(30px,5vw,46px)/1.15 Georgia}
+.community h2{font-size:30px}
+.community section,.community details,.community dl{margin:24px 0;padding:clamp(16px,4vw,32px);border-radius:16px;background:white}
+.community a,.reader-tools a{color:#145853;text-underline-offset:4px}
+.community summary{cursor:pointer}
+.community fieldset{border:1px solid #d5dacd;min-width:0}
+.community label,.community [data-book]:not([hidden]){display:block;margin:14px 0}
+.community input{font:inherit;max-width:100%;box-sizing:border-box}
+.community dl div{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding:8px 0}
+.community button,.reader-tools button{border:0;background:#154843;color:white;padding:11px 16px;margin:6px;border-radius:8px;font:16px/1.4 system-ui;cursor:pointer}
+.reader-tools{font:17px/1.6 system-ui;max-width:740px;margin:20px auto;padding:12px;overflow-wrap:anywhere}
+@media print{.reader-tools{display:none}}

@@ -4,9 +4,12 @@ import {join} from 'node:path'
 import {readFileSync} from 'node:fs'
 import {compile} from 'ejs'
 const template=name=>compile(readFileSync(join(import.meta.dirname,name+'.ejs'),'utf8'))
-const article=template('story'),catalog=template('catalog')
+const renderStory=template('story'),renderCatalog=template('catalog')
+const article=data=>renderStory(data)+communityLinks
+const catalog=data=>renderCatalog(data)+communityLinks
 const home='/materials/'
-import {publicPath,topics} from './topics.mjs'
+const communityLinks='<nav class="reader-tools" aria-label="Мой приход"><a href="/community/#books">Мои закладки</a> · <a data-event="meet" href="/community/#meet">Об отце Кирилле и приходе</a> · <a href="/community/#letter">Письмо за неделю</a></nav>'
+import {publicPath,topics,topicsFor} from './topics.mjs'
 const basePath=a=>publicPath(a).split('#')[0]
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'})
 function body(a,render){
@@ -45,6 +48,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   return article({a,primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
  }
  function style($){
+  $('head').append('<link rel="stylesheet" href="/community.css"><script defer src="/community.js"></script>')
   if(!$('script[src="/reader.js"]').length)$('head').append('<link rel="stylesheet" href="/reader.css"><script src="/reader.js" defer></script>')
   $('head').append('<link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script>')
  }
@@ -157,7 +161,10 @@ function search(list,q){
  }).filter(x=>x.score).sort((a,b)=>b.score-a.score).map(x=>x.a)
 }
 function related(a,list){
- const ids=new Set([a.next,...list.filter(b=>b.next===a.id).map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
+ const groups=topicsFor(a.id)
+ const overlap=b=>groups.filter(t=>t.ids.includes(+b.id)).length
+ const peers=list.filter(overlap).sort((a,b)=>overlap(b)-overlap(a))
+ const ids=new Set([a.next,...list.filter(b=>b.next===a.id).map(b=>b.id),...peers.map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
  return [...ids].map(id=>list.find(x=>x.id===id)).filter(x=>x&&x.id!==a.id).slice(0,3)
 }
 function integrate($,page,req){

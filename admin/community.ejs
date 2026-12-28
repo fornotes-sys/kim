@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кирилл и Мефодий · <%=mode==='report'?'Читатели':'Мой приход'%></title>
+<link rel="stylesheet" href="/community.css">
+<%if(mode==='home'){%><script defer src="/community.js"></script><%}%></head>
+<body class="community"><main>
+<%if(mode==='report'){%>
+<a href="/admin/articles">← Материалы</a>
+<h1>Читатели и рассылка</h1>
+<p>За 28 дней, по Москве. События с согласия читателя на этом устройстве. Первый визит отсчитывается с момента согласия. Каждая строка учитывается один раз в день на устройстве. Переход к контактам сам по себе не подтверждает участие человека в жизни прихода.</p>
+<dl><%for(const [key,name] of Object.entries(events)){%><div><dt><%=name%></dt><dd><%=counts.find(r=>r.event===key)?.n||0%></dd></div><%}%></dl>
+<h2>Воскресное письмо</h2><p><%=active?'Включено':'Выключено'%> · Подтверждённых подписок на подборки сейчас <%=total%></p>
+<%for(const [key,name] of Object.entries({sent:'Передано почтовому серверу',failed:'Ошибка',pending:'Отправка не подтверждена'})){%><p><%=name%> · <%=states.find(r=>r.state===key)?.n||0%></p><%}%>
+<h2>Что вошло бы в письмо сегодня</h2><p>До шести публикаций без повторов на все выбранные темы.</p>
+<%for(const [k,name] of sections){const items=preview(k)%><details><summary><%=name%> · <%=items.length%></summary>
+<%for(const a of items){%><p><a href="<%=publicPath(a)%>"><%=a.title%></a></p><%}%></details><%}%>
+<%}else{%>
+<a href="/">← На главную</a>
+<%if(mode==='home'){%>
+<h1>Мой приход</h1>
+<nav><a href="#books">Закладки</a> · <a href="#meet">Знакомство</a> · <a href="#letter">Письмо за неделю</a></nav>
+<section id="books"><h2>Продолжить чтение</h2>
+<p id="empty">Откройте материал и нажмите «Сохранить». Закладки и место чтения останутся в этом браузере.</p>
+<%for(const a of list){%><div hidden data-book="<%=a.id%>"><a href="<%=publicPath(a)%>"><%=a.title%></a></div><%}%>
+<button id="clear" hidden>Удалить все закладки и места чтения</button>
+<%if(list.length){%><p><a href="/materials/">Выбрать материал</a></p><%}%></section>
+<section id="meet"><h2>Познакомимся?</h2>
+<p>Мы создаём приход святых Кирилла и Мефодия на Пулковских высотах. Храм строится. Помещения для семейных занятий у нас пока нет.</p>
+<p>Наш настоятель — иерей Кирилл Александрович Шатров. Если хочется поговорить с отцом Кириллом, можно начать с простой просьбы. «Здравствуйте, я из вашего района. Подскажите, когда можно поговорить со священником?»</p>
+<p><a data-event="contact" href="/contacts.html#rector">Как связаться с настоятелем</a></p>
+<%for(const id of ['12','14','15','19']){const a=list.find(x=>x.id===id);if(a){%><p><a href="<%=publicPath(a)%>"><%=a.title%></a></p><%}}%>
+<details><summary>Чем я могу помочь из дома?</summary><p>Можно прочитать семейное занятие вместе с внуками и рассказать нам, что оказалось непонятно. А если у вас есть время помогать регулярно, напишите, что вы любите делать и сколько времени у вас есть.</p>
+<a data-event="help" href="mailto:hram-km-pv@yandex.ru">Написать в приход о помощи</a></details></section>
+<%}%>
+<section id="letter"><h2>Письмо за неделю</h2>
+<%if(message){%><p role="status"><%=message%></p><%}%>
+<p>По воскресеньям собираем новые материалы по вашим темам в одно письмо. Если за неделю ничего не вышло, письмо не придёт.</p>
+<%if(!active){%><p>Отправка еженедельных писем пока выключена.</p><%}%>
+<%if(active||mode==='manage'){%>
+<form method="post" action="<%=mode==='home'?'/subscribe':'/weekly/'+manage%>">
+<input type="hidden" name="source" value="community"><input type="hidden" name="weekly" value="yes">
+<fieldset><legend>Выберите одну или несколько тем</legend>
+<%for(const [key,name] of sections){%><label><input type="checkbox" name="topics" value="<%=key%>" <%=keys.includes(key)?'checked':''%>> <%=name%></label><%}%></fieldset>
+<%if(mode==='home'){%><label>Электронная почта <input required type="email" name="email" maxlength="254"></label><%}%>
+<label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и выбранных тем и получение еженедельного письма. Изменить выбор и отписаться можно по ссылке в письме.</label>
+<button><%=mode==='home'?'Получить ссылку для подтверждения':'Сохранить темы'%></button>
+<%if(mode==='manage'){%><button formnovalidate name="off" value="yes">Отключить подборку</button><p><a href="/unsubscribe/<%=stop%>">Отписаться от всех писем</a></p><%}%></form><%}%></section>
+<%if(mode==='home'){%><details><summary>Настройки статистики</summary>
+<label><input type="checkbox" id="stats"> Разрешаю считать визиты, возвращения и действия на этом устройстве. В статистику отправляется только вид действия, без тем, закладок и адреса почты. Согласие можно снять здесь.</label></details><%}%>
+<%}%></main></body></html>

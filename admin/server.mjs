@@ -1,3 +1,4 @@
+import {returns} from './return.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
@@ -106,7 +107,7 @@ admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worshi
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
 const mail=setup({record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
-const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
+const staff=team({weeklyEnabled:env.KIM_WEEKLY==='1',app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
 auto()
 setInterval(auto,3600000).unref()
 admin.get('/login',(req,res)=>res.render('login',{recovery:mail.recovery,error:false}))
@@ -141,6 +142,7 @@ admin.post('/notes/worship',(req,res)=>{
 })
 series({admin,staff,db})
 const editorial=articles(db,check)
+returns({app,admin,staff,db,mail,origin,editorial,encrypt,decrypt,env,hash})
 function checkReadings(){
  const day=moscow()
  if(get('readingAlert').date===day||!get('routes').readings?.length)return
