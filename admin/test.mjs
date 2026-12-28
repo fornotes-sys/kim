@@ -617,7 +617,8 @@ test('IMAP · две темы одного автора, повтор, смен�
   }
  })
  const env={SMTP_FROM:'site@example.test',IMAP_HOST:'example.test',IMAP_USER:'site',IMAP_PASS:'mock'}
- const connect=()=>questionMail({db,env,unpack,save,transaction,clientFactory})
+ const received=[]
+ const connect=()=>questionMail({db,env,unpack,save,transaction,clientFactory,onIncoming:(id,turn)=>received.push([id,turn])})
  const service=connect()
  const recipient='visitor@example.test'
  function sent(id){
@@ -654,6 +655,7 @@ test('IMAP · две темы одного автора, повтор, смен�
  validity++
  await connect().poll()
  assert.equal(read(2).replies.length,3)
+ assert.deepEqual(received,[[2,2],[2,3]])
  const next={time:Date.now(),body:'Ещё ответ',state:'sending'}
  q.replies.push(next)
  assert.equal(service.prepare(q,next).inReplyTo,'<next@example.test>')
@@ -674,4 +676,91 @@ test('Проверка почты · только ответ с нужного �
  assert.ok(!await match(direct,'Auto-Submitted: auto-replied\r\n'))
  assert.ok(!await match(direct,'List-ID: mailing-list\r\n'))
  assert.ok(!await match('Subject: Re: '+p.id))
+})
+
+test('Уведомления и ответ из личного диалога MAX с подтверждением',async t=>{
+ const dir=fs.mkdtempSync(tmpdir()+'/priest-'),password=randomBytes(20).toString('hex')
+ const base='http://127.0.0.1:32179',origin='https://parish.example.test'
+ const child=spawn(process.execPath,['--import','./mock-mail.mjs','--import','./mock-max.mjs','server.mjs'],{env:{...process.env,
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',PORT:'32179',KIM_ORIGIN:origin,
+ KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
+ await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
+ let cookie='',csrf=''
+ const call=(path,data)=>fetch(base+path,{method:data?'POST':'GET',headers:{origin,cookie},redirect:'manual',body:data?new URLSearchParams({csrf,...data}):undefined})
+ const login=await call('/admin/login',{password})
+ cookie=login.headers.get('set-cookie').split(';')[0]
+ const routes=async()=>load(await (await call('/admin/routes')).text())
+ csrf=(await routes())('[name=csrf]').val()
+ const manage=(op,fields={})=>call('/admin/priest-alerts',{op,...fields})
+ assert.equal((await manage('connect',{csrf:'bad'})).status,403)
+ assert.equal((await manage('connect',{token:'mock-token-never-used'})).status,303)
+ const lines=file=>fs.existsSync(dir+'/'+file)?fs.readFileSync(dir+'/'+file,'utf8').trim().split('\n').map(l=>JSON.parse(l)):[]
+ const bot=()=>lines('bot'),letters=()=>lines('outbox')
+ const secret=bot().find(m=>m.path==='/subscriptions').body.secret
+ assert.equal((await manage('pair',{email:'Администратор',question:'on',letter:'on'})).status,303)
+ const command=(await routes())('[role=status]').text().match(/\/link [a-f0-9]+/)[0]
+ const hook=(mid,text,ref='',uid=55,type='dialog',key=secret)=>fetch(base+'/api/max/priest',{method:'POST',
+  headers:{'Content-Type':'application/json','X-Max-Bot-Api-Secret':key},body:JSON.stringify({update_type:'message_created',
+   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text},link:{type:'reply',message:{mid:ref}}}})})
+ const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}assert.fail('Нет ожидаемого события')}
+ assert.equal((await hook('no',command,'',55,'dialog','bad')).status,403)
+ await hook('pair',command)
+ await until(()=>bot().at(-1).body.text?.includes('подключены'))
+ const recipient='priest@example.test'
+ assert.equal((await call('/admin/routes',{question:recipient,letter:'other@example.test'})).status,303)
+ const ask=async question=>call('/api/questions',{topic:'Пост',email:'visitor@example.test',question,'q-visibility':'private'})
+ assert.equal((await ask('Личный текст')).status,201)
+ await until(()=>letters().length===1&&bot().at(-1).body.text?.includes('№1'))
+ const notice=bot().at(-1)
+ const deep=await fetch(base+'/admin/questions?open=1',{redirect:'manual'})
+ assert.equal(deep.headers.get('location'),'/admin/login?question=1')
+ assert.equal(load(await (await fetch(base+'/admin/login?question=1')).text())('[name=question]').val(),'1')
+ assert.equal(letters()[0].to,recipient)
+ assert.ok(letters()[0].text.includes('/admin/questions?open=1'))
+ assert.doesNotMatch(letters()[0].text+notice.body.text,/visitor|Личный текст/)
+ await hook('wrong','Ответ',notice.mid,56)
+ await hook('group','Ответ',notice.mid,55,'chat')
+ assert.equal(bot().at(-1).mid,notice.mid)
+ await hook('reply','Личный ответ',notice.mid)
+ const confirm=()=>bot().at(-1).body.text?.match(/Отправить [a-f0-9]{12}/)?.[0]
+ await until(confirm)
+ const pin=confirm()
+ assert.equal(letters().length,1)
+ await hook('confirm',pin)
+ await until(()=>bot().at(-1).body.text?.includes('принял ответ'))
+ await hook('confirm',pin)
+ await hook('again',pin)
+ await hook('stale','Второй ответ',notice.mid)
+ await until(confirm)
+ await hook('stale-confirm',confirm())
+ await until(()=>bot().at(-1).body.text?.includes('изменилась'))
+ assert.equal(letters().length,2)
+ assert.equal(letters()[1].to,'visitor@example.test')
+ assert.equal(letters()[1].text,'Личный ответ')
+ const page=await (await call('/admin/questions?open=1')).text()
+ assert.match(page,/Администратор · MAX/)
+ assert.match(page,/Отвечено/)
+ assert.doesNotMatch(await (await call('/questions.html')).text(),/Личный ответ/)
+ const replyHeaders=['From: visitor@example.test','Message-ID: <another@example.test>',
+  'In-Reply-To: '+letters()[1].messageId,'Content-Type: text/plain; charset=utf-8','','Личное уточнение']
+ fs.writeFileSync(dir+'/incoming',replyHeaders.join('\r\n'))
+ const incoming={action:'apply',host:'imap.example.test',user:'site',port:'993',folder:'INBOX',pass:'mock',version:0}
+ assert.equal((await call('/admin/mailbox/imap',incoming)).status,303)
+ await until(()=>letters().length===3&&bot().at(-1).body.text?.includes('Новое письмо'))
+ assert.equal(letters()[2].to,'other@example.test')
+ const followUp=bot().at(-1)
+ assert.doesNotMatch(letters()[2].text+followUp.body.text,/visitor|Личное уточнение/)
+ await hook('follow','Уточняющий ответ',followUp.mid)
+ await until(confirm)
+ await hook('follow-confirm',confirm())
+ await until(()=>letters().length===4)
+ assert.equal(letters()[3].inReplyTo,'<another@example.test>')
+ assert.equal(letters()[3].to,'visitor@example.test')
+ assert.equal((await call('/admin/mailbox/imap',{...incoming,version:1})).status,303)
+ const id=(await routes())('[name=id]').first().val()
+ assert.equal((await manage('remove',{id})).status,303)
+ assert.equal((await ask('Другой вопрос')).status,201)
+ await until(()=>letters().length===5)
+ assert.ok(!bot().some(m=>m.body.text?.includes('№2')))
 })

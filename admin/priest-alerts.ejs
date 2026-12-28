@@ -1,0 +1,40 @@
+<section class="box">
+<h2>Уведомления священнику</h2>
+<p>Для почты укажите получателей в первых двух полях ниже. В уведомлении будут номер вопроса и ссылка на закрытую переписку. Текст и контакты прихожанина остаются в панели.</p>
+<p>В очереди · <%=alerts.pending%>　 Ошибки за семь дней · <%=alerts.failed%></p>
+<% if(alerts.failed){ %>
+<form method="post" action="/admin/priest-alerts"><input type="hidden" name="csrf" value="<%=csrf%>"><button name="op" value="retry">Повторить неудачные отправки</button></form>
+<% } %>
+<h3>Личные сообщения в MAX</h3>
+<% if(!alerts.connected){ %>
+<p>Подключите отдельного бота прихода. Для приёма ответов сайту нужен публичный адрес с HTTPS.</p>
+<form method="post" action="/admin/priest-alerts" autocomplete="off">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Токен бота<input name="token" type="password" autocomplete="new-password" maxlength="512" required></label>
+<button name="op" value="connect">Подключить MAX</button></form>
+<% }else{ %>
+<p>Подключён бот «<%=alerts.name%>».</p>
+<% for(const b of alerts.bindings){ %>
+<form method="post" action="/admin/priest-alerts">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=b.id%>">
+<strong><%=b.email%></strong>
+<% if(b.valid){ %>
+<label><input name="question" type="checkbox" <%=b.kinds.includes('question')?'checked':''%>> Новые вопросы</label>
+<label><input name="letter" type="checkbox" <%=b.kinds.includes('letter')?'checked':''%>> Ответные письма</label>
+<button name="op" value="edit">Сохранить</button>
+<% }else{ %><p>Учётная запись изменилась. Удалите привязку и создайте новую.</p><% } %>
+<button name="op" value="remove" class="sub">Отключить получателя</button>
+</form>
+<% } %>
+<details><summary>Подключить получателя</summary>
+<p>Выберите учётную запись с правом отвечать. Передайте одноразовый код лично владельцу этой записи. Он должен отправить команду боту в личном чате.</p>
+<form method="post" action="/admin/priest-alerts">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Получатель<select name="email"><% for(const p of alerts.choices){ %><option><%=p.email%></option><% } %></select></label>
+<label><input name="question" type="checkbox" checked> Новые вопросы</label>
+<label><input name="letter" type="checkbox" checked> Ответные письма</label>
+<button name="op" value="pair">Создать код на 10 минут</button></form></details>
+<p>Для ответа в MAX выберите «Ответить» на уведомлении. Отправьте текст боту и подтвердите его отдельной командой. Прихожанин получит письмо по электронной почте.</p>
+<details><summary>Отключить бота и удалить привязки</summary>
+<form method="post" action="/admin/priest-alerts"><input type="hidden" name="csrf" value="<%=csrf%>"><button name="op" value="disconnect">Отключить MAX</button></form></details>
+<% } %></section>

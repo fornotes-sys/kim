@@ -4,7 +4,7 @@ const rights={
  draft:'draftQuestions',submit:'draftQuestions',approve:'reviewQuestions',
  revise:'reviewQuestions',publish:'publishQuestions',withdraw:'publishQuestions'
 }
-export function questionDesk({connections,db,admin,staff,mail,encrypt,decrypt,check,transaction}){
+export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction}){
  const columns=db.prepare('PRAGMA table_info(questions)').all()
  for(const name of ['rev','seen','live','activity']){
   if(!columns.some(c=>c.name===name))db.exec('ALTER TABLE questions ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0')
@@ -24,7 +24,7 @@ export function questionDesk({connections,db,admin,staff,mail,encrypt,decrypt,ch
   const config=connections.incoming
   const settings={IMAP_HOST:config.host,IMAP_PORT:config.port,IMAP_USER:config.user,IMAP_PASS:config.pass,
    IMAP_FOLDER:config.folder,SMTP_FROM:connections.from}
-  mailbox=questionMail({db,env:settings,transaction,unpack,save,clientFactory:()=>connections.imapClient(config)})
+  mailbox=questionMail({onIncoming:(id,turn)=>alerts.queue('letter',id,turn),db,env:settings,transaction,unpack,save,clientFactory:()=>connections.imapClient(config)})
   mailbox.start()
  }
  connections.onChange(reload)
@@ -35,8 +35,38 @@ export function questionDesk({connections,db,admin,staff,mail,encrypt,decrypt,ch
   const valid=n=>Number.isSafeInteger(n)&&n>0?n:Number.MAX_SAFE_INTEGER
   const rows=db.prepare('SELECT * FROM questions WHERE (activity,id)<(?,?) '+(unread?'AND seen=0 ':'')+'ORDER BY activity DESC,id DESC LIMIT 51')
    .all(valid(stamp),valid(before))
+  if(/^[1-9]\d{0,14}$/.test(query.open)&&!rows.slice(0,50).some(r=>r.id===Number(query.open))){
+   const selected=db.prepare('SELECT * FROM questions WHERE id=?').get(query.open)
+   if(selected)rows.unshift(selected)
+  }
   return {mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
  }
+ async function sendReply(q,actor,body){
+   check(mail.enabled,'Почта пока не настроена.')
+   check(/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(q.email),'Проверьте адрес получателя.')
+   const entry={body,time:Date.now(),actor,state:'sending'}
+   q.seen=1
+   ;(q.replies??=[]).push(entry)
+   q.status='В работе'
+   const headers=mailbox.prepare(q,entry)
+   try{
+    const result=await mail.notify(q.email,'Ответ священника на ваш вопрос',entry.body,headers)
+    entry.state=result?.accepted?.length===1?'sent':'failed'
+   }catch{entry.state='failed'}
+   if(entry.state==='sent')q.status='Отвечено'
+   return entry
+ }
+ alerts.attach(async(draft,email)=>{
+  const row=db.prepare('SELECT * FROM questions WHERE id=?').get(draft.qid)
+  if(!row)return 'Вопрос не найден.'
+  const q=unpack(row)
+  if((q.replies?.length||0)!==draft.turn)return 'Переписка изменилась. Письмо не отправлено. Откройте свежую переписку в панели.'
+  if(!mail.enabled)return 'Почта отключена. Ответьте через панель после настройки SMTP.'
+  const entry=await sendReply(q,email+' · MAX',draft.body)
+  q.activity=Date.now()
+  save(q)
+  return entry.state==='sent'?'Почтовый сервер принял ответ.':'Отправка не подтверждена. Текст сохранён в панели.'
+ })
  admin.post('/questions/:id',async(req,res)=>{
   const {op,csrf,rev}=req.body||{}
   const user=req.user
@@ -58,17 +88,7 @@ export function questionDesk({connections,db,admin,staff,mail,encrypt,decrypt,ch
   if(last?.state==='sending')last.state='unknown'
   if(op==='work')q.status='В работе'
   else if(op==='reply'){
-   check(mail.enabled,'Почта пока не настроена.')
-   check(/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(q.email),'Проверьте адрес получателя.')
-   const entry={body:field('body',6000),time:Date.now(),actor,state:'sending'}
-   ;(q.replies??=[]).push(entry)
-   q.status='В работе'
-   const headers=mailbox.prepare(q,entry)
-   try{
-    const result=await mail.notify(q.email,'Ответ священника на ваш вопрос',entry.body,headers)
-    entry.state=result?.accepted?.length===1?'sent':'failed'
-   }catch{entry.state='failed'}
-   if(entry.state==='sent')q.status='Отвечено'
+   const entry=await sendReply(q,actor,field('body',6000))
    user.notice=entry.state==='sent'?'Почтовый сервер принял ответ.':'Отправка не подтверждена. Текст сохранён в истории.'
   }else if(!['read','unread'].includes(op)){
    check(q.visibility==='public','Автор выбрал личный ответ.')

@@ -7,7 +7,7 @@ const ids=value=>String([value].flat().join(' ')).match(/<[^<>\s]{1,500}>/g)||[]
 const maxSize=8*1024*1024
 const parse=source=>simpleParser(source,{skipTextToHtml:true,skipImageLinks:true,maxHtmlLengthToParse:maxSize})
 
-export function questionMail({db,env,unpack,save,transaction,clientFactory=options=>new ImapFlow(options)}){
+export function questionMail({onIncoming=()=>{},db,env,unpack,save,transaction,clientFactory=options=>new ImapFlow(options)}){
  db.exec(`CREATE TABLE IF NOT EXISTS question_links(
   key TEXT PRIMARY KEY, question INTEGER NOT NULL, created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS question_cursor(
@@ -93,6 +93,7 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
       q.activity=Date.now()
       save(q)
       link.run(key,q.id,time)
+      onIncoming(q.id,q.replies.length)
      }
     }
     mark.run(account,validity,uid,status.skipped+Number(skip))
