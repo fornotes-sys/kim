@@ -20,6 +20,12 @@ ImapFlow.prototype.connect=async function(){
 }
 ImapFlow.prototype.mailboxOpen=async function(folder,options){
  if(folder!=='INBOX'||!options.readOnly)throw Error('folder')
- return {exists:0,uidValidity:1,uidNext:1}
+ this.source=fs.existsSync(process.env.KIM_DATA+'/incoming')?fs.readFileSync(process.env.KIM_DATA+'/incoming'):null
+ return {exists:this.source?1:0,uidValidity:1,uidNext:this.source?2:1}
 }
 ImapFlow.prototype.close=function(){}
+ImapFlow.prototype.search=async function(){return this.source?[1]:[]}
+ImapFlow.prototype.fetchOne=async function(uid,query){
+ if(query.headers)return {headers:this.source.subarray(0,this.source.indexOf('\r\n\r\n')+4),size:this.source.length}
+ return {source:this.source,internalDate:new Date()}
+}
