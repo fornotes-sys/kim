@@ -114,6 +114,7 @@ export function portal({app,origin,editorial,reports=()=>({}),pageHTML,indexable
   const $=shell(pageHTML('questions',filtered||a?.id==='08'))
   style($)
   support($,null,{},null)
+  if(!a)$('.nav__list a[href="/materials/"]').attr('aria-current','page')
   const title=a?.title||topic?.title||'Материалы прихода'
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')

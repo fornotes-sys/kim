@@ -22,6 +22,10 @@ export function visitRoutes(admin,get,save,check){
 }
 export function showVisit($,page,rows){
  const next=upcoming(rows)[0]
+ if(page==='index'){
+  if(next)$('.vis-strip time').attr('datetime',next.day+'T'+next.time+':00+03:00').text(new Date(next.day+'T12:00Z').toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long'})+' в '+next.time)
+  return
+ }
  const where='у поклонного креста на улице Евгения Котова в Шушарах'
  const text=next?'Ближайший молебен '+where+' — '+new Date(next.day+'T12:00Z').toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'})+' в '+next.time+' по Москве.':'Дату следующего молебна пока не объявили. Встречаемся '+where+'.'
  if(page==='calendar')$('#schedule p').first().text(text)

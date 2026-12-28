@@ -35,6 +35,7 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('visit/schedule',schedule)).status,400)
  assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,303)
  assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,400)
+ assert.equal(load(await read('/'))('.vis-strip time').attr('datetime'),'2098-01-01T10:30:00+03:00')
  for(const path of ['/calendar.html','/contacts.html'])assert.match(await read(path),/10:30 по Москве/)
  assert.equal((await post('visit/schedule',{...schedule,op:'remove'})).status,303)
  assert.match(await read('/contacts.html'),/Дату следующего молебна пока не объявили/)
@@ -169,7 +170,7 @@ test('Панель, публикация и проверка копии',async t
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
  const front=load(await read('/'))
- for(const place of ['.site-header .kim-quick','#mobile-menu','.prayer__copy','.colophon__nav']){
+ for(const place of ['.vis-strip','#mobile-menu','.prayer__copy','.colophon__nav']){
   assert.equal(front(place+' a[href="/molitvy/"]').length,1,place)
  }
  assert.equal(front('.prayer__copy a[href="prayer.html"]').length,1)
