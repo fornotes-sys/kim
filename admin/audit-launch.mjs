@@ -20,7 +20,8 @@ try{
  await Promise.race([once(child.stdout,'data'),done.then(()=>{throw Error('Стенд не запустился')})])
  const pages=readdirSync(new URL('../docs/',import.meta.url)).filter(f=>f.endsWith('.html')).map(f=>'/'+f)
  const required=new Set(['/',...pages,'/materials/',...directory.map(x=>x.href.split('#')[0])])
- const checks=['/robots.txt','/sitemap.xml','/sitemap-articles.xml','/sitemap-calendar.xml','/materials/?q=test','/molitvy/read/full-morning/','/admin/','/missing-test-page/']
+ required.delete('/index.html')
+ const checks=['/index.html','/robots.txt','/sitemap.xml','/sitemap-articles.xml','/sitemap-calendar.xml','/materials/?q=test','/molitvy/read/full-morning/','/admin/','/missing-test-page/']
  for(const path of [...required,...checks]){
   const res=await fetch(origin+path,{redirect:'manual',signal:AbortSignal.timeout(10000)})
   const $=load(await res.text())
@@ -28,7 +29,9 @@ try{
   const missing=directory.filter(d=>d.href.startsWith(path+'#')&&!$('#'+d.href.split('#')[1]).length).map(d=>d.href)
   const canonical=$('link[rel=canonical]').attr('href')
   results.push({path,status:res.status,h1:$('h1').length,canonical:canonical||null,noindex:/noindex/i.test(robots),missing})
-  if(required.has(path)&&(res.status!==200||missing.length))process.exitCode=1
+  if(path==='/index.html'&&res.status!==301)process.exitCode=1
+  if(path==='/robots.txt'&&res.status!==200)process.exitCode=1
+  if(required.has(path)&&(res.status!==200||missing.length||!canonical||!robots.includes('noindex')))process.exitCode=1
   if(['/molitvy/read/full-morning/','/missing-test-page/'].includes(path)&&res.status!==404)process.exitCode=1
  }
  console.log(JSON.stringify(results,null,2))

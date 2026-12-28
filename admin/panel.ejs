@@ -21,6 +21,11 @@
 <% if(s==='merch'){ %><label>Цена, ₽ · необязательно<input name="price" type="number" min="1" value="<%=r.price%>"></label>
 <% }else{ %><label>Дата<input type="date" name="date" value="<%=r.date%>"></label><% } %></div>
 <% if(s==='build'){ %><label>Состояние этапа<select name="status"><option value="">Не указывать</option><% states.forEach(t=>{ %><option <%=t===r.status?'selected':''%>><%=t%></option><% }) %></select></label><% } %>
+<% if(s==='events'){ %>
+<label>Место проведения<input name="venue" maxlength="160" value="<%=r.venue||''%>"></label>
+<label>Адрес<input name="address" maxlength="300" value="<%=r.address||''%>"></label>
+<label><input type="checkbox" name="eventConfirmed" value="yes" <%=r.eventConfirmed?'checked':''%>> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>
+<% } %>
 <% if(r.image){ %><img class="preview" src="<%=photo(r)%>" alt="<%=r.alt%>"><% } %>
 <label><%=r.image?'Заменить фотографию':'Фотография'%><input type="file" name="photo" accept="image/png,image/webp,image/jpeg" <%=!r.image&&s!=='build'?'required':''%>></label><p>JPEG, PNG или WebP до 8 МБ. Для замены выберите новый файл.</p>
 <label>Описание изображения<input name="alt" maxlength="250" value="<%=r.alt%>"></label>
