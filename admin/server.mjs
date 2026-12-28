@@ -1,3 +1,4 @@
+import {giving,kopecks,authentic} from './giving.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
@@ -120,6 +121,39 @@ admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:t
  res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,staff.home(user))
 })
 admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,'/admin/login'))
+const ledger=giving(db,origin)
+const demoEnabled=()=>env.KIM_TBANK_DEMO==='1'&&origin.startsWith('https://')&&ledger.valid(get('bank'))
+function demoConfig(){
+ const config=get('bank')
+ return {...config,secret:decrypt(config.secret)}
+}
+admin.post('/bank/report',(req,res)=>{
+ if(!staff.writable(req.user,'bank')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ try{ledger.report(req.body)}catch{return res.status(400).send('Проверьте месяц, цель, суммы и основание сверки.')}
+ staff.record('settings',req.user.email)
+ res.redirect(303,'/admin/bank')
+})
+admin.post(['/bank/demo','/bank/reconcile'],async(req,res)=>{
+ const sync=req.path.endsWith('/reconcile')
+ if(!staff.writable(req.user,'bank',sync?'check':'edit')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ if(!demoEnabled())return res.sendStatus(409)
+ const {id,goal,amount}=req.body
+ delete req.user.demoLink
+ try{
+  if(sync)await ledger.sync(demoConfig(),id)
+  else req.user.demoLink=await ledger.start(demoConfig(),id,goal,kopecks(amount))
+  req.user.notice=sync?'Получен статус банка. Проверьте результат сверки.':'Создана тестовая ссылка.'
+ }catch{req.user.notice='Операция не подтверждена. Сверьте номер заказа с банком перед повтором.'}
+ res.redirect(303,'/admin/bank')
+})
+app.post('/api/tbank/demo',express.json({limit:'32kb'}),async(req,res)=>{
+ if(!demoEnabled())return res.sendStatus(404)
+ const config=demoConfig()
+ if(!authentic(req.body,config.secret)||typeof req.body.OrderId!=='string')return res.sendStatus(403)
+ try{await ledger.sync(config,req.body.OrderId,req.body)}
+ catch{return res.sendStatus(503)}
+ res.type('text/plain').send('OK')
+})
 admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
 admin.post('/exit',(req,res)=>{
  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
@@ -207,9 +241,10 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{questions:section==='questions'?inbox(req.query.before):[],report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{noteRoutes:section==='notes'?mail.routes:null,book:section==='bank'&&(staff.writable(req.user,'bank')||staff.writable(req.user,'bank','check'))?{...ledger.view(),enabled:demoEnabled(),link:req.user.demoLink}:null,questions:section==='questions'?inbox(req.query.before):[],report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
+ if(section==='bank')delete req.user.demoLink
  delete req.user.notice
 }
 admin.post('/:section',upload,async(req,res)=>{
@@ -301,7 +336,7 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled)
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,mail.routes)
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})

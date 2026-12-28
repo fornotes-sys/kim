@@ -1,0 +1,32 @@
+<% const money=n=>(n/100).toLocaleString('ru-RU',{style:'currency',currency:'RUB'}) %>
+<section class="box"><h2>Сверка пожертвований</h2>
+<p>По одной сводке на цель за месяц. Сохраните исправленную версию целиком. Эти данные доступны в панели и не прибавляются к публичному счётчику стройки.</p>
+<% if(write){ %>
+<form method="post" action="/admin/bank/report">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Месяц<input type="month" name="month" required></label>
+<label>Назначение<select required name="goal"><option value="">Выберите цель</option><% for(const [key,name] of Object.entries(book.goals)){ %><option value="<%=key%>"><%=name%></option><% } %></select></label>
+<% for(const [key,name] of Object.entries({gross:'Получено',returned:'Возвращено',spent:'Израсходовано'})){ %>
+<label><%=name%>, ₽<input name="<%=key%>" inputmode="decimal" required></label><% } %>
+<label>Основание сверки без персональных данных<input name="reference" maxlength="100" required></label>
+<button>Записать сверку</button></form><% } %>
+<% for(const r of book.reports){ %><p><strong><%=r.month%> · <%=book.goals[r.goal]%></strong><br>
+Получено <%=money(r.gross)%> · Возвращено <%=money(r.returned)%> · Расходы <%=money(r.spent)%><br>
+Изменение за месяц <%=money(r.gross-r.returned-r.spent)%> · <%=r.reference%> · Сверено <%=new Date(r.at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})%></p><% } %>
+</section>
+<section class="box"><h2>Тестовые платежи Т-Банка</h2>
+<p>Только для проверки. Суммы не входят в отчёты прихода. Операции с расхождениями исключены до сверки.</p>
+<% for(const r of book.totals){ %>
+<p><strong><%=r.label%></strong><br>Получено <%=money(r.gross)%> · Возвращено <%=money(r.returned)%> · Итого <%=money(r.gross-r.returned)%> · Требуют сверки <%=r.pending%></p>
+<% } %>
+<% if(book.enabled&&write){ %>
+<form method="post" action="/admin/bank/demo">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=book.id%>">
+<label>Назначение<select name="goal" required><option value="">Выберите цель</option><% for(const [key,name] of Object.entries(book.goals)){ %><option value="<%=key%>"><%=name%></option><% } %></select></label>
+<label>Тестовая сумма, ₽<input name="amount" required inputmode="decimal"></label>
+<button>Создать тестовую ссылку</button></form>
+<% if(book.link){ %><a href="<%=book.link%>" rel="noreferrer" target="_blank">Открыть тестовую форму Т-Банка</a><% } %>
+<% }else{ %><p>Создание тестовых ссылок выключено.</p><% } %>
+<details><summary>Последние 50 операций</summary>
+<% for(const r of book.rows){ %><p><%=book.goals[r.goal]%> · <%=money(r.amount)%> · <%=r.status%> <%=r.review?' · Требует сверки':''%><br>Заказ <%=r.id%> · Платёж <%=r.payment||'не подтверждён'%></p>
+<% if(r.payment&&book.enabled&&can('checkBank')){ %><form method="post" action="/admin/bank/reconcile"><input type="hidden" name="csrf" value="<%=csrf%>"><button name="id" value="<%=r.id%>">Сверить с банком</button></form><% } } %></details></section>

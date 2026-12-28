@@ -9,7 +9,13 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  const port=Number(env.SMTP_PORT||465)
  const address=s=>typeof s==='string'&&/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(s)
  const smtp=host&&user&&pass&&address(from)&&nodemailer.createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},connectionTimeout:10000,socketTimeout:20000})
- const ready=!!smtp&&address(parish),recovery=!!smtp&&address(owner)
+ const routes=Object.fromEntries(['health','repose','request'].map(kind=>{
+  const prefix='KIM_NOTES_'+kind.toUpperCase()+'_'
+  const to=env[prefix+'TO']??parish
+  return [kind,{to,enabled:!!smtp&&address(to)&&env[prefix+'OPEN']!=='0',
+   place:env[prefix+'PLACE'],time:env[prefix+'TIME'],owner:env[prefix+'OWNER']}]
+ }))
+ const ready=Object.values(routes).some(r=>r.enabled),recovery=!!smtp&&address(owner)
  const send=(to,subject,text)=>smtp.sendMail({from,to,subject,text,disableFileAccess:true,disableUrlAccess:true})
  const limit=n=>rateLimit({limit:n,windowMs:900000,message:'Слишком много попыток. Попробуйте через 15 минут.'})
  const derive=(v,salt)=>scryptSync(v,salt,64,{N:32768,maxmem:67108864})
@@ -49,12 +55,13 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  initWorship(db)
  let busy=false
  async function flush(){
-  if(!ready||busy)return
+  if(!smtp||busy)return
   busy=true
   try{
    for(const n of db.prepare("SELECT * FROM notes WHERE state='pending' AND due<=? ORDER BY created LIMIT 10").all(Date.now())){
     try{
-     await send(parish,'КиМ · Записка № '+n.id.slice(0,8),kinds[n.kind]+'\n\n'+decrypt(n.body))
+     if(!address(routes[n.kind]?.to))throw Error('route')
+     await send(routes[n.kind].to,'КиМ · Записка № '+n.id.slice(0,8),kinds[n.kind]+'\n\n'+decrypt(n.body))
     }catch{
      run('UPDATE notes SET state=?,attempts=attempts+1,due=? WHERE id=?',n.attempts>=4?'failed':'pending',Date.now()+60000*2**n.attempts,n.id)
      if(n.attempts===4)record('failed')
@@ -73,16 +80,21 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  app.post('/notes',limit(15),express.json({limit:'10kb'}),(req,res)=>{
   if(!ready)return res.sendStatus(503)
   if(req.get('origin')!==origin)return res.sendStatus(403)
-  const {kind,text}=req.body||{}
+  const {kind,text,submission}=req.body||{}
   if(typeof kind!=='string'||!Object.hasOwn(kinds,kind)||typeof text!=='string'||!text.trim()||text.length>1200)return res.sendStatus(400)
+  if(!routes[kind].enabled)return res.sendStatus(503)
   const lines=text.split('\n').map(l=>l.trim()).filter(Boolean)
   if(kind!=='request'&&(lines.length>25||lines.some(l=>!/^([А-Яа-яЁё][А-Яа-яЁё -]{0,39})$/.test(l))))return res.sendStatus(400)
-  run("INSERT INTO notes VALUES(?,?,?,?,'pending',0,0)",token(),Date.now(),kind,encrypt(lines.join('\n')))
+  if(submission!==undefined&&(typeof submission!=='string'||!/^[a-f0-9-]{36}$/.test(submission)))return res.sendStatus(400)
+  const id=submission?hash('note:'+submission):token(),body=lines.join('\n')
+  const existing=db.prepare('SELECT kind,body FROM notes WHERE id=?').get(id)
+  if(existing)return res.sendStatus(existing.kind===kind&&decrypt(existing.body)===body?202:409)
+  run("INSERT INTO notes VALUES(?,?,?,?,'pending',0,0)",id,Date.now(),kind,encrypt(body))
   record('note')
   res.sendStatus(202)
   flush()
  })
  const retry=id=>run("UPDATE notes SET state='pending',attempts=0,due=0 WHERE id=? AND state='failed'",id).changes&&flush()
- const inbox=()=>db.prepare("SELECT * FROM notes ORDER BY state='sent',created DESC").all().map(n=>({...n,title:kinds[n.kind],body:decrypt(n.body)}))
- return {enabled:!!smtp,notify:async(...a)=>{if(!smtp)throw Error();return send(...a)},ready,recovery,valid,inbox,retry}
+ const inbox=()=>db.prepare("SELECT n.*, i.rite,(SELECT count(done) FROM readings r WHERE r.id=n.id) AS completed FROM notes n LEFT JOIN intentions i ON i.id=n.id ORDER BY state='sent',created DESC").all().map(n=>({...n,title:kinds[n.kind],body:decrypt(n.body)}))
+ return {routes,enabled:!!smtp,notify:async(...a)=>{if(!smtp)throw Error();return send(...a)},ready,recovery,valid,inbox,retry}
 }

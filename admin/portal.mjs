@@ -57,13 +57,13 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
    if(!indexable||!readings.has(requested||moscow())||Object.keys(req.query).some(k=>k!=='date'))res.set('X-Robots-Tag','noindex')
    original=renderDay(original,requested,editorial,origin,new Date(),player)
   }
-  if(!list.length)return original
+  if(!list.length&&!['prayer','help'].includes(page))return original
   const $=load(original)
   style($)
   const blocks=list.filter(a=>basePath(a)==='/'+page+'.html')
   const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)
   for(const a of blocks)insert(story(a,list))
-  insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
+  if(list.length)insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
   if(blocks.length&&!calendar)metadata($,origin,'/'+page+'.html',$('h1').first().text(),$('meta[name=description]').attr('content'),blocks,false)
   integrate($,page,req)
   if(!calendar&&((blocks.length&&!indexable)||Object.keys(req.query).length))res.set('X-Robots-Tag','noindex')
