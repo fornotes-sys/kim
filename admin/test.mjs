@@ -321,7 +321,19 @@ test('Панель, публикация и проверка копии',async t
  for(const s of ['merch','bank','contacts','build','users'])assert.equal((await post(s,{})).status,403)
  assert.equal((await post('build',{action:'fund',goal:200,raised:30})).status,303)
  cookie=ownerCookie;csrf=ownerCsrf
- assert.equal((await call('/materials/')).status,404)
+ const publicPages=new Map()
+ for(const {href} of (await import('./navigation.mjs')).directory){
+  const [path,id]=href.split('#')
+  if(!publicPages.has(path))publicPages.set(path,load(await read(path)))
+  const page=publicPages.get(path)
+  if(id)assert.equal(page('#'+id).length,1,href)
+  assert.equal(page('main').length,1,href)
+ }
+ const directoryPage=load(await read('/materials/'))
+ assert.equal(directoryPage('.km-result').length,0)
+ assert.equal(directoryPage('main a[href="/calendar.html#gospel"]').length,1)
+ assert.equal(load(await read('/materials/?q=исповедь'))('main a[href="/questions.html"]').length,1)
+ assert.equal((await call('/materials/unknown/')).status,404)
  assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,400)
  assert.equal((await post('articles',{id:'01',rev:3,op:'approve',reviewer:'Рецензент'})).status,303)
  assert.equal((await post('articles',{id:'01',rev:4,op:'publish'})).status,303)
@@ -943,6 +955,21 @@ test('MAX · история включает исходный вопрос и т
  assert.ok(pages.length>50&&pages.every(page=>page.length<=3700))
  assert.match(all,/Начало беседы[\s\S]*отправка не подтверждена[\s\S]*Ответ один[\s\S]*Длинное письмо[\s\S]*Конец[\s\S]*Последняя реплика/)
  assert.doesNotMatch(all,/example.test|Секретный черновик|Несохранённое письмо/)
+})
+
+test('Все разделы доступны через подвал и мобильное меню, включая вложенные страницы',async()=>{
+ const {renderPage,docs}=await import('./site.mjs')
+ const {directory}=await import('./navigation.mjs')
+ const pages=fs.readdirSync(docs).filter(f=>/^[a-z]+\.html$/.test(f))
+ const required=new Set(['/materials/',...directory.map(x=>x.href),...pages.filter(p=>p!=='index.html').map(p=>'/'+p)])
+ for(const file of pages){
+  const $=load(renderPage(file.slice(0,-5),[],{},{},false,false))
+  for(const nav of ['#mobile-menu .mobile-menu__list','.colophon__nav']){
+   const paths=$(nav+' a').map((_,el)=>new URL($(el).attr('href'),'https://kim.test/').href.slice('https://kim.test'.length)).get()
+   assert.equal(paths.length,new Set(paths).size,file+' '+nav)
+   for(const href of required)assert.ok(paths.includes(href),file+' '+nav+' '+href)
+  }
+ }
 })
 
 test('MAX · сроки, повтор после сбоя, отмена после ответа, изоляция и страницы',async t=>{
