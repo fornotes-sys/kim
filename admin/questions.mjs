@@ -60,7 +60,7 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   const row=db.prepare('SELECT * FROM questions WHERE id=?').get(draft.qid)
   if(!row)return 'Вопрос не найден.'
   const q=unpack(row)
-  if((q.replies?.length||0)!==draft.turn)return 'Переписка изменилась. Письмо не отправлено. Откройте свежую переписку в панели.'
+  if((q.replies?.length||0)!==draft.turn)return 'Переписка изменилась. Письмо не отправлено. Откройте последнее уведомление в MAX.'
   if(!mail.enabled)return 'Почта отключена. Ответьте через панель после настройки SMTP.'
   const entry=await sendReply(q,email+' · MAX',draft.body)
   q.activity=Date.now()

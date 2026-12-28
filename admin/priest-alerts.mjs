@@ -14,6 +14,21 @@ async function request(token,path,method='GET',body){
  if(result.success===false)throw Error('MAX')
  return result
 }
+// Keep room for the heading and instructions within the MAX message limit.
+export function messageParts(text){
+ const parts=[]
+ for(let start=0;start<text.length;){
+  let end=Math.min(start+3600,text.length)
+  if(end<text.length){
+   const boundary=Math.max(text.lastIndexOf('\n',end-1),text.lastIndexOf(' ',end-1))
+   if(boundary>start+2700)end=boundary+1
+   if(/[\uD800-\uDBFF]/.test(text[end-1]))end--
+  }
+  parts.push(text.slice(start,end))
+  start=end
+ }
+ return parts
+}
 export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check,call=request}){
  const url=origin+'/api/max/priest'
  const run=(s,...a)=>db.prepare(s).run(...a)
@@ -57,8 +72,13 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   staff.record(kind,'Сайт',true)
   setImmediate(flush)
  }
- async function tell(cfg,uid,text){
-  const result=await call(cfg.token,'/messages?user_id='+encodeURIComponent(uid),'POST',{text})
+ async function tell(cfg,uid,text,{buttons=[],quiet=false}={}){
+  const body={text}
+  if(quiet)body.notify=false
+  if(buttons.length)body.attachments=[{type:'inline_keyboard',payload:{
+   buttons:buttons.map(label=>[{type:'message',text:label}])
+  }}]
+  const result=await call(cfg.token,'/messages?user_id='+encodeURIComponent(uid)+'&disable_link_preview=true','POST',body)
   const mid=result.message?.body?.mid
   if(!mid)throw Error('MAX')
   return mid
@@ -72,8 +92,11 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const link=origin+'/admin/questions?open='+row.qid+'#q-'+row.qid
   if(t.uid){
    if(!binding(t.uid,t.id,row.kind))return 'removed'
-   const mid=await tell(config(),t.uid,title+'\nОткрыть в панели: '+link+'\nЧтобы ответить прихожанину по почте, выберите «Ответить» на этом сообщении и напишите текст. Перед отправкой бот попросит подтверждение.')
-   put('notice:'+mid,{uid:t.uid,id:t.id,kind:row.kind,qid:row.qid,turn:row.turn},7*24*hour)
+   const label='Читать №'+row.qid+(row.turn?'.'+row.turn:'')
+   const mid=await tell(config(),t.uid,title+'\nНажмите «'+label+'», чтобы открыть текст в личном чате.\nОткрыть в панели: '+link,{buttons:[label]})
+   const notice={uid:t.uid,id:t.id,kind:row.kind,qid:row.qid,turn:row.turn,until:Date.now()+7*24*hour}
+   put('notice:'+mid,notice,7*24*hour)
+   put('read:'+t.id+':'+label,notice,7*24*hour)
   }else{
    if(!get('routes')[row.kind]?.includes(t.email))return 'removed'
    const info=await mail.notify(t.email,'КиМ · '+title,title+'\n\nОткрыть переписку в панели прихода\n'+link+'\n\nПожалуйста, не отвечайте на это уведомление.')
@@ -160,6 +183,31 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   persist(cfg)
   return done('События MAX сохранены.')
  })
+ async function readMessage(cfg,uid,notice){
+  const expires=notice.until||Date.now()+600000
+  if(notice.uid!==uid||expires<=Date.now()||!binding(uid,notice.id,notice.kind))return
+  const row=one('SELECT payload FROM questions WHERE id=?',notice.qid)
+  if(!row)return
+  const q=open(row.payload)
+  const entry=notice.turn?q.replies?.[notice.turn-1]:null
+  if(notice.turn&&entry?.state!=='incoming')return
+  const text=entry?entry.body:q.question
+  const page=notice.page||0
+  const parts=messageParts(text)
+  if(!parts[page])return
+  const label=(entry?'Письмо по вопросу №':'Вопрос №')+notice.qid+' · '+q.topic
+  const suffix=parts.length>1?' · '+(page+1)+' из '+parts.length:''
+  const next=page+1<parts.length?'Далее №'+notice.qid+'.'+notice.turn+'.'+(page+2):null
+  const hint=(q.replies?.length||0)===notice.turn?
+   'Выберите «Ответить» на этом сообщении и напишите ответ. Бот попросит подтверждение.':
+   'В переписке уже есть более поздние сообщения. Отвечайте на последнее уведомление.'
+  const mid=await tell(cfg,uid,label+suffix+'\n\n'+parts[page]+'\n\n'+hint,{buttons:next?[next]:[],quiet:true})
+  const ttl=expires-Date.now()
+  if(ttl<=0||!binding(uid,notice.id,notice.kind))return
+  const target={...notice,until:expires}
+  put('notice:'+mid,target,ttl)
+  if(next)put('read:'+notice.id+':'+next,{...target,page:page+1},ttl)
+ }
  async function handle(cfg,message){
   const uid=String(message.sender?.user_id)
   const text=typeof message.body?.text==='string'?message.body.text.trim():''
@@ -174,10 +222,16 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    remove('active:'+person.email)
    cfg.bindings.push({...person,uid})
    save('priestMax',{data:seal(cfg)})
-   return say('Уведомления подключены. Для личного ответа используйте «Ответить» на уведомлении.')
+   return say('Уведомления подключены. Нажмите «Читать» под уведомлением, затем выберите «Ответить» на сообщении с текстом.')
   }
   const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
   if(!person)return
+  const quoted=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  if(/^(Читать|Далее) №[0-9.]+$/.test(text)||(quoted&&/^читать$/i.test(text))){
+   const source=/^читать$/i.test(text)?quoted:lookup('read:'+person.id+':'+text)
+   if(!source||source.uid!==uid||!binding(uid,source.id,source.kind))return say('Уведомление недоступно или срок его действия истёк.')
+   return readMessage(cfg,uid,source)
+  }
   const confirm=text.match(/^Отправить ([a-f0-9]{12})$/i)
   if(confirm){
    const key='draft:'+uid+':'+confirm[1].toLowerCase()
@@ -187,12 +241,12 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    const result=await answer(draft,person.email)
    return say('Вопрос №'+draft.qid+'. '+result)
   }
-  const notice=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  const notice=quoted
   if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Выберите «Ответить» на нужном уведомлении за последние семь дней.')
   if(text.length>4000||message.body.attachments?.some(a=>a.type!=='share'))return say('Пришлите только текст до 4000 знаков.')
   const pin=code().slice(0,12)
   put('draft:'+uid+':'+pin,{...notice,body:text},600000)
-  return say('Вопрос №'+notice.qid+'. Чтобы отправить ваш ответ по почте, в течение 10 минут пришлите отдельным сообщением команду\nОтправить '+pin+'\nБез подтверждения письмо не уйдёт.')
+  return tell(cfg,uid,'Вопрос №'+notice.qid+'. Для отправки ответа по почте нажмите кнопку в течение 10 минут или напишите команду\nОтправить '+pin+'\nБез подтверждения письмо не уйдёт.',{buttons:['Отправить '+pin]})
  }
  app.post('/api/max/priest',(req,res,next)=>{
   const cfg=config(),secret=req.get('X-Max-Bot-Api-Secret')||''
