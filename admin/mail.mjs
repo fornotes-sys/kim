@@ -1,3 +1,4 @@
+import {initWorship,expireNotes} from './worship.mjs'
 import nodemailer from 'nodemailer'
 import {scryptSync,randomBytes,timingSafeEqual} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
@@ -45,6 +46,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
  const kinds={health:'О здравии',repose:'Об упокоении',request:'Молитва общины'}
  db.exec('CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, created INTEGER, kind TEXT, body TEXT, state TEXT, attempts INTEGER, due INTEGER)')
  const run=(sql,...args)=>db.prepare(sql).run(...args)
+ initWorship(db)
  let busy=false
  async function flush(){
   if(!ready||busy)return
@@ -63,7 +65,7 @@ export function setup({env,app,admin,db,save,get,origin,sessions,token,hash,encr
   }catch{console.error('Ошибка очереди записок')}finally{busy=false}
  }
  function tick(){
-  run("DELETE FROM notes WHERE state='sent' AND created<?",Date.now()-30*86400000)
+  expireNotes(db)
   flush()
  }
  tick()

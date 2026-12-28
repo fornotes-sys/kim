@@ -87,6 +87,21 @@ test('Панель, публикация и проверка копии',async t
  const inbox=await read('/admin/notes')
  assert.match(inbox,/Принято почтовым сервером/)
  assert.match(inbox,/В очереди/)
+ const pathW='/admin/notes/worship'
+ const pageW=load(await read(pathW))
+ const day=pageW('[name=day]').val(),noteId=pageW('[name=id]').val()
+ assert.equal(pageW('[name=id]').length,1)
+ const assign={day,op:'assign',id:noteId,rite:'forty'}
+ assert.equal((await post('notes/worship',{...assign,csrf:'wrong'})).status,403)
+ assert.equal((await post('notes/worship',assign)).status,303)
+ assert.equal((await post('notes/worship',assign)).status,400)
+ const sheet=load(await read(pathW))
+ assert.equal(sheet('.roll').text(),'Марии')
+ assert.equal(sheet('.sheet').length,1)
+ const done={day,op:'done',key:sheet('[name=key]').val()}
+ assert.equal((await post('notes/worship',done)).status,303)
+ assert.equal((await post('notes/worship',done)).status,400)
+ assert.match(await read(pathW),/Осталось 39/)
  assert.match(inbox,/Сбой &lt;script&gt;/)
  await post('forgot',{})
  const messages=fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
@@ -119,8 +134,9 @@ test('Панель, публикация и проверка копии',async t
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
- for(const page of ['bank','notes','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ for(const page of ['bank','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)
+ assert.equal((await post('notes/worship',done)).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
  const loginStaff=async()=>{
   const result=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
@@ -175,4 +191,43 @@ test('Панель, публикация и проверка копии',async t
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
+})
+
+import {DatabaseSync} from 'node:sqlite'
+import {initWorship,worship,expireNotes} from './worship.mjs'
+test('Сорокоуст — 40 разных литургий, повторная печать, отмена и хранение',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec("CREATE TABLE notes(id TEXT PRIMARY KEY, created INTEGER, state TEXT); INSERT INTO notes VALUES('a',0,'sent'),('b',0,'sent'),('c',0,'sent')")
+ initWorship(db)
+ const mail={inbox:()=>db.prepare('SELECT * FROM notes').all().map(n=>({...n,body:'Тест',kind:n.id==='c'?'repose':'health'}))}
+ const s=worship(db,mail,assert.ok)
+ const day=i=>new Date(Date.UTC(2020,0,i*3+1)).toISOString().slice(0,10)
+ const assign=(rite,id)=>s.change({op:'assign',day:day(1),rite,id})
+ assert.throws(()=>assign('prayer','c'))
+ assign('forty',['a','b'])
+ assign('memorial','c')
+ assert.equal(s.view(day(0)).groups.length,0)
+ const group=i=>s.view(day(i)).groups[0]
+ const run=(i,op)=>s.change({op,day:day(i),key:group(i).key})
+ assert.equal(group(1).names.length,2)
+ assert.equal(s.view(day(1)).groups.length,2)
+ run(1,'print');run(1,'print')
+ assert.equal(group(1).items[0].total,0)
+ run(1,'unprint')
+ assert.equal(group(1).printed,false)
+ assert.throws(()=>s.change({day:'2099-01-01',op:'done',key:s.view('2099-01-01').groups[0].key}))
+ for(let i=1;i<=40;i++){
+  assert.equal(group(i).items[0].total,i-1)
+  run(i,'done')
+  assert.throws(()=>run(i,'done'))
+  expireNotes(db)
+ }
+ assert.equal(group(41),undefined)
+ run(40,'undo')
+ assert.equal(group(41).items[0].total,39)
+ run(41,'done')
+ expireNotes(db,Date.now()+31*86400000)
+ assert.equal(db.prepare('SELECT count(*) n FROM readings').get().n,0)
+ assert.deepEqual(mail.inbox().map(n=>n.id),['c'])
 })
