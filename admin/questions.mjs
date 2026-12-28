@@ -4,7 +4,7 @@ const rights={
  draft:'draftQuestions',submit:'draftQuestions',approve:'reviewQuestions',
  revise:'reviewQuestions',publish:'publishQuestions',withdraw:'publishQuestions'
 }
-export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transaction,env}){
+export function questionDesk({connections,db,admin,staff,mail,encrypt,decrypt,check,transaction}){
  const columns=db.prepare('PRAGMA table_info(questions)').all()
  for(const name of ['rev','seen','live','activity']){
   if(!columns.some(c=>c.name===name))db.exec('ALTER TABLE questions ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0')
@@ -18,8 +18,17 @@ export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transact
   check(update.run(encrypt(JSON.stringify(data)),seen,live,activity,id,rev).changes===1,'Обновите страницу. Вопрос уже изменён.')
   q.rev++
  }
- const mailbox=questionMail({db,env,transaction,unpack,save})
- mailbox.start()
+ let mailbox
+ function reload(){
+  mailbox?.stop()
+  const config=connections.incoming
+  const settings={IMAP_HOST:config.host,IMAP_PORT:config.port,IMAP_USER:config.user,IMAP_PASS:config.pass,
+   IMAP_FOLDER:config.folder,SMTP_FROM:connections.from}
+  mailbox=questionMail({db,env:settings,transaction,unpack,save,clientFactory:()=>connections.imapClient(config)})
+  mailbox.start()
+ }
+ connections.onChange(reload)
+ reload()
  function view(query){
   const unread=query.unread==='1'
   const before=Number(query.before),stamp=Number(query.stamp)

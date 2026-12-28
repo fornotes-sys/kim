@@ -17,10 +17,10 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
  const getRow=db.prepare('SELECT * FROM questions WHERE id=?')
  const {IMAP_HOST:host,IMAP_USER:user,IMAP_PASS:pass,IMAP_FOLDER:folder='INBOX',SMTP_FROM:from}=env
  const port=Number(env.IMAP_PORT||993)
- const configured=!!(host&&user&&pass&&from)
+ const configured=!!(host&&user&&pass)
  const account=digest(JSON.stringify([host,port,user,folder]))
  const status={state:configured?'Ожидает проверки':host?'Проверьте настройки IMAP':'IMAP не подключён',skipped:0}
- let busy=false
+ let busy=false,stopped=false,timer,current
  function prepare(q,entry){
   const messageId='<kim.'+randomUUID()+'@'+from.split('@').at(-1)+'>'
   const refs=(q.replies||[]).filter(r=>['sent','incoming'].includes(r.state)&&r.messageId).map(r=>r.messageId).slice(-12)
@@ -76,6 +76,7 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
      }else skip=true
     }
    }
+   if(stopped)return
    transaction(()=>{
     if(inbound&&!find.get(inbound.key)){
      const q=match(inbound.m)
@@ -100,12 +101,14 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
   }
  }
  async function poll(){
-  if(!configured||busy)return
+  if(stopped||!configured||busy)return
   busy=true
   let client
   try{
-   client=clientFactory({host,port,secure:true,auth:{user,pass},logger:false,disableAutoIdle:true,
+   client=await clientFactory({host,port,secure:true,auth:{user,pass},logger:false,disableAutoIdle:true,
     connectionTimeout:15000,socketTimeout:30000,tls:{rejectUnauthorized:true}})
+   if(stopped)return
+   current=client
    client.on('error',()=>client.close())
    await client.connect()
    await scan(client)
@@ -114,6 +117,7 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
   }catch{
    status.state='Ошибка проверки IMAP. Повтор через минуту'
   }finally{
+   current=null
    client?.close()
    busy=false
   }
@@ -121,7 +125,8 @@ export function questionMail({db,env,unpack,save,transaction,clientFactory=optio
  function start(){
   if(!configured)return
   void poll()
-  setInterval(poll,60000).unref()
+  timer=setInterval(poll,60000).unref()
  }
- return {start,poll,prepare,status}
+ function stop(){stopped=true;clearInterval(timer);current?.close()}
+ return {start,stop,poll,prepare,status}
 }

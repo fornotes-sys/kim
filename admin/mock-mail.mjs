@@ -6,3 +6,20 @@ nodemailer.createTransport=()=>({async sendMail({to,text,messageId,inReplyTo,ref
  if(text.includes('Сбой'))throw Error('offline')
  return {accepted:[to]}
 }})
+
+import dns from 'node:dns/promises'
+import {ImapFlow} from 'imapflow'
+dns.lookup=async host=>[{address:host==='private.example.test'?'127.0.0.1':'93.184.216.34',family:4}]
+const mock=nodemailer.createTransport
+nodemailer.createTransport=options=>({...mock(),async verify(){
+ if(!options.requireTLS||!options.tls.rejectUnauthorized||options.auth.pass==='wrong')throw Object.assign(Error(),{code:'EAUTH'})
+ return true
+}})
+ImapFlow.prototype.connect=async function(){
+ if(!this.options.secure||this.options.auth.pass==='wrong')throw Error('offline')
+}
+ImapFlow.prototype.mailboxOpen=async function(folder,options){
+ if(folder!=='INBOX'||!options.readOnly)throw Error('folder')
+ return {exists:0,uidValidity:1,uidNext:1}
+}
+ImapFlow.prototype.close=function(){}
