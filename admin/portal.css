@@ -32,3 +32,15 @@
 #km-clear:not([hidden]){display:block;color:var(--gold-ink);text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-bottom:8px;cursor:pointer}
 #km-days{white-space:pre-line}
 #note{scroll-margin-top:110px}
+.km-story .km-topics{display:flex;flex-wrap:wrap;gap:8px 20px;margin-block:18px 26px}
+.km-story .km-topics a{display:flex;align-items:center;min-height:44px;text-underline-offset:4px;color:var(--gold-ink)}
+.km-story .km-topics[aria-label="Разделы портала"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+.km-story .km-topics[aria-label="Разделы портала"] a{justify-content:space-between;gap:12px;padding:14px 4px;background:none;border:0;border-radius:0;border-bottom:1px solid #98733455;color:var(--ink);font:500 17px/1.45 var(--font-body);text-decoration:none}
+.km-story .km-topics[aria-label="Разделы портала"] a::after{content:"→";color:var(--gold-ink)}
+.km-story .km-topics a:is(:hover,:focus-visible){color:var(--cinnabar);text-decoration:underline}
+.km-story:has(.km-find)>h2,.km-story#giving h2{font-size:clamp(30px,3vw,42px);line-height:1.15;margin:32px 0 12px}
+#giving h3{font-size:clamp(24px,3vw,32px);line-height:1.25}
+#giving p{margin-block:14px}
+#giving .btn{white-space:normal;height:auto;padding-block:12px;text-align:center}
+@media(max-width:960px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:minmax(0,1fr)}}

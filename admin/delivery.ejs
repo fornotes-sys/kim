@@ -1,0 +1,11 @@
+<details class="box"><summary>Приём и доставка записок по видам</summary>
+<% for(const [key,r] of Object.entries(delivery)){ %>
+<form method="post" action="/admin/notes/delivery">
+<h2><%=r.title%></h2>
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="kind" value="<%=key%>">
+<label>Место поминовения<input name="place" maxlength="180" value="<%=r.place%>"></label>
+<label>Когда передаём записки<input name="term" maxlength="180" value="<%=r.term%>"></label>
+<label>Почта для доставки<input type="email" name="to" value="<%=r.to%>"></label>
+<label>Ответственный за ошибки, почта<input type="email" name="owner" value="<%=r.owner%>"></label>
+<label><input type="checkbox" name="enabled" value="yes" <%=r.enabled?'checked':''%>> Принимать дистанционно</label>
+<button>Сохранить · <%=r.title%></button></form><% } %></details>
