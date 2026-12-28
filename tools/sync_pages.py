@@ -43,7 +43,7 @@ def layout(source,slug,content):
     def decorate(markup):
         return markup.replace('class="brand" href="#top"','class="brand" href="index.html"').replace(
             f'<a href="{slug}.html"',f'<a aria-current="page" href="{slug}.html"')
-    scripts = ['main','parchment-select','parish'] + ([slug] if specific else [])
+    scripts = ['main','parish'] + ([slug] if specific else [])
     js = ''.join(f'<script src="assets/js/{s}.js?v=6" defer></script>\n' for s in scripts)
     arrow = '<svg aria-hidden="true"><use href="#i-arrow"/></svg>'
     return decorate(head) + f'''<main class="page" id="main">

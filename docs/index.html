@@ -10,7 +10,7 @@
 <meta property="og:title" content="Храм Кирилла и Мефодия на Пулковских высотах">
 <meta property="og:description" content="Храм, который строится сердцами.">
 <meta property="og:image" content="assets/img/hero.webp">
-<link rel="preload" href="assets/fonts/OldStandard-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="assets/fonts/OldStandard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 /* Время года для картинки храма на первом экране — выбирается до отрисовки, чтобы сразу
    грузилось только нужное фото. По дате по московскому времени: сентябрь – 15 октября —
@@ -39,7 +39,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
-<link rel="stylesheet" href="assets/css/styles.css?v=20261228v">
+<link rel="stylesheet" href="assets/css/styles.css?v=10">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261228c">
 <link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
 </head>
@@ -98,6 +98,7 @@
 </header>
 
 <!-- ============ ПЕРВЫЙ ЭКРАН ============ -->
+<noscript><style>[data-deferred-img]{display:none}.place__media noscript img{width:100%;height:100%;object-fit:cover}</style></noscript>
 <section class="hero" id="top" aria-label="Храм, который строится сердцами">
 
   <div class="hero__media">
@@ -182,7 +183,7 @@
       <form method="dialog" class="note-form" id="note-health-form" data-note-form="health" novalidate aria-labelledby="note-health-title">
         <div class="note-form__paper">
         <div class="note-form__head">
-          <img class="note-form__seal" src="assets/img/seal-red.webp" loading="lazy" decoding="async" width="104" height="97" alt="">
+          <img data-deferred-img class="note-form__seal" data-near-src="assets/img/seal-red.webp" decoding="async" width="104" height="97" alt=""><noscript><img class="note-form__seal" src="assets/img/seal-red.webp" loading="lazy" decoding="async" width="104" height="97" alt=""></noscript>
           <p class="note-form__church">Храм свв. равноап. Кирилла и Мефодия, учителей Словенских, на Пулковских высотах</p>
           <span class="note-form__rule" aria-hidden="true"></span>
           <h3 class="note-form__title" id="note-health-title">О здравии</h3>
@@ -208,7 +209,7 @@
       <form method="dialog" class="note-form note-form--repose" id="note-repose-form" data-note-form="repose" novalidate aria-labelledby="note-repose-title">
         <div class="note-form__paper">
         <div class="note-form__head">
-          <img class="note-form__seal" src="assets/img/seal-dark.webp" loading="lazy" decoding="async" width="104" height="97" alt="">
+          <img data-deferred-img class="note-form__seal" data-near-src="assets/img/seal-dark.webp" decoding="async" width="104" height="97" alt=""><noscript><img class="note-form__seal" src="assets/img/seal-dark.webp" loading="lazy" decoding="async" width="104" height="97" alt=""></noscript>
           <p class="note-form__church">Храм свв. равноап. Кирилла и Мефодия, учителей Словенских, на Пулковских высотах</p>
           <span class="note-form__rule" aria-hidden="true"></span>
           <h3 class="note-form__title" id="note-repose-title">Об упокоении</h3>
@@ -248,7 +249,7 @@
       </div>
     </div>
     <figure class="media place__media">
-      <img src="assets/img/pulkovo-cross.webp" width="1544" height="1019" alt="Деревянный православный крест на Пулковских высотах на закате, внизу город и шоссе" loading="lazy" decoding="async">
+      <img data-deferred-img data-near-src="assets/img/pulkovo-cross.webp" width="1544" height="1019" alt="Деревянный православный крест на Пулковских высотах на закате, внизу город и шоссе" decoding="async"><noscript><img src="assets/img/pulkovo-cross.webp" width="1544" height="1019" alt="Деревянный православный крест на Пулковских высотах на закате, внизу город и шоссе" loading="lazy" decoding="async"></noscript>
     </figure>
   </div>
 </section>
@@ -278,14 +279,14 @@
   <div class="build__grid">
     <div class="media build__media">
       <noscript><img src="assets/img/chapel-render.jpg" width="900" height="599" alt="Предварительный эскиз временного храма" loading="lazy"></noscript>
-      <div class="wg-poster" hidden>
+      <div class="wg-poster" data-game-src="assets/js/wall-game.js?v=10" hidden>
         <div class="wg-model" aria-hidden="true">
-          <img src="assets/img/chapel-game.webp" width="1402" height="1122" loading="lazy" decoding="async" alt="">
+          <img data-near-src="assets/img/chapel-game.webp" width="1402" height="1122" decoding="async" alt="">
         </div>
         <div class="wg-invite">
           <span class="wg-kicker"><svg aria-hidden="true" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 5h12c3 0 4 3 5 7l1 5c.6 4-2 5-5 2l-3-3H10l-3 3c-3 3-5.6 2-5-2l1-5c1-4 2-7 5-7Z"/><path d="M7 11h5m-2.5-2.5v5M18 12.5h.2M21 9.5h.2" stroke-width="2"/></svg>Мини-игра</span>
           <h3 id="wg-title">Сложи <br>часовню</h3>
-          <p class="wg-goal" id="wg-goal" aria-live="polite"></p>
+          <p class="wg-goal" id="wg-goal" aria-live="polite">3 ряда кладки и купол</p>
           <div class="wg-level" role="group" aria-label="Сложность игры">
             <button type="button" data-level="easy" aria-pressed="true">Простой</button>
             <button type="button" data-level="hard" aria-pressed="false">Сложный</button>
@@ -411,6 +412,7 @@
       <article class="mx-item" data-mx-bag aria-labelledby="merch-title">
         <div class="mx-stage mx-stage--bag">
           <span class="mx-badge">Макет готов</span>
+          <noscript><img class="tote" src="assets/img/merch/shopper-emblem.jpg" alt="Шопер с эмблемой прихода"><style>svg.tote,.mx-switch{display:none}</style></noscript>
           <svg class="tote" viewBox="0 0 440 560" role="img" aria-label="Шопер «Человек Слова», сторона с эмблемой храма" data-tote>
             <defs>
               <clipPath id="mx-tote-clip"><path d="M40 150H400V533Q400 541 392 541H48Q40 541 40 533Z"/></clipPath>
@@ -437,8 +439,8 @@
             <!-- полотно с печатью -->
             <g clip-path="url(#mx-tote-clip)">
               <rect x="40" y="150" width="360" height="391" fill="#231F20"/>
-              <image class="tote__print is-on" data-side="emblem" href="assets/img/merch/shopper-emblem.jpg" x="40" y="150" width="360" height="391" preserveAspectRatio="none"/>
-              <image class="tote__print" data-side="motto" href="assets/img/merch/shopper-motto.jpg" x="40" y="150" width="360" height="391" preserveAspectRatio="none"/>
+              <image class="tote__print is-on" data-side="emblem" data-near-src="assets/img/merch/shopper-emblem.jpg" x="40" y="150" width="360" height="391" preserveAspectRatio="none"/>
+              <image class="tote__print" data-side="motto" data-near-src="assets/img/merch/shopper-motto.jpg" x="40" y="150" width="360" height="391" preserveAspectRatio="none"/>
               <rect x="40" y="150" width="360" height="391" filter="url(#mx-weave)"/>
               <rect x="40" y="150" width="360" height="391" fill="url(#mx-tote-h)"/>
               <rect x="40" y="150" width="360" height="391" fill="url(#mx-tote-v)"/>
@@ -569,10 +571,9 @@
 </script>
 <script src="assets/js/hero-life.js?v=20261228p" defer></script>
 <script src="assets/js/main.js?v=6" defer></script>
-<script src="assets/js/parchment-select.js" defer></script>
 <script src="assets/js/merch.js" defer></script>
 <!-- Игра со срубом (chapel-game.js, chapel-toy.js, chapel-tilt.js, chapel-game.css) отключена: часовню строят из газобетона. Файлы оставлены. -->
-<script src="assets/js/wall-game.js?v=20261228b" defer></script>
+<script src="assets/js/nearby.js?v=10" defer></script>
 <script src="assets/js/mobile.js?v=6" defer></script>
 </body>
 </html>
