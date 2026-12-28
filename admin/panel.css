@@ -34,3 +34,25 @@ fieldset{min-width:0;margin:0;padding:0;border:0}fieldset:disabled button{displa
 .permissions div{padding:12px;background:#f8f5ee;border-radius:8px}
 .permissions label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;margin:6px 0;cursor:pointer}
 .permissions input{width:17px;height:17px;accent-color:#0b3238}
+
+body.worship{display:block}
+.worship main{max-width:980px;margin:auto;padding:clamp(16px,4vw,48px);overflow-wrap:anywhere}
+.worship .tools{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}
+.worship label,.worship summary{cursor:pointer}
+.worship .box{display:block;margin:20px 0}
+.worship fieldset{margin:14px 0;min-width:0}
+.worship .entry{display:block;border-top:1px solid #ded5c4;padding:12px 0}
+.worship .roll{columns:2;column-gap:24px;text-align:left;font:var(--names,20pt)/1.45 Georgia,serif}
+.worship .roll div{break-inside:avoid}
+.worship.compact .roll{columns:1}
+.worship .sheet{text-align:center}
+.worship .sheet h2{margin:10px auto;font:32px Georgia,serif}
+.worship .sheet .tools{justify-content:center}
+.worship input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+@media screen and (max-width:600px){.worship .roll{columns:1}.worship h1{font-size:30px}}
+@media print{
+ body.worship,.worship main{display:block;background:white;color:black;padding:0;margin:0;max-width:none;min-height:0}
+ .worship main>:not(.sheet),.worship .sheet.omit,.worship .sheet .no,.worship .sheet form{display:none!important}
+ .worship .sheet{padding:0;margin:0;border:none;box-shadow:none;break-after:page}
+ .worship .sheet small,.worship .sheet h2{color:black}
+}

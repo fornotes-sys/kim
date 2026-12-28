@@ -7,7 +7,7 @@ const grants={
  merch:{editMerch:'Изменять и публиковать товары'},
  events:{editEvents:'Изменять и публиковать фотографии'},
  build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
- notes:{retry:'Повторять отправку'},log:{},
+ notes:{worship:'Подготовка к богослужению и отметки',retry:'Повторять отправку'},log:{},
  contacts:{exportCSV:'Выгружать CSV',removeContact:'Удалять контакты'},
  routes:{editRoutes:'Настраивать получателей'},
  bank:{checkBank:'Проверять статус платежа',editBank:'Менять и отключать терминал'},
@@ -54,7 +54,7 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
  function writable(u,s,action){
   if(s==='users')return u.role==='admin'
   if(!Object.hasOwn(edits,s)||!can(u,s))return false
-  const key=s==='build'&&action==='fund'?'fund':s==='bank'&&action==='check'?'checkBank':edits[s]
+  const key=s==='notes'&&action==='worship'?'worship':s==='build'&&action==='fund'?'fund':s==='bank'&&action==='check'?'checkBank':edits[s]
   return can(u,key)
  }
  function view(section,u){

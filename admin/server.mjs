@@ -1,3 +1,4 @@
+import {worship,today} from './worship.mjs'
 import {setup} from './mail.mjs'
 import {team} from './team.mjs'
 import express from 'express'
@@ -93,6 +94,7 @@ admin.use((req,res,next)=>{
  next()
 })
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
+admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 const mail=setup({record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
 const staff=team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save})
@@ -113,6 +115,20 @@ admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
 admin.post('/exit',(req,res)=>{
  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
+})
+const services=worship(db,mail,check)
+admin.get('/notes/worship',(req,res)=>{
+ if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
+ const {day=today(),from,to}=req.query
+ res.render('worship',{...services.view(day,from,to),notice:req.user.notice,csrf:req.user.csrf})
+ delete req.user.notice
+})
+admin.post('/notes/worship',(req,res)=>{
+ if(!staff.writable(req.user,'notes','worship')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ let message
+ transaction(()=>{message=services.change(req.body)})
+ req.user.notice=message
+ res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
 admin.get('/:section',(req,res)=>{
  const section=req.params.section,names=staff.allowed(req.user)
