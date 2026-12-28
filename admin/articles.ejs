@@ -11,7 +11,7 @@
 <form class="filter"><label>Поиск по тексту и запросу<input name="q" maxlength="200" value="<%=q%>"></label>
 <label>Статус<select name="status"><option value="">Все материалы</option><% for(const [k,v] of Object.entries(stages)){ %><option value="<%=k%>" <%=k===status?'selected':''%>><%=v%></option><% } %></select></label><button>Найти</button></form>
 <% if(count&&!rows.length){ %><p>Совпадений нет. <a href="?">Сбросить фильтры</a></p><% } %>
-<% for(const a of rows){ %><a class="story" href="?id=<%=a.id%>"><span><%=a.id%></span><b><%=a.title%></b><span><%=stages[a.stage]%> · v<%=a.rev%></span></a><% } %>
+<% for(const a of rows){ %><a class="story" href="?id=<%=a.id%>"><span><%=a.id%></span><b><%=a.title%></b><span><%=stages[a.stage]%> · v<%=a.rev%><% if(a.online){ %> · На сайте v<%=a.online.rev%><% } %><% if(a.scheduled){ %> · Запланировано v<%=a.scheduled.rev%><% } %></span></a><% } %>
 <% }else{ const latest=shown===current %>
 <a href="/admin/articles">← Все материалы</a>
 <p><%=stages[shown.stage]%> · Версия <%=shown.rev%> из <%=current.rev%> · <%=doc.type%> · <%=doc.path%></p>
@@ -36,6 +36,7 @@
 <p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
 <button name="op" value="save">Сохранить и посмотреть</button>
 </form></details><% } %>
+<%- include('release',{latest}) %>
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
@@ -51,6 +52,7 @@
 <input type="hidden" name="version" value="<%=shown.rev%>"><button name="op" value="restore">Восстановить как новый черновик</button>
 <% }else if(latest){ %>
 <% if(current.stage==='review'&&can('reviewArticles')){ %>
+<label>Подпись проверяющего для сайта<input name="reviewer" maxlength="120" placeholder="Имя и сан"></label>
 <label>Замечания проверяющего<textarea name="comment" maxlength="1200"></textarea></label>
 <button name="op" value="approve">Проверено</button><button name="op" value="return">Вернуть с замечаниями</button>
 <% } %>

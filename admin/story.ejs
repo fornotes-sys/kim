@@ -1,0 +1,25 @@
+<article class="km-story" id="material-<%=a.id%>">
+<div class="km-kicker">Кирилл и Мефодий · Пулковские высоты</div>
+<% if(a.path.startsWith('/')){ %><h1><%=a.title%></h1><% }else{ %><h2><%=a.title%></h2><% } %>
+<div class="km-by"><%=a.author%> · Проверка — <%=a.reviewer%>, <%=date(a.checked)%> · Опубликовано <%=date(a.due)%></div>
+<div class="km-grid">
+<p class="km-answer"><%=a.answer%></p>
+<div class="km-rail"><nav aria-label="В материале">
+<% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
+<a class="km-action" href="/prayer.html?kind=<%=a.id==='07'||a.id==='06'||a.id==='08'?'repose':'health'%>#note">Подготовить записку →</a>
+</nav></div>
+<div class="km-text">
+<% if(a.id==='08'){ %><div class="km-answer"><label>Дата смерти <input type="date" id="km-date" autocomplete="off"></label>
+<output aria-live="polite" id="km-days"></output><small>Расчёт на этом устройстве. Время панихиды уточните в храме.</small></div><% } %>
+<%- html %>
+<div class="km-end">
+<p>Записку можно подготовить без пожертвования.</p>
+<a href="/prayer.html?kind=health#note">О здравии</a> · <a href="/prayer.html?kind=repose#note">Об упокоении</a>
+<details><summary>Поддержать приход</summary>
+<p>Выберите, на что хотите пожертвовать. Почтовая программа откроет письмо с запросом реквизитов. Онлайн-оплата пока недоступна.</p>
+<a href="/help.html?goal=build#giving">На строительство храма</a><br><a href="/help.html?goal=parish#giving">На содержание прихода</a></details>
+</div>
+<% if(related.length){ %><nav class="km-next" aria-label="Читайте также"><b>Читайте также</b>
+<% for(const other of related){ %><a href="<%=publicPath(other)%>"><%=other.title%> →</a><% } %></nav><% } %>
+<a href="/materials/">Все материалы и поиск</a>
+</div></div></article>

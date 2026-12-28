@@ -1,5 +1,6 @@
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
 const md=new MarkdownIt({html:false}).disable(['image'])
 const stages={draft:'Черновик',editing:'Редактура',review:'На проверке',approved:'Проверено',archive:'В архиве'}
@@ -22,6 +23,7 @@ export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
+ const release=releases(db,check)
  const sources=pilot()
  const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
  const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
@@ -32,15 +34,20 @@ export function articles(db,check){
   check(typeof q==='string'&&q.length<=200&&(!status||Object.hasOwn(stages,status)))
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
   const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
-  const result={rows,missing,stages,q,status,count:list.length,current:null}
+  const overview=release.overview()
+  const result={rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
+  if(['publish','schedule','cancel','withdraw'].includes(op)){
+   check(can('publishArticles'),'Нет права выпуска')
+   return release.update(b,actor)
+  }
   if(op==='import'){
    check(can('editArticles'))
    const {missing}=view({})
@@ -69,12 +76,14 @@ export function articles(db,check){
    doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',30000,true),seo:field('seo',200)}
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
+   if(op==='approve')doc={...doc,reviewer:field('reviewer',120,true),checked:Date.now()}
    check(v.stage==='review','Сначала отправьте материал на проверку')
   }else if(op==='submit'){
    check(['draft','editing'].includes(v.stage)&&doc.author,'Укажите автора и сохраните редакцию перед отправкой')
   }else if(op==='edit')check(v.stage==='draft')
+  if(stage!=='approved')doc={...doc,reviewer:'',checked:null}
   add(doc,v.rev+1,stage,actor,comment)
   return doc.id
  }
- return {view,change}
+ return {view,change,live:release.live,render:text=>md.render(text)}
 }
