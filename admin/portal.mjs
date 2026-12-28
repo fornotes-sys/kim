@@ -1,3 +1,4 @@
+import {directory} from './navigation.mjs'
 import {renderDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
@@ -90,7 +91,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   const pageItems=list.filter(x=>x.path===path),a=pageItems[0]
   const choices=topics.filter(t=>list.some(x=>t.ids.includes(+x.id)))
   const topic=choices.find(t=>t.key===req.query.topic)
-  if(!list.length||(!a&&path!==home))return res.sendStatus(404)
+  if(!a&&path!==home)return res.sendStatus(404)
   if(path!==req.path)return res.redirect(301,path+req.originalUrl.slice(req.path.length))
   const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,120):''
   const filtered=Object.keys(req.query).length>0
@@ -101,11 +102,10 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(a?title:'Материалы прихода'))
-  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
-  if(path===home&&prayerRows(list).length)$('.km-topics').prepend('<a href="/molitvy/">Молитвослов</a>')
   metadata($,origin,path,a?.seo||title,a?.answer||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
-  if(!indexable||Object.keys(req.query).length)res.set('X-Robots-Tag','noindex')
+  if(!indexable||!list.length||Object.keys(req.query).length)res.set('X-Robots-Tag','noindex')
   res.set('Cache-Control',filtered?'no-store':'no-cache').send($.html())
  })
  return decorate
@@ -151,7 +151,7 @@ function mapXML(list,origin){
 }
 const families=['записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
 function terms(s){
- return s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что'].includes(x)).map(x=>{
+ return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что'].includes(x)).map(x=>{
   if(/^(упок|поко|усопш)/.test(x))return 'упокой'
   if(/^(здоров|здрав)/.test(x))return 'здравие'
   if(/^(дет|ребен|сын|доч)/.test(x))return 'дети'

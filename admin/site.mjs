@@ -1,3 +1,4 @@
+import {completeNavigation} from './navigation.mjs'
 import {load} from 'cheerio'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -40,6 +41,7 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
  menu.after('<li><a href="/molitvy/" data-menu-close>Молитвослов</a></li>')
  $('.site-header .nav__list a[href="calendar.html"]').closest('li').after('<li><a href="/molitvy/"><span class="cap">М</span>олитвослов</a></li>')
  $('.colophon__nav a[href="calendar.html"]').after('<a href="/molitvy/">Молитвослов</a>')
+ completeNavigation($)
  if(page==='index'||page==='prayer'){
   const link='<a href="/molitvy/" class="link-arrow">Открыть молитвослов <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>'
   if(page==='index')$('.prayer__copy > .link-arrow').wrap('<div class="prayer-actions"></div>').after(link)
