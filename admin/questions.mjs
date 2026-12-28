@@ -1,0 +1,91 @@
+const rights={
+ read:'questions',unread:'questions',work:'replyQuestions',reply:'replyQuestions',
+ draft:'draftQuestions',submit:'draftQuestions',approve:'reviewQuestions',
+ revise:'reviewQuestions',publish:'publishQuestions',withdraw:'publishQuestions'
+}
+export function questionDesk({db,admin,staff,mail,encrypt,decrypt,check}){
+ const columns=db.prepare('PRAGMA table_info(questions)').all()
+ for(const name of ['rev','seen','live']){
+  if(!columns.some(c=>c.name===name))db.exec('ALTER TABLE questions ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0')
+ }
+ db.exec('CREATE INDEX IF NOT EXISTS question_seen ON questions(seen,id)')
+ const unpack=row=>({...JSON.parse(decrypt(row.payload)),id:row.id,created:row.created,rev:row.rev,seen:row.seen,live:row.live})
+ const update=db.prepare('UPDATE questions SET rev=rev+1,payload=?,seen=?,live=? WHERE id=? AND rev=?')
+ function save(q){
+  const {id,created,rev,seen,live,...data}=q
+  check(update.run(encrypt(JSON.stringify(data)),seen,live,id,rev).changes===1,'Обновите страницу. Вопрос уже изменён.')
+  q.rev++
+ }
+ function view(query){
+  const unread=query.unread==='1'
+  const before=Number(query.before)
+  const rows=db.prepare('SELECT * FROM questions WHERE id<? '+(unread?'AND seen=0 ':'')+'ORDER BY id DESC LIMIT 51')
+   .all(Number.isSafeInteger(before)&&before>0?before:Number.MAX_SAFE_INTEGER)
+  return {unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
+ }
+ admin.post('/questions/:id',async(req,res)=>{
+  const {op,csrf,rev}=req.body||{}
+  const user=req.user
+  const can=staff.view('questions',user).can
+  if(csrf!==user.csrf||!can('questions')||typeof op!=='string'||!Object.hasOwn(rights,op)||!can(rights[op]))return res.sendStatus(403)
+  const row=db.prepare('SELECT * FROM questions WHERE id=?').get(req.params.id)
+  if(!row)return res.sendStatus(404)
+  const q=unpack(row)
+  if(String(q.rev)!==rev)return res.status(409).send('Вопрос уже изменён. Обновите страницу.')
+  const actor=user.email
+  const field=(key,max)=>{
+   const value=req.body[key]
+   check(typeof value==='string'&&value.trim()&&value.length<=max)
+   return value.trim()
+  }
+  q.seen=op==='unread'?0:1
+  const last=q.replies?.at(-1)
+  if(last?.state==='sending'&&Date.now()-last.time<120000)return res.sendStatus(409)
+  if(last?.state==='sending')last.state='unknown'
+  if(op==='work')q.status='В работе'
+  else if(op==='reply'){
+   check(mail.enabled,'Почта пока не настроена.')
+   check(/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(q.email),'Проверьте адрес получателя.')
+   const entry={body:field('body',6000),time:Date.now(),actor,state:'sending'}
+   ;(q.replies??=[]).push(entry)
+   q.status='В работе'
+   save(q)
+   try{
+    const result=await mail.notify(q.email,'Ответ священника на ваш вопрос',entry.body)
+    entry.state=result?.accepted?.length===1?'sent':'failed'
+   }catch{entry.state='failed'}
+   if(entry.state==='sent')q.status='Отвечено'
+   user.notice=entry.state==='sent'?'Почтовый сервер принял ответ.':'Отправка не подтверждена. Текст сохранён в истории.'
+  }else if(!['read','unread'].includes(op)){
+   check(q.visibility==='public','Автор выбрал личный ответ.')
+   const d=q.draft
+   if(op==='draft'){
+    check(!q.live,'Сначала снимите ответ с сайта.')
+    const title=field('title',300),answer=field('answer',6000)
+    check(!/@|(?:\d[ ().+-]*){10}/.test(title+' '+answer),'Уберите адрес почты и телефон из публичного текста.')
+    q.draft={title,answer,stage:'draft',author:actor}
+   }else{
+    const transition={submit:['draft','review'],approve:['review','approved'],revise:['review','draft'],publish:['approved','published'],withdraw:['published','draft']}[op]
+    check(transition&&d?.stage===transition[0],'Сначала пройдите предыдущий этап.')
+    if(op==='approve'){
+     check(req.body.checked==='yes','Подтвердите проверку текста.')
+     d.reviewer=actor
+    }
+    if(op==='publish')check(d.reviewer)
+    if(op==='withdraw')delete d.reviewer
+    d.stage=transition[1]
+    q.live=Number(d.stage==='published')
+   }
+   ;(q.decisions??=[]).push({actor,time:Date.now(),stage:q.draft.stage})
+  }
+  save(q)
+  res.redirect(303,'/admin/questions?before='+(q.id+1)+'#q-'+q.id)
+ })
+ return {
+  view,
+  count:()=>db.prepare('SELECT count(*) AS n FROM questions WHERE seen=0').get().n,
+  published:()=>db.prepare('SELECT * FROM questions WHERE live=1 ORDER BY id DESC').all().map(unpack)
+   .filter(q=>q.visibility==='public'&&q.draft?.stage==='published'&&q.draft.reviewer)
+   .map(({id,draft})=>({id,title:draft.title,answer:draft.answer}))
+ }
+}
