@@ -87,3 +87,66 @@ body.worship{display:block}
 .q-item input[type=checkbox]{width:auto}
 .q-item form{margin-top:12px}
 .q-copy{white-space:pre-wrap;max-width:75ch}
+
+/* Плотный режим панели. Печатные списки остаются без изменений. */
+@media screen {
+ body:not(.login){font-size:15px;line-height:1.36}
+ body:not(.login) main{width:min(94%,1120px)}
+ aside{padding:18px 14px;gap:12px}
+ nav a{padding:7px 10px;margin-bottom:1px}
+ small{margin:6px 0;letter-spacing:.7px}
+ header{padding:12px 0}
+ .line{margin:18px 0 10px;gap:10px}
+ .line h1{font-size:clamp(29px,3vw,40px)}
+ h2{font-size:24px}h3,.row h3{font-size:20px}
+ .list{margin-top:10px}
+ .row{padding:7px 4px;gap:10px}
+ .row img,.row strong{width:50px;height:48px}
+ .row p{font-size:14px;margin:2px 0}
+ .file{margin:0;padding:8px 0}
+ .box,.worship .box{margin:8px 0;padding:12px 15px;border-radius:8px}
+ .box p{margin:5px 0}
+ .fields,.permissions,.actions,.q-tools{gap:8px}
+ .actions,.q-tools,.worship .tools{margin:8px 0}
+ .permissions div{padding:7px}
+ .permissions legend{padding:6px 0}
+ label{margin:9px 0 6px}
+ input:not([type=checkbox]),textarea,select{padding:7px 9px;margin-top:3px;line-height:1.35}
+ .btn,button{padding:9px 15px;font-size:14px}
+ .editorial .story,.visibility .v-line,.worship .entry{padding:8px 3px;gap:8px}
+ .editorial .filter,.editorial .workflow{margin:10px 0;gap:8px}
+ .q-item,.note-item{max-width:none;padding:0 12px;margin:4px 0}
+ .q-item details{padding:7px 0;margin-top:6px}
+ .q-item>.thread{margin:0;border:none;padding:0}
+ .q-item>.thread[open],.note-item:has(details[open]){padding-bottom:10px}
+ .thread>summary,.note-item>details>summary{padding:10px 0}
+ .thread>summary{display:flex;align-items:center;gap:9px}
+ .thread>summary::before{content:'›';font:20px/1 Arial}
+ .thread[open]>summary::before{transform:rotate(90deg)}
+ .thread-line{display:grid;align-items:center;grid-template-columns:145px minmax(0,1fr) auto 130px;gap:12px;flex:1;min-width:0}
+ .excerpt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400;color:#353e3d}
+ .stage,.thread-line time,.mail-health{font-size:13px;font-weight:400;color:#68522e}
+ .thread-line time,.mail-health{color:#576361;margin-left:auto}
+ .dot{color:#a76b20}
+ .q-copy{max-width:84ch}
+ .q-item form{margin-top:7px}
+ .q-item .q-copy{white-space:pre-wrap}
+ .q-item .q-tools{flex-wrap:wrap}
+ .q-item .q-tools small{margin:0}
+ .q-item .q-tools strong{color:#16463d}
+ .box:has(>strong+div){display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+}
+@media screen and (max-width:1100px){
+ .thread-line{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+ .excerpt{grid-column:1/-1;grid-row:2}
+ .thread-line time{grid-column:2;grid-row:1}
+ .thread-line .stage{grid-column:1/-1;grid-row:3}
+ .mail-health{margin-left:0}
+}
+@media screen and (max-width:850px){
+ aside{padding:12px 3%}
+ .row{grid-template-columns:50px minmax(0,1fr);gap:3px 9px}
+ .btn,button{min-height:42px}
+ .q-item,.note-item{padding-inline:9px}
+ nav a{padding:8px 6px}
+}

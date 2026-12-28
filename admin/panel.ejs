@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css"></head>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"></head>
 <body><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
 <aside><div class="brand"><img src="/assets/img/emblem-small.webp" width="56" alt=""><span>Кирилл и Мефодий<em>Пулковские высоты</em></span></div>
 <nav><% Object.entries(names).forEach(([key,name],i)=>{ %><% if(i===0||key==='bank'){ %><small><%=i?'Настройки':'Разделы'%></small><% } %>
@@ -42,9 +42,9 @@
 <p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
 <% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
 <% for(const n of notes){ %>
-<article class="box"><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
+<article class="box note-item"><details><summary><%=n.title%> · <%=new Date(n.created).toLocaleDateString('ru-RU')%> · <%=n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'%> · № <%=n.id.slice(0,8)%></summary><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
 <h2><%=n.title%></h2><p><%=n.body%></p>
-<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
+<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></details></article>
 <% } %>
 <% }else if(s==='visibility'){ %><%- include('visibility',report) %>
 <% }else if(s==='metrics'){ %><fieldset <%=write?"":"disabled"%>>

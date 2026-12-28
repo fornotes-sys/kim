@@ -2,6 +2,7 @@
 <% if(section==='users'){ %>
 <p>Администратор управляет всеми разделами и пользователями. Для сотрудника отметьте доступные разделы и действия. Выбор действия автоматически даёт просмотр раздела.</p>
 <% for(const u of [{email:'',role:'staff',permissions:[]},...users]){ %>
+<details class="user-record"><summary><%=u.email||"Добавить пользователя"%> · <%=roles[u.role]%></summary>
 <form method="post" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2><%=u.email||'Новый пользователь'%></h2>
 <label>Почта для входа<input type="email" name="email" required value="<%=u.email%>" <%=u.email?'readonly':''%>></label>
@@ -13,7 +14,7 @@
 <% } %></fieldset>
 <label><%=u.email?'Новый пароль, если нужно изменить':'Пароль от 16 символов'%><input type="password" name="password" minlength="16" maxlength="256" autocomplete="new-password" <%=u.email?'':'required'%>></label>
 <button><%=u.email?'Сохранить':'Добавить пользователя'%></button>
-<% if(u.email){ %><details><summary>Отозвать доступ</summary><button name="action" value="remove">Удалить пользователя и убрать из уведомлений</button></details><% } %></form>
+<% if(u.email){ %><details><summary>Отозвать доступ</summary><button name="action" value="remove">Удалить пользователя и убрать из уведомлений</button></details><% } %></form></details>
 <% } %>
 <% }else if(section==='routes'){ %>
 <p>Все события попадают в журнал. Для отправки по почте укажите адреса через запятую. Пустое поле отключает письма. Тексты записок и адреса подписчиков в уведомления не входят.</p>

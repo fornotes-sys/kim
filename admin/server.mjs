@@ -136,10 +136,11 @@ app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencod
     typeof name!=='string'||name.length>100||typeof email!=='string'||email.length>254||
     !/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(email))return res.sendStatus(400)
  const payload=encrypt(JSON.stringify({topic,question:question.trim(),name:name.trim(),email,visibility}))
- db.prepare('INSERT INTO questions(created,payload) VALUES(?,?)').run(Date.now(),payload)
+ const now=Date.now()
+ db.prepare('INSERT INTO questions(created,payload,activity) VALUES(?,?,?)').run(now,payload,now)
  res.status(201).json({received:true})
 })
-const desk=questionDesk({db,admin,staff,mail,encrypt,decrypt,check})
+const desk=questionDesk({db,admin,staff,mail,encrypt,decrypt,check,transaction,env})
 const services=worship(db,mail,check)
 admin.get('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
