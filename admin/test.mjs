@@ -25,6 +25,27 @@ test('Панель, публикация и проверка копии',async t
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const route='articles/series',desk='/admin/'+route
+ const deskPage=load(await read(desk))
+ assert.equal(deskPage('article').length,52)
+ assert.match(deskPage('body').text(),/с текстом 19/)
+ assert.equal(load(await read(desk+'?f=запись'))('article').length,17)
+ const card=()=>read(desk+'?id=V01')
+ assert.match(await card(),/двенадцать/i)
+ const move=async(action,rev,fields={})=>(await post(route,{action,id:'V01',rev,...fields})).status
+ assert.equal(await move('check',0,{csrf:''}),403)
+ assert.equal(await move('approve',0),400)
+ assert.equal(await move('check',0),303)
+ assert.equal(await move('approve',0),409)
+ assert.equal(await move('approve',1),303)
+ assert.equal(await move('audio',2,{audio:'checked.wav'}),303)
+ assert.match(await card(),/Готово к передаче/)
+ assert.equal(await move('save',3,{date:'2027-02-29',body:'test'}),400)
+ assert.equal(await move('save',3,{date:'2027-01-03',body:'<script>test</script>'}),303)
+ const changed=await card()
+ assert.match(changed,/текст, согласование, запись/)
+ assert.doesNotMatch(changed,/checked.wav|<script>/)
+ assert.equal((await call('/project/adults-90/month.json')).status,404)
  for(const s of ['merch','events','build','bank','metrics','backups'])await read('/admin/'+s)
  const before=await read('/events.html')
  const f=new FormData()
@@ -138,6 +159,7 @@ test('Панель, публикация и проверка копии',async t
  const signin=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
  const observer=signin.headers.get('set-cookie').split(';')[0]
  cookie=observer
+ assert.equal((await call(desk)).status,403)
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
