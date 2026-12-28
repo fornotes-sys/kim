@@ -29,7 +29,7 @@ function tracking($,m){
  if(m.ya)$('head').append(`<script>window.ym=function(){(ym.a=ym.a||[]).push(arguments)};ym.l=Date.now();ym(${m.ya},'init',{webvisor:false,clickmap:false,trackLinks:true})</script><script async src="https://mc.yandex.ru/metrika/tag.js"></script>`)
  if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
 }
-export function renderPage(page,items,m,fund,ready,newsletter){
+export function renderPage(page,items,m,fund,ready,newsletter,routes={}){
  const original=source(page)
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
@@ -120,6 +120,16 @@ export function renderPage(page,items,m,fund,ready,newsletter){
  if(ready&&['prayer','index'].includes(page)){
   dirty=true
   $('body').append('<script defer src="/notes.js"></script>')
+  for(const [kind,r] of Object.entries(routes)){
+   const info=r.enabled?[r.place,r.time].filter(Boolean).join(' · '):'Приём этого вида записок через сайт закрыт.'
+   if(page==='index'){
+    const form=$('[data-note-form="'+kind+'"]')
+    if(!r.enabled)form.find('[type=submit]').attr('disabled','disabled')
+    if(info)form.find('[type=submit]').before($('<p>').text(info))
+   }else{
+    $('#prayer-kind option[value="'+kind+'"]').attr('data-note-info',info).attr('data-open',String(r.enabled))
+   }
+  }
   if(page==='index'){
    $('.text').filter((_,n)=>$(n).text().includes('Онлайн-приём пока закрыт')).each((_,n)=>$(n).text($(n).text().replace('Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт.','Записка сохранится в приходе и будет переслана на почту прихода.')))
    $('[data-note-form] [type=submit]').text('Подать записку')

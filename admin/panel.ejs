@@ -47,10 +47,16 @@
 <% }else if(s==='notes'){ %>
 <% if(can('worship')){ %><a class="btn" href="/admin/notes/worship">Подготовка к богослужению →</a><% } %>
 <p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
+<% if(typeof noteRoutes!=='undefined'&&noteRoutes){ %><details class="box"><summary>Условия приёма и пересылки</summary>
+<% for(const [kind,r] of Object.entries(noteRoutes)){ %>
+<p><strong><%=({health:'О здравии',repose:'Об упокоении',request:'Молитва общины'})[kind]%></strong> · <%=r.enabled?'Открыт':'Закрыт'%><br>
+Место — <%=r.place||'уточняется'%> · Срок — <%=r.time||'уточняется'%><br>
+Ответственный — <%=r.owner||'не указан'%> · Почта — <%=r.to||'не настроена'%></p>
+<% } %></details><% } %>
 <% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
 <% for(const n of notes){ %>
 <article class="box"><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
-<h2><%=n.title%></h2><p><%=n.body%></p>
+<h2><%=n.title%></h2><% if(n.rite){ %><small>Подтверждено поминовений · <%=n.completed%> из <%=n.rite==='forty'?40:1%></small><% } %><p><%=n.body%></p>
 <% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
 <% } %>
 <% }else if(s==='visibility'){ %><%- include('visibility',report) %>
@@ -60,7 +66,7 @@
 <label>Номер Яндекс Метрики<input inputmode="numeric" name="ya" value="<%=metrics.ya%>" placeholder="12345678"></label>
 <label>Google Analytics 4<input name="ga" value="<%=metrics.ga%>" placeholder="G-XXXXXXXXXX"></label>
 <label><input name="active" type="checkbox" <%=metrics.active?'checked':''%>> Включить указанные счётчики</label><button>Сохранить</button></form></fieldset>
-<% }else if(s==='bank'){ %><fieldset <%=write?"":"disabled"%>>
+<% }else if(s==='bank'){ %><% if(typeof book!=='undefined'&&book){ %><%- include('giving') %><% } %><fieldset <%=write?"":"disabled"%>>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2>Интернет-эквайринг</h2><p>Приём оплаты закрыт. Здесь можно сохранить параметры терминала и запросить статус уже существующего платежа. Режим обозначает тип выданных банком данных.</p>
 <label>Терминал<select name="mode"><option value="test">Тестовый</option><option value="live" <%=bank.mode==='live'?'selected':''%>>Боевой</option></select></label>

@@ -12,7 +12,7 @@ test('Панель, публикация и проверка копии',async t
  const base='http://127.0.0.1:32178'
  const key=randomBytes(32).toString('hex')
  const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{env:{...process.env,
- SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:key},stdio:['ignore','pipe','inherit']})
+ KIM_NOTES_REPOSE_OPEN:'0',KIM_NOTES_HEALTH_TIME:'Время согласуется',KIM_NOTES_HEALTH_OWNER:'Дежурный тест',SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:key},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
  let cookie='',csrf=''
@@ -111,9 +111,22 @@ test('Панель, публикация и проверка копии',async t
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
  assert.match(await read('/prayer.html'),/Отправить в приход/)
- const note=(kind,text)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text})})
+ const note=(kind,text,submission)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text,submission})})
  assert.equal((await note('health','Марии\n'.repeat(26))).status,400)
- assert.equal((await note('health','Марии')).status,202)
+ const retryKey='12345678-1234-1234-1234-123456789012'
+ assert.equal((await note('health','Марии',retryKey)).status,202)
+ assert.equal((await note('health','Марии',retryKey)).status,202)
+ assert.equal((await note('health','Анны',retryKey)).status,409)
+ assert.equal((await note('repose','Марии')).status,503)
+ const front=await read('/prayer.html')
+ assert.match(front,/Время согласуется/)
+ assert.doesNotMatch(front,/Дежурный тест|parish@example.test/)
+ assert.equal(load(front)('#prayer-kind option[value=repose]').attr('data-open'),'false')
+ assert.equal(load(front)('#print-prayer').length,1)
+ assert.equal((await post('bank/demo',{})).status,409)
+ assert.equal((await post('bank/report',{month:'2025-01',goal:'parish',gross:'120,40',spent:'10',returned:'0',reference:'Сверка тест'})).status,303)
+ assert.match(await read('/admin/bank'),/Сверка тест/)
+ assert.equal(load(await read('/prayer.html?kind=repose'))('#prayer-kind option[selected]').val(),'repose')
  assert.equal((await note('request','Сбой <script>')).status,202)
  const inbox=await read('/admin/notes')
  assert.match(inbox,/Принято почтовым сервером/)
@@ -160,7 +173,7 @@ test('Панель, публикация и проверка копии',async t
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
  assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
  assert.equal((await post('routes',{note:email+', manager@example.test'})).status,303)
- assert.equal((await note('repose','Иоанна')).status,202)
+ assert.equal((await note('health','Иоанна')).status,202)
  const letters=()=>fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
  const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
  assert.equal(alerts.length,2)
@@ -484,4 +497,82 @@ test('50 тем имеют подборки, уникальные ссылки �
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
  assert.equal(readings.size,90)
  assert.equal(readings.get('2027-03-15').commentary,null)
+})
+
+import {sign,giving,kopecks,authentic} from './giving.mjs'
+test('Две цели, Init и сверка GetState, повторы, отказ, потеря связи, возврат',async t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const c={terminal:'TestDEMO',secret:'test-only',mode:'test'}
+ let offline=false,sequence=0
+ const states=new Map()
+ const book=giving(db,'https://parish.example.test',async(url,{body})=>{
+  const data=JSON.parse(body)
+  assert.ok(authentic(data,c.secret))
+  if(offline)throw Error('offline')
+  if(url.endsWith('/Init')){
+   const PaymentId=String(++sequence)
+   states.set(PaymentId,{PaymentId,OrderId:data.OrderId,Amount:data.Amount,Success:true,TerminalKey:c.terminal,Status:'NEW',PaymentURL:'https://securepay.tinkoff.ru/pay'})
+   return {ok:true,json:async()=>states.get(PaymentId)}
+  }
+  assert.ok(url.endsWith('/GetState'))
+  return {ok:true,json:async()=>states.get(data.PaymentId)}
+ })
+ const first='1'.repeat(32),second='2'.repeat(32)
+ assert.equal(kopecks('125,05'),12505)
+ assert.equal(kopecks('125.005'),0)
+ await assert.rejects(book.start({...c,mode:'live'},first,'build',12505))
+ await assert.rejects(book.start(c,first,'unknown',12505))
+ await book.start(c,first,'build',12505)
+ await assert.rejects(book.start(c,first,'build',12505))
+ await book.start(c,second,'parish',7500)
+ const a=states.get('1'),b=states.get('2')
+ const event={...a,Status:'CONFIRMED'}
+ event.Token=sign(event,c.secret)
+ await assert.rejects(book.sync(c,first,{...event,Amount:1}))
+ await book.sync(c,first,event)
+ assert.equal(book.view().totals[0].gross,0)
+ a.Status='CONFIRMED'
+ offline=true
+ await assert.rejects(book.sync(c,first,event))
+ offline=false
+ a.Amount=1
+ await assert.rejects(book.sync(c,first,event))
+ assert.equal(book.view().totals[0].pending,1)
+ a.Amount=12505
+ await book.sync(c,first,event)
+ await book.sync(c,first,event)
+ b.Status='REJECTED'
+ await book.sync(c,second)
+ assert.deepEqual(book.view().totals.map(x=>x.gross),[12505,0])
+ a.Status='PARTIAL_REFUNDED'
+ await book.sync(c,first)
+ assert.equal(book.view().totals[0].pending,1)
+ a.Status='REFUNDED'
+ await book.sync(c,first)
+ await book.sync(c,first,event)
+ assert.equal(book.view().totals[0].returned,12505)
+ const lost='4'.repeat(32)
+ offline=true
+ await assert.rejects(book.start(c,lost,'build',2500))
+ offline=false
+ assert.equal(book.view().rows.find(x=>x.id===lost).status,'INIT_UNKNOWN')
+ await assert.rejects(book.start(c,lost,'build',2500))
+ const third='3'.repeat(32)
+ await book.start(c,third,'parish',999)
+ states.get('3').Status='CONFIRMED'
+ await book.sync(c,third)
+ assert.deepEqual(book.view().totals.map(x=>x.gross-x.returned),[0,999])
+ const fourth='5'.repeat(32)
+ await book.start(c,fourth,'build',1000)
+ states.get('4').Status='CANCELED'
+ await book.sync(c,fourth)
+ assert.equal(book.view().totals[0].gross,12505)
+ const report={goal:'parish',month:'2025-02',reference:'Тест',gross:'125',returned:'0',spent:'20'}
+ book.report(report)
+ book.report({...report,gross:'112'})
+ book.report({...report,goal:'build'})
+ assert.equal(book.view().reports.length,2)
+ assert.equal(book.view().reports.find(x=>x.goal==='parish').gross,11200)
+ assert.throws(()=>book.report({...report,spent:'-100'}))
 })
