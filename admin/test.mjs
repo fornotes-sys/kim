@@ -30,6 +30,11 @@ test('Панель, публикация и проверка копии',async t
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const seoScreen=await read('/admin/visibility')
+ assert.match(seoScreen,/Индексация портала/)
+ assert.match(seoScreen,/Закрыта/)
+ assert.equal((await post('visibility/indexing',{mode:'open',confirm:base})).status,400)
+ assert.equal((await call('/')).headers.get('x-robots-tag'),'noindex')
  const priestInbox=await read('/admin/questions')
  const config={host:'smtp.example.test',port:'465',user:'site@example.test',pass:randomBytes(20).toString('hex'),from:'site@example.test',version:'0',action:'test'}
  const settings='/admin/mailbox'
@@ -550,7 +555,7 @@ test('Карта открытых адресов, поиск без аналит
  t.after(()=>server.close())
  const read=path=>fetch('http://127.0.0.1:'+server.address().port+path)
  const xml=load(await (await read('/sitemap-articles.xml')).text(),{xml:true})
- assert.deepEqual(xml('loc').map((i,n)=>xml(n).text()).get(),['/materials/','/prayer.html','/treby/'].map(path=>origin+path))
+ assert.deepEqual(xml('loc').map((i,n)=>xml(n).text()).get(),['/treby/'].map(path=>origin+path))
  const result=await read('/materials/?q=упокой')
  assert.equal(result.headers.get('x-robots-tag'),'noindex')
  assert.equal(result.headers.get('referrer-policy'),'no-referrer')

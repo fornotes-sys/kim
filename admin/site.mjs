@@ -22,7 +22,7 @@ export function seed(){
 }
 function fill($,el,r){
  el.find('h2,summary').first().text(r.title)
- el.find('p').first().text([r.date,r.status,r.body].filter(Boolean).join(' · '))
+ el.find('p').first().text([r.date,r.venue,r.address,r.status,r.body].filter(Boolean).join(' · '))
  if(r.image)el.find('img').first().attr({src:r.image,alt:r.alt||r.title}).removeAttr('width height')
 }
 function tracking($,m){
@@ -31,7 +31,7 @@ function tracking($,m){
  if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
 }
 export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
- const original=source(page)
+ const original=source(page).replace('<meta name="robots" content="noindex,nofollow" data-static-preview>','')
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
  const $=load(original)
@@ -67,6 +67,7 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[]){
     if(i%2===0)pair=$('<div class="ev-pair">').appendTo('.ev')
     const card=sample.clone().attr({id:r.id,href:r.image})
     fill($,card,r)
+    if(r.eventConfirmed&&r.date&&r.venue&&r.address)card.attr({'data-event-date':r.date,'data-venue':r.venue,'data-address':r.address})
     pair.append(card)
    })
    if(!rows.length)$('.ev').append('<p>Фотографии готовятся к публикации.</p>')

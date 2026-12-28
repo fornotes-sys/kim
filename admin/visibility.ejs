@@ -1,3 +1,15 @@
+<% if(indexing){ %>
+<section class="box"><h2>Индексация портала</h2>
+<p><strong><%=indexing.maintenance?'Обслуживание · индексация закрыта':indexing.configured?'Разрешена':'Закрыта'%></strong> · <%=indexing.origin%></p>
+<p>Настройка действует на весь портал. Черновики, поиск и личные страницы остаются закрытыми. Запрет индексации не заменяет пароль для стенда.</p>
+<% if(indexing.configured||indexing.https&&!indexing.maintenance){ %>
+<form method="post" action="/admin/visibility/indexing"><input type="hidden" name="csrf" value="<%=csrf%>">
+<% if(indexing.configured){ %><button name="mode" value="closed">Закрыть индексацию</button>
+<% }else{ %><details><summary>Подготовить открытие для поиска</summary>
+<label>После согласования запуска введите адрес <%=indexing.origin%> целиком<input name="confirm" required autocomplete="off"></label>
+<button name="mode" value="open">Разрешить индексацию всего портала</button></details><% } %>
+</form><% }else{ %><p>Открытие доступно на основном HTTPS-домене вне режима обслуживания.</p><% } %>
+</section><% } %>
 <section class="visibility">
 <p>Показы и клики загружаются из отчётов. Цитирование означает, что при проверке ответа в нём нашли ссылку на эту страницу.</p>
 <form class="filter">

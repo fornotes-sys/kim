@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title><%=title%> · Приход Кирилла и Мефодия</title>
+<style>
+@font-face{font-family:Old;src:url('/assets/fonts/OldStandard-Regular.woff2')}
+*{box-sizing:border-box}body{margin:0;background:#f3ebdd url('/assets/img/paper.webp') center/512px;color:#31271f;display:grid;place-items:center;min-height:100svh;font:17px/1.6 system-ui,sans-serif}
+main{width:min(95%,740px);padding:44px 16px;text-align:center}img{width:102px;height:auto}small{display:block;color:#805b26;letter-spacing:.14em;margin:24px auto 16px}h1{font:normal clamp(38px,6vw,66px)/1.08 Old,serif;margin:0;text-wrap:balance}p{max-width:510px;margin:20px auto 32px}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}a{color:#694619;padding:12px 20px;text-underline-offset:5px}a:first-child{color:white;background:#805d29;border-radius:32px;text-decoration:none}
+</style></head>
+<body><main><img src="/assets/img/emblem-small.webp" alt="Приход святых Кирилла и Мефодия">
+<small>ПУЛКОВСКИЕ ВЫСОТЫ · <%=code%></small><h1><%=title%></h1><p><%=message%></p>
+<nav><% if(code===503){ %><a href="tel:+79112758682">+7 911 275-86-82</a><% }else{ %><a href="/">На главную</a><a href="/materials/">Материалы и поиск</a><a href="/contacts.html">Контакты</a><% } %></nav>
+</main></body></html>

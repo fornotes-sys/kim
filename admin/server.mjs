@@ -19,6 +19,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 import {resolve,join} from 'node:path'
 import fs from 'node:fs'
+import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
+import {validDay} from './readings.mjs'
 import {docs,seed,names,states,renderPage} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
@@ -85,6 +87,9 @@ function auto(){
 
 const app=express(),sessions=new Map()
 app.disable('x-powered-by')
+const maintenance=env.KIM_MAINTENANCE==='1'
+const policy=indexing({origin,get,maintenance})
+sitePolicy(app,{policy,origin,maintenance})
 app.set('views',import.meta.dirname)
 app.set('view engine','ejs')
 const upload=multer({limits:{files:1,fileSize:8*1024*1024,fields:18,fieldSize:20000}}).single('photo')
@@ -192,6 +197,7 @@ admin.post('/articles',(req,res)=>{
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
 const stats=visibility(db,check)
+seoControls({admin,policy,origin,save,staff,check})
 admin.post('/visibility',(req,res)=>{
  const {can}=staff.view('visibility',req.user)
  if(!can('visibility')||!can('importVisibility')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
@@ -218,7 +224,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
@@ -281,7 +287,10 @@ admin.post('/:section',upload,async(req,res)=>{
   check(!status||states.includes(status))
   const image=bytes?'/media/'+hash(bytes):prev?.image||''
   check(image||s==='build','Добавьте фотографию')
-  const item={id,section:s,title,body:field('body',4000),alt:field('alt',250),image,position,date,status,
+  const eventConfirmed=s==='events'&&b.eventConfirmed==='yes'
+  const venue=s==='events'?field('venue',160):'',address=s==='events'?field('address',300):''
+  if(eventConfirmed)check(validDay(date)&&venue&&address,'Укажите точную дату, площадку и адрес мероприятия')
+  const item={id,section:s,title,eventConfirmed,venue,address,body:field('body',4000),alt:field('alt',250),image,position,date,status,
     wasPublic:!!(prev?.published||prev?.wasPublic),price:s==='merch'&&field('price')?amount('price'):'',published:b.action==='publish',rev:(prev?.rev||1)+1}
   transaction(()=>{
    if(bytes)db.prepare('INSERT OR IGNORE INTO media VALUES(?,?)').run(hash(bytes),bytes)
@@ -316,15 +325,18 @@ app.use((req,res,next)=>{
 const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[])
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
-const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})
+const decorate=portal({app,origin,editorial,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
  const page=req.params[0]||'index'
- if(!fs.existsSync(join(docs,page+'.html')))return res.sendStatus(404)
+ if(!fs.existsSync(join(docs,page+'.html')))return statusPage(res,404)
  res.set('Cache-Control','no-cache').send(decorate(page,pageHTML(page),req,res))
 })
+app.use((req,res)=>statusPage(res,404))
 app.use((err,req,res,next)=>{
+ if(res.headersSent)return next(err)
+ if(req.method==='GET'&&!req.path.startsWith('/admin/')&&!(err instanceof Invalid))return statusPage(res,500)
  const known=err instanceof Invalid||err instanceof multer.MulterError
  res.status(known?400:500).type('text').send(err instanceof Invalid?err.message:known?'Проверьте формат и размер файла. Максимум 8 МБ.':'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
 })

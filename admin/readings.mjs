@@ -39,7 +39,7 @@ export function renderDay(original,requested,editorial,origin,now=new Date(),pla
  $('link[rel=canonical]').remove()
  $('head').append($('<link rel="canonical">').attr('href',canonical),'<link rel="stylesheet" href="/readings.css">')
  if(published)$('head').append('<link rel="stylesheet" href="/reader.css"><script defer src="/reader.js"></script>')
- if(r){
+ if(r&&validDay(requested)){
   $('title').text(label+' · '+r.title+' · '+r.ref)
   $('meta[name=description]').attr('content',(r.commentary?'Евангелие дня. ':'Ветхий Завет. ')+r.ref+'. '+r.title+'. Календарь прихода.')
  }
