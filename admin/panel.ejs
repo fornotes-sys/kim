@@ -35,6 +35,15 @@
 <% if(i.image){ %><img src="<%=photo(i)%>" alt="" loading="lazy"><% }else{ %><strong><%=i.position%></strong><% } %>
 <div><h3><%=i.title%></h3><p><%=[i.status,i.date,i.price?i.price+' ₽':'',i.body].filter(Boolean).join(' · ')%></p></div>
 <span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><% if(write){ %><b>›</b><% } %></a><% } %></div>
+<% }else if(s==='questions'){ %>
+<% if(!questions.length){ %><p>Вопросов пока нет.</p><% } %>
+<% for(const q of questions.slice(0,50)){ %>
+<article class="box"><small><%=q.date%> МСК · <%=q.visibility==='private'?'Только личный ответ':'Автор разрешил публикацию'%></small>
+<h2><%=q.topic%></h2>
+<p><% q.question.split('\n').forEach(line=>{ %><%=line%><br><% }) %></p>
+<p><%=q.name%> <a href="mailto:<%=encodeURIComponent(q.email).replace('%40','@')%>"><%=q.email%></a></p></article>
+<% } %>
+<% if(questions.length>50){ %><a href="?before=<%=questions[49].id%>">Ранее полученные вопросы</a><% } %>
 <% }else if(s==='notes'){ %>
 <% if(can('worship')){ %><a class="btn" href="/admin/notes/worship">Подготовка к богослужению →</a><% } %>
 <p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
