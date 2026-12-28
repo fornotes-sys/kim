@@ -6,10 +6,10 @@
 <p>С сегодняшнего дня без пропусков · чтения — <%=reserve.days%> дн., опубликованные беседы — <%=reserve.notes%> дн. Цель — 14 дней.</p>
 <% if(reserve.days<7||reserve.notes<7){ %><b>Запас меньше недели</b><% } %>
 <p>Первый день без чтения — <%=reserve.first%>. Без беседы — <%=reserve.next%>.</p></div>
-<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
+<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
 <details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
 <p>Проверьте список. Импорт добавит только новые черновики.</p>
-<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><pre><%=a.body%></pre></details><% } %>
+<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><% if(a.answer){ %><p><%=a.answer%></p><% } %><pre><%=a.body%></pre></details><% } %>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="batch" value="<%=key%>"><input type="hidden" name="ids" value="<%=group.map(x=>x.id).join(',')%>">
 <button name="op" value="import">Добавить в черновики</button></form></details>
 <% }}else if(!count){ %><p>Пока нет материалов. Для импорта нужны редакционный план и папка project/pilot на сервере.</p><% } %>
@@ -46,11 +46,12 @@
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
-<% if(doc.author){ %><p><%=doc.author%></p><% } %>
+<% if(['fourth','book'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><p><%=doc.author%></p><% } %>
 <% if(doc.answer){ %><blockquote><%=doc.answer%></blockquote><% } %>
 <%- html %>
 <% if(next){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
 </article>
+<% for(const cycle of cycles){ %><details class="box"><summary>Цикл · <%=cycle.title%></summary><p><%=cycle.hint%></p><ol><% for(const step of cycle.steps){ %><li><% if(step.ready&&step.id!==doc.id){ %><a href="?id=<%=step.id%>"><%=step.title%></a><% }else{ %><%=step.title%><%=step.ready?'':' (до импорта)'%><% } %></li><% } %></ol></details><% } %>
 <p><%=topicsFor(doc.id).map(t=>t.title).join(' · ')%></p>
 <p>Вордстат № <%=doc.ws%> · <%=doc.query%></p>
 <form method="post" class="workflow">
@@ -66,7 +67,7 @@
 <% if(can('editArticles')&&current.stage!=='archive'){ %>
 <% if(current.stage==='draft'){ %><button name="op" value="edit">Взять в редактуру</button><% } %>
 <% if(['draft','editing'].includes(current.stage)){ %>
-<% if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
+<% if(['fourth','book'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
 <button name="op" value="archive">В архив</button><% } %><% } %>
 </form>
