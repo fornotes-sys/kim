@@ -785,6 +785,32 @@ test('Уведомления и ответ из личного диалога MA
  await hook('read-email',button(followUp).text)
  await until(()=>bot().at(-1).body.text.includes('Личное уточнение'))
  assert.doesNotMatch(bot().at(-1).body.text,/visitor@example/)
+ const historyButton=notice.body.attachments[0].payload.buttons[1][0].text
+ assert.equal(historyButton,'История №1')
+ const beforeHistory=bot().length
+ await hook('unauthorized-history',historyButton,'',56)
+ await hook('group-history',historyButton,'',55,'chat')
+ assert.equal(bot().length,beforeHistory)
+ await hook('other-question','История №999')
+ await until(()=>bot().at(-1).body.text.includes('История недоступна'))
+ await hook('history',historyButton)
+ await until(()=>bot().at(-1).body.text.startsWith('История №1 ·'))
+ const latest=bot().at(-1)
+ assert.equal(latest.body.notify,false)
+ assert.match(latest.body.text,/2 из 2.*МСК/)
+ assert.match(latest.body.text,/Конец вопроса[\s\S]*Священник[\s\S]*Личный ответ[\s\S]*Прихожанин[\s\S]*Личное уточнение/)
+ assert.doesNotMatch(latest.body.text,/visitor@example|Администратор/)
+ assert.ok(latest.body.text.length<=4000)
+ await hook('earlier',button(latest).text)
+ await until(()=>bot().at(-1).body.text.includes('1 из 2'))
+ const earlier=bot().at(-1)
+ assert.match(earlier.body.text,/Личный текст/)
+ assert.ok(earlier.body.text.length<=4000)
+ await hook('archive-reply','Проба',earlier.mid)
+ await until(()=>bot().at(-1).body.text.includes('последнюю страницу'))
+ assert.equal(letters().length,3)
+ await hook('newer',button(earlier).text)
+ await until(()=>bot().at(-1).body.text===latest.body.text)
  await hook('follow','Уточняющий ответ',bot().at(-1).mid)
  await until(confirm)
  await hook('follow-confirm',confirm())
@@ -792,12 +818,16 @@ test('Уведомления и ответ из личного диалога MA
  assert.equal(letters()[3].inReplyTo,'<another@example.test>')
  assert.equal(letters()[3].to,'visitor@example.test')
  assert.equal((await call('/admin/mailbox/imap',{...incoming,version:1})).status,303)
+ await hook('refresh-history','История',notice.mid)
+ await until(()=>bot().at(-1).body.text.includes('Уточняющий ответ'))
+ assert.match(bot().at(-1).body.text,/Личное уточнение[\s\S]*Уточняющий ответ/)
  const id=(await routes())('[name=id]').first().val()
  await hook('old-read','Читать',notice.mid)
  await until(()=>bot().at(-1).body.text.includes('более поздние'))
  assert.equal((await manage('remove',{id})).status,303)
  const lastMid=bot().at(-1).mid
  await hook('after-removal',button(notice).text)
+ await hook('revoked-history',historyButton)
  assert.equal(bot().at(-1).mid,lastMid)
  assert.equal((await ask('Другой вопрос')).status,201)
  await until(()=>letters().length===5)
@@ -832,4 +862,18 @@ test('51–100, молитвослов и правила остаются чер
  }
  assert.equal(store.view({}).count,55)
  assert.deepEqual(store.live(),[])
+})
+
+test('MAX · история включает исходный вопрос и только переданные тексты переписки',async()=>{
+ const {historyPages}=await import('./priest-alerts.mjs')
+ const q={question:'Начало беседы',email:'private@example.test',draft:{answer:'Секретный черновик'},replies:[
+  {time:10,state:'failed',body:'Несохранённое письмо'},
+  {time:20,state:'sent',actor:'staff@example.test',body:'Ответ один'},
+  {time:30,state:'incoming',body:'Длинное письмо '+'а'.repeat(199970)+' Конец'},
+  {time:40,state:'sent',body:'Последняя реплика'}
+ ]}
+ const pages=historyPages(q,1),all=pages.join('\n')
+ assert.ok(pages.length>50&&pages.every(page=>page.length<=3700))
+ assert.match(all,/Начало беседы[\s\S]*отправка не подтверждена[\s\S]*Ответ один[\s\S]*Длинное письмо[\s\S]*Конец[\s\S]*Последняя реплика/)
+ assert.doesNotMatch(all,/example.test|Секретный черновик|Несохранённое письмо/)
 })

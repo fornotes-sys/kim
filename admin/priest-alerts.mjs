@@ -29,6 +29,36 @@ export function messageParts(text){
  }
  return parts
 }
+const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'})
+const historyLabel=id=>'История №'+id
+
+// Keep the stored sequence, including letters imported later than their original date.
+export function historyPages(q,created){
+ const pages=[]
+ let page=''
+ const states={sending:'отправляется',failed:'отправка не подтверждена',unknown:'статус неизвестен'}
+ function add(who,time,body){
+  const parts=messageParts(body)
+  parts.forEach((part,index)=>{
+   const count=parts.length>1?' · '+(index+1)+'/'+parts.length:''
+   const block=who+' · '+stamp.format(time)+count+'\n'+part
+   if(page&&page.length+block.length+2>3700){
+    pages.push(page)
+    page=''
+   }
+   page+=(page?'\n\n':'')+block
+  })
+ }
+ add('Прихожанин · вопрос',created,q.question)
+ for(const r of q.replies||[]){
+  if(r.state==='incoming')add('Прихожанин',r.time,r.body)
+  else if(r.state==='sent')add('Священник',r.time,r.body)
+  else add('Служебная отметка',r.time,'Ответ: '+(states[r.state]||'нет подтверждения')+'.')
+ }
+ if(page)pages.push(page)
+ return pages
+}
+
 export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check,call=request}){
  const url=origin+'/api/max/priest'
  const run=(s,...a)=>db.prepare(s).run(...a)
@@ -42,8 +72,11 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  CREATE INDEX IF NOT EXISTS pending_priest ON priest_alerts(status,due);`)
  const put=(key,data,ttl)=>run('INSERT OR REPLACE INTO priest_max VALUES(?,?,?)',hash(key),seal(data),Date.now()+ttl)
  function lookup(key){
-  const r=one('SELECT data FROM priest_max WHERE k=? AND expires>?',hash(key),Date.now())
-  return r&&open(r.data)
+  const r=one('SELECT data,expires FROM priest_max WHERE k=? AND expires>?',hash(key),Date.now())
+  if(!r)return
+  const value=open(r.data)
+  if(value.qid&&!value.until)value.until=r.expires
+  return value
  }
  const remove=key=>run('DELETE FROM priest_max WHERE k=?',hash(key))
  function authorized(person){
@@ -83,6 +116,13 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(!mid)throw Error('MAX')
   return mid
  }
+ function permitHistory(notice){
+  const key='history:'+notice.id+':'+historyLabel(notice.qid)
+  const previous=lookup(key)
+  if(previous?.until>=notice.until&&binding(previous.uid,previous.id,previous.kind))return
+  const {uid,id,kind,qid,until}=notice
+  put(key,{uid,id,kind,qid,until},until-Date.now())
+ }
  function binding(uid,id,kind){
   return config()?.bindings.find(b=>b.uid===uid&&b.id===id&&b.kinds.includes(kind)&&authorized(b))
  }
@@ -93,10 +133,11 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(t.uid){
    if(!binding(t.uid,t.id,row.kind))return 'removed'
    const label='Читать №'+row.qid+(row.turn?'.'+row.turn:'')
-   const mid=await tell(config(),t.uid,title+'\nНажмите «'+label+'», чтобы открыть текст в личном чате.\nОткрыть в панели: '+link,{buttons:[label]})
+   const mid=await tell(config(),t.uid,title+'\nНажмите «'+label+'», чтобы открыть текст в личном чате.\nОткрыть в панели: '+link,{buttons:[label,historyLabel(row.qid)]})
    const notice={uid:t.uid,id:t.id,kind:row.kind,qid:row.qid,turn:row.turn,until:Date.now()+7*24*hour}
    put('notice:'+mid,notice,7*24*hour)
    put('read:'+t.id+':'+label,notice,7*24*hour)
+   permitHistory(notice)
   }else{
    if(!get('routes')[row.kind]?.includes(t.email))return 'removed'
    const info=await mail.notify(t.email,'КиМ · '+title,title+'\n\nОткрыть переписку в панели прихода\n'+link+'\n\nПожалуйста, не отвечайте на это уведомление.')
@@ -201,12 +242,46 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const hint=(q.replies?.length||0)===notice.turn?
    'Выберите «Ответить» на этом сообщении и напишите ответ. Бот попросит подтверждение.':
    'В переписке уже есть более поздние сообщения. Отвечайте на последнее уведомление.'
-  const mid=await tell(cfg,uid,label+suffix+'\n\n'+parts[page]+'\n\n'+hint,{buttons:next?[next]:[],quiet:true})
+  const mid=await tell(cfg,uid,label+suffix+'\n\n'+parts[page]+'\n\n'+hint,{buttons:next?[next,historyLabel(notice.qid)]:[historyLabel(notice.qid)],quiet:true})
   const ttl=expires-Date.now()
   if(ttl<=0||!binding(uid,notice.id,notice.kind))return
   const target={...notice,until:expires}
   put('notice:'+mid,target,ttl)
+  permitHistory(target)
   if(next)put('read:'+notice.id+':'+next,{...target,page:page+1},ttl)
+ }
+ async function history(cfg,uid,source){
+  const until=source?.until||Date.now()+600000
+  if(!source||source.uid!==uid||until<=Date.now()||!binding(uid,source.id,source.kind))
+   return tell(cfg,uid,'История недоступна. Откройте актуальное уведомление.')
+  const row=one('SELECT created,payload FROM questions WHERE id=?',source.qid)
+  if(!row)return tell(cfg,uid,'Переписка недоступна.')
+  const q=open(row.payload)
+  const pages=historyPages(q,row.created)
+  const last=pages.length-1
+  const page=source.historyPage??last
+  if(!pages[page])return
+  const buttons=[],links=[]
+  const nav=(label,to)=>{
+   const text=label+' №'+source.qid+'.'+(to+1)
+   buttons.push(text)
+   links.push({text,to})
+  }
+  if(page>1)nav('Начало',0)
+  if(page>0)nav('Ранее',page-1)
+  if(page<last)nav('Дальше',page+1)
+  if(page<last-1)nav('Последние',last)
+  buttons.push(historyLabel(source.qid))
+  const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.':
+   'Для ответа перейдите к последней странице.'
+  const heading='История №'+source.qid+' · '+q.topic+' · '+(page+1)+' из '+pages.length+' · МСК'
+  const mid=await tell(cfg,uid,heading+'\n\n'+pages[page]+'\n\n'+hint,{buttons,quiet:true})
+  const ttl=until-Date.now()
+  if(ttl<=0||!binding(uid,source.id,source.kind))return
+  const target={uid,id:source.id,kind:source.kind,qid:source.qid,turn:q.replies?.length||0,until}
+  put('notice:'+mid,{...target,historyPage:page,archive:page!==last},ttl)
+  permitHistory(target)
+  for(const {text,to} of links)put('history:'+target.id+':'+text,{...target,historyPage:to},ttl)
  }
  async function handle(cfg,message){
   const uid=String(message.sender?.user_id)
@@ -214,7 +289,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const mid=message.body?.mid
   if(message.link?.type==='forward'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||!mid||!text||lookup('seen:'+mid))return
   put('seen:'+mid,{},24*hour)
-  const say=body=>tell(cfg,uid,body)
+  const say=(body,options)=>tell(cfg,uid,body,options)
   if(text.startsWith('/link ')){
    const pin=text.slice(6).trim(),person=lookup('pair:'+pin)
    if(!person||lookup('active:'+person.email)?.pin!==pin||!authorized(person)||cfg.bindings.some(p=>p.uid===uid||p.email===person.email))return say('Код недействителен или привязка уже существует.')
@@ -222,11 +297,16 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    remove('active:'+person.email)
    cfg.bindings.push({...person,uid})
    save('priestMax',{data:seal(cfg)})
-   return say('Уведомления подключены. Нажмите «Читать» под уведомлением, затем выберите «Ответить» на сообщении с текстом.')
+   return say('Уведомления подключены. Нажмите «Читать» для одного сообщения или «История» для всей переписки. Ответить можно с последней страницы.')
   }
   const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
   if(!person)return
   const quoted=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  if(/^история$/i.test(text)&&quoted)return history(cfg,uid,{...quoted,historyPage:undefined})
+  if(/^(История|Начало|Ранее|Дальше|Последние) №\d+(?:\.\d+)?$/.test(text))
+   return history(cfg,uid,lookup('history:'+person.id+':'+text))
+  if(quoted&&quoted.uid!==uid)return
+  if(quoted?.archive)return say('Откройте последнюю страницу переписки.',{buttons:[historyLabel(quoted.qid)]})
   if(/^(Читать|Далее) №[0-9.]+$/.test(text)||(quoted&&/^читать$/i.test(text))){
    const source=/^читать$/i.test(text)?quoted:lookup('read:'+person.id+':'+text)
    if(!source||source.uid!==uid||!binding(uid,source.id,source.kind))return say('Уведомление недоступно или срок его действия истёк.')
@@ -239,7 +319,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    if(!draft||!binding(uid,draft.id,draft.kind))return say('Подтверждение недействительно. Начните заново.')
    remove(key)
    const result=await answer(draft,person.email)
-   return say('Вопрос №'+draft.qid+'. '+result)
+   return say('Вопрос №'+draft.qid+'. '+result,{buttons:[historyLabel(draft.qid)]})
   }
   const notice=quoted
   if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Выберите «Ответить» на нужном уведомлении за последние семь дней.')
