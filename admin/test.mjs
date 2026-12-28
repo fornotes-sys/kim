@@ -754,7 +754,7 @@ test('Уведомления и ответ из личного диалога MA
  const command=(await routes())('[role=status]').text().match(/\/link [a-f0-9]+/)[0]
  const hook=(mid,text,ref='',uid=55,type='dialog',key=secret)=>fetch(base+'/api/max/priest',{method:'POST',
   headers:{'Content-Type':'application/json','X-Max-Bot-Api-Secret':key},body:JSON.stringify({update_type:'message_created',
-   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text},link:{type:'reply',message:{mid:ref}}}})})
+   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text},link:ref?{type:'reply',message:{mid:ref}}:undefined}})})
  const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}assert.fail('Нет ожидаемого события')}
  assert.equal((await hook('no',command,'',55,'dialog','bad')).status,403)
  await hook('pair',command)
@@ -779,6 +779,29 @@ test('Уведомления и ответ из личного диалога MA
  await hook('read-group',button(notice).text,'',55,'chat')
  await hook('read-wrong',button(notice).text,'',56)
  assert.equal(bot().at(-1).mid,notice.mid)
+ await hook('menu-group','Меню','',55,'chat')
+ await hook('menu-other','Меню','',56)
+ assert.equal(bot().at(-1).mid,notice.mid)
+ let seq=0
+ const tap=async text=>{
+  const last=bot().at(-1).mid
+  await hook('tap'+(++seq),text)
+  await until(()=>bot().at(-1).mid!==last)
+  return bot().at(-1)
+ }
+ const labels=m=>m.body.attachments[0].payload.buttons.flat().map(b=>b.text)
+ assert.equal(button(await tap('/menu')).text,'Новые · 1')
+ const list=await tap('Новые · 1')
+ assert.doesNotMatch(list.body.text,/visitor|Личный текст/)
+ assert.match((await tap(button(list).text)).body.text,/История №1/)
+ assert.ok(labels(await tap('Меню')).includes('Ждут ответа · 1'))
+ const delay=await tap('Отложить №1.0')
+ assert.match((await tap(button(delay).text)).body.text,/Напомню/)
+ assert.ok(labels(await tap('Меню')).includes('Напоминания · 1'))
+ await tap('В архив №1.0')
+ assert.ok(labels(await tap('Меню')).includes('Архив · 1'))
+ await tap('Вернуть №1.0')
+ await tap('Завтра в 10:00 №1.0')
  await hook('read-first',button(notice).text)
  await until(()=>bot().at(-1).body.text.includes('Личный текст'))
  const first=bot().at(-1)
@@ -800,6 +823,9 @@ test('Уведомления и ответ из личного диалога MA
  await until(()=>bot().at(-1).body.text?.includes('принял ответ'))
  await hook('confirm',pin)
  await hook('again',pin)
+ const afterAnswer=labels(await tap('Меню'))
+ assert.ok(afterAnswer.includes('Отвеченные · 1')&&afterAnswer.includes('Напоминания · 0'))
+ await tap('В архив №1.0')
  await hook('stale','Второй ответ',notice.mid)
  await until(confirm)
  await hook('stale-confirm',confirm())
@@ -820,6 +846,8 @@ test('Уведомления и ответ из личного диалога MA
  assert.equal(letters()[2].to,'other@example.test')
  const followUp=bot().at(-1)
  assert.doesNotMatch(letters()[2].text+followUp.body.text,/visitor|Личное уточнение/)
+ assert.ok(labels(await tap('Меню')).includes('Ждут ответа · 1'))
+ assert.match((await tap('В архив №1.0')).body.text,/изменился/)
  await hook('read-email',button(followUp).text)
  await until(()=>bot().at(-1).body.text.includes('Личное уточнение'))
  assert.doesNotMatch(bot().at(-1).body.text,/visitor@example/)
@@ -866,6 +894,7 @@ test('Уведомления и ответ из личного диалога MA
  const lastMid=bot().at(-1).mid
  await hook('after-removal',button(notice).text)
  await hook('revoked-history',historyButton)
+ await hook('revoked-menu','Меню')
  assert.equal(bot().at(-1).mid,lastMid)
  assert.equal((await ask('Другой вопрос')).status,201)
  await until(()=>letters().length===5)
@@ -914,4 +943,56 @@ test('MAX · история включает исходный вопрос и т
  assert.ok(pages.length>50&&pages.every(page=>page.length<=3700))
  assert.match(all,/Начало беседы[\s\S]*отправка не подтверждена[\s\S]*Ответ один[\s\S]*Длинное письмо[\s\S]*Конец[\s\S]*Последняя реплика/)
  assert.doesNotMatch(all,/example.test|Секретный черновик|Несохранённое письмо/)
+})
+
+test('MAX · сроки, повтор после сбоя, отмена после ответа, изоляция и страницы',async t=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {maxInbox}=await import('./max-inbox.mjs')
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE questions(id INTEGER PRIMARY KEY, rev INTEGER DEFAULT 0, payload TEXT, activity INTEGER)')
+ const p={id:'a',uid:'1',kinds:['question']},other={...p,id:'b',uid:'2'}
+ const cfg={bindings:[p,other]},out=[]
+ let fail=false,valid=true
+ const inbox=maxInbox({db,hash:s=>s,open:JSON.parse,config:()=>cfg,authorized:()=>valid,
+  tell:async(_,uid,text,options)=>{if(fail)throw Error();out.push({uid,text,...options})}})
+ t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,28,21,30)})
+ const hour=3600000
+ for(let i=1;i<=6;i++){
+  db.prepare("INSERT INTO questions(id,payload,activity) VALUES(?,'{}',?)").run(i,i)
+  inbox.grant(p,{qid:i,kind:'question',turn:0,created:Date.now()})
+ }
+ await inbox.command(cfg,other,'Новые')
+ assert.match(out.at(-1).text,/пусто/)
+ await inbox.command(cfg,p,'Новые · стр. 2')
+ assert.deepEqual(out.at(-1).buttons,['Открыть №1.0','Новые · стр. 1','Меню'])
+ await inbox.command(cfg,p,'Через 3 часа №1.0')
+ await inbox.command(cfg,p,'Завтра в 10:00 №2.0')
+ assert.match(out.at(-1).text,/30.12.(?:20)?26.*10:00/)
+ await inbox.command(cfg,p,'Через час №3.0')
+ await inbox.command(cfg,p,'Снять напоминание №3.0')
+ await inbox.command(cfg,p,'В архив №4.0')
+ db.prepare('UPDATE questions SET rev=1,payload=? WHERE id=5').run(JSON.stringify({replies:[{state:'sent'}]}))
+ out.length=0
+ t.mock.timers.tick(3*hour-1)
+ await inbox.remind()
+ assert.equal(out.length,0)
+ t.mock.timers.tick(1)
+ fail=true
+ await inbox.remind()
+ fail=false
+ t.mock.timers.tick(15*60000)
+ await inbox.remind()
+ await inbox.remind()
+ assert.equal(out.length,1)
+ assert.match(out[0].text,/№1 /)
+ t.mock.timers.tick(21*hour)
+ await inbox.remind()
+ await inbox.remind()
+ assert.equal(out.length,2)
+ assert.match(out[1].text,/№6 /)
+ valid=false
+ t.mock.timers.tick(24*hour)
+ await inbox.remind()
+ assert.equal(out.length,2)
 })

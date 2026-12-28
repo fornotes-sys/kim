@@ -34,6 +34,7 @@
 <label><input name="question" type="checkbox" checked> Новые вопросы</label>
 <label><input name="letter" type="checkbox" checked> Ответные письма</label>
 <button name="op" value="pair">Создать код на 10 минут</button></form></details>
+<p>Напишите боту «Меню» в личном чате. Через сутки без ответа бот напомнит о вопросе один раз. На последней странице истории можно отложить вопрос или убрать его в личный архив.</p>
 <p>В MAX нажмите «Читать» для одного сообщения или «История» для всей переписки. Выберите «Ответить» на тексте письма или на последней странице истории. Подтвердите отправку кнопкой бота. Прочитанный текст остаётся в личном чате MAX. Прихожанин получит письмо по электронной почте.</p>
 <details><summary>Отключить бота и удалить привязки</summary>
 <form method="post" action="/admin/priest-alerts"><input type="hidden" name="csrf" value="<%=csrf%>"><button name="op" value="disconnect">Отключить MAX</button></form></details>
