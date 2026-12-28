@@ -9,7 +9,8 @@
 <button type="button" hidden data-save="<%=a.id%>">В избранное</button>
 </nav>
 <div class="km-grid">
-<p class="km-answer"><%=a.answer%></p>
+<div class="km-answer" id="answer-<%=a.id%>"><p><%=a.answer%></p>
+<small><a href="<%=permalink.split('#')[0]%>#answer-<%=a.id%>">Ссылка на ответ</a><% if(toc.length){ %> · <a href="#<%=toc[0].id%>"><%=toc[0].title%></a><% } %></small></div>
 <div class="km-rail"><nav aria-label="В материале">
 <% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
 <a class="km-action" href="<%=action[0]%>"><%=action[1]%> →</a>

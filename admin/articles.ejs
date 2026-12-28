@@ -30,6 +30,13 @@
 <% } %></details>
 <% } %>
 <% if(latest&&can('editArticles')){ %>
+<% if(suggestion){ %>
+<details class="box"><summary>Поиск и краткий ответ · рекомендации редактору</summary>
+<p>Запрос Вордстата — <%=doc.query%>. Все регионы — <%=doc.volume%>.</p>
+<p><strong><%=suggestion.seo%></strong></p><p><%=suggestion.answer%></p>
+<p>Сверьте ответ с текущим текстом и источниками перед выпуском. На общей странице заголовок задаёт первый материал по номеру, на страницах прихода сохраняется название раздела.</p>
+<% if(!doc.body.includes('https://')){ %><p>Нет внешней ссылки. Для сведений о приходе проверьте местные контакты и дату, для справок укажите источник.</p><% } %>
+</details><% } %>
 <details class="box"><summary>Редактировать текст и данные для поиска</summary>
 <form method="post">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">

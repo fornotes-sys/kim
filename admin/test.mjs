@@ -485,3 +485,61 @@ test('Навигация по живым публикациям, темам и �
  assert.equal(story('.km-action').attr('href'),'/materials/?topic=letters')
  assert.equal(story('.km-next a').length,0)
 })
+
+import {suggestions} from './search.mjs'
+test('50 ответов · общие адреса стабильны, ссылки и источники видны в HTML',async t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const editor=articles(db,assert.ok)
+ const rows=editor.view({}).missing.filter(a=>!a.id.startsWith('day-')).map(a=>({...a,author:'Автор',reviewer:'Редактор',due:1,checked:1}))
+ const urls=new Set(rows.map(a=>publicPath(a).split('#')[0]))
+ assert.equal(urls.size,35)
+ assert.equal(suggestions.size,50)
+ for(const field of ['seo','answer','query'])assert.equal(new Set(rows.map(a=>a[field])).size,50)
+ for(const a of rows){
+  assert.ok(a.answer.length>40&&a.answer.length<=800&&a.seo.length<=200)
+  const links=suggestions.get(a.id).links
+  assert.ok(links.length>=2&&links.every(id=>id!==a.id&&rows.some(b=>b.id===id)))
+ }
+ const app=express(),origin='https://parish.example.test'
+ const pageHTML=page=>fs.readFileSync(new URL('../docs/'+page+'.html',import.meta.url),'utf8')
+ const decorate=portal({app,origin,indexable:true,editorial:{live:()=>rows,render:editor.render},pageHTML})
+ app.get(/^\/([a-z]+)\.html$/,(req,res)=>res.send(decorate(req.params[0],pageHTML(req.params[0]),req,res)))
+ const server=app.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const read=async path=>{
+  const r=await fetch('http://127.0.0.1:'+server.address().port+path)
+  assert.equal(r.status,200,path)
+  return load(await r.text())
+ }
+ const titles=new Set(),descriptions=new Set()
+ const links=new Set(rows.map(publicPath))
+ for(const path of urls){
+  const $=await read(path)
+  assert.equal($('link[rel=canonical]').length,1,path)
+  assert.equal($('h1').length,1,path)
+  if(path!='/calendar.html')assert.equal($('link[rel=canonical]').attr('href'),origin+path)
+  titles.add($('title').text())
+  descriptions.add($('meta[name=description]').attr('content'))
+  const graph=JSON.parse($('script[type="application/ld+json"]').last().text())['@graph']
+  const items=rows.filter(a=>publicPath(a).split('#')[0]===path)
+  assert.equal(graph.filter(x=>x['@type']==='Article').length,items.length)
+  for(const a of items){
+   const el=$('#material-'+a.id)
+   const node=graph.find(x=>x.url===origin+publicPath(a))
+   assert.equal(el.find('#answer-'+a.id+' p').text(),node.description)
+   assert.equal(node.description,a.answer)
+   assert.equal(node.headline,a.title)
+   for(const src of node.citation||[])assert.ok(el.find('a').toArray().some(x=>x.attribs.href===src))
+   const next=el.find('.km-next a').toArray().map(x=>x.attribs.href)
+   assert.ok(next.length>=2&&next.every(u=>links.has(u)&&u!==publicPath(a)),a.id)
+  }
+ }
+ assert.equal(titles.size,35)
+ assert.equal(descriptions.size,35)
+ const path='/molitvy/pered-ekzamenom/'
+ const before=(await read(path))('title').text()
+ rows.reverse()
+ assert.equal((await read(path))('title').text(),before)
+})

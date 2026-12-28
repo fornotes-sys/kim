@@ -1,3 +1,4 @@
+import {suggestions} from './search.mjs'
 import {renderDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
@@ -64,7 +65,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   res.set('Cache-Control','no-cache').type('application/xml').send(mapXML(list,origin))
  })
  function story(a,list,primary=false){
-  return article({a,groups:topicsFor(a.id),action:destination(a.id),primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
+  return article({a,permalink:publicPath(a),groups:topicsFor(a.id),action:destination(a.id),primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
  }
  function style($){
   if(!$('script[src="/reader.js"]').length)$('head').append('<link rel="stylesheet" href="/reader.css"><script src="/reader.js" defer></script>')
@@ -84,11 +85,14 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
   const $=load(original)
   style($)
   if(page==='questions')$('.faq-head').after('<div class="km-links"><a href="/materials/">Поиск по молитвам, статьям и ответам →</a></div>')
-  const blocks=list.filter(a=>basePath(a)==='/'+page+'.html')
+  const blocks=list.filter(a=>basePath(a)==='/'+page+'.html').sort(byNumber)
   const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)
   for(const a of blocks)insert(story(a,list))
   insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
-  if(blocks.length&&!calendar)metadata($,origin,'/'+page+'.html',$('h1').first().text(),$('meta[name=description]').attr('content'),blocks,false)
+  if(blocks.length){
+   const canonical=calendar?$('link[rel=canonical]').attr('href'):null
+   metadata($,origin,canonical?.startsWith(origin+'/')?canonical.slice(origin.length):'/'+page+'.html',$('h1').first().text(),$('meta[name=description]').attr('content'),blocks,false)
+  }
   integrate($,page,req)
   if(!calendar&&((blocks.length&&!indexable)||Object.keys(req.query).length))res.set('X-Robots-Tag','noindex')
   return $.html()
@@ -96,7 +100,7 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
  app.get(/^\/(?:materials|molitvy|treby|pominovenie|prosveshchenie|vera)(?:\/.*)?$/,(req,res)=>{
   const list=editorial.live().filter(a=>!a.id.startsWith('day-'))
   const path=req.path.endsWith('/')?req.path:req.path+'/'
-  const pageItems=list.filter(x=>x.path===path),a=pageItems[0]
+  const pageItems=list.filter(x=>x.path===path).sort(byNumber),a=pageItems[0]
   const choices=topics.filter(t=>list.some(x=>t.ids.includes(+x.id)))
   const topic=choices.find(t=>t.key===req.query.topic)
   if(!list.length||(!a&&path!==home))return res.sendStatus(404)
@@ -119,10 +123,14 @@ export function portal({app,origin,editorial,pageHTML,indexable,player=()=>''}){
  return decorate
 }
 
+const byNumber=(a,b)=>Number(a.id)-Number(b.id)
 const parish='Приход святых равноапостольных Кирилла и Мефодия на Пулковских высотах'
 function metadata($,origin,path,title,desc,items,standalone){
  const url=origin+path
  if(standalone){
+  for(const [attr,key] of [['name','description'],['property','og:title'],['property','og:description'],['property','og:image']]){
+   if(!$('meta['+attr+'="'+key+'"]').length)$('head').append($('<meta>').attr(attr,key))
+  }
   $('title').text(title+' · КиМ')
   $('meta[name=description],meta[property="og:description"]').attr('content',desc)
   $('meta[property="og:title"]').attr('content',title)
@@ -141,11 +149,11 @@ function metadata($,origin,path,title,desc,items,standalone){
  ]
  for(const a of items){
   const href=origin+publicPath(a)
-  const sources=[]
-  $('#material-'+a.id+' .km-text a[href^="https://"]').each((_,el)=>sources.push($(el).attr('href')))
+  const sources=new Set()
+  $('#material-'+a.id+' .km-text a[href^="https://"]').each((_,el)=>sources.add($(el).attr('href')))
   graph.push({'@type':'Article','@id':href,url:href,headline:a.title,description:a.answer,isPartOf:site,publisher:org,
    author:{'@type':'Person',name:a.author},creditText:'Проверка — '+a.reviewer,
-   datePublished:new Date(a.due).toISOString(),dateModified:new Date(a.due).toISOString(),citation:sources,inLanguage:'ru'})
+   datePublished:new Date(a.due).toISOString(),dateModified:new Date(a.due).toISOString(),...(sources.size?{citation:[...sources]}:{}),mainEntityOfPage:url,articleSection:topicsFor(a.id).map(t=>t.title),inLanguage:'ru'})
  }
  const json=JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c')
  $('head').append('<script type="application/ld+json">'+json+'</script>')
@@ -186,7 +194,7 @@ function related(a,list){
  const groups=topicsFor(a.id)
  const overlap=b=>groups.filter(t=>t.ids.includes(+b.id)).length
  const peers=list.filter(overlap).sort((a,b)=>overlap(b)-overlap(a))
- const ids=new Set([a.next,...list.filter(b=>b.next===a.id).map(b=>b.id),...peers.map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
+ const ids=new Set([a.next,...(suggestions.get(a.id)?.links||[]),...list.filter(b=>b.next===a.id).map(b=>b.id),...peers.map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
  return [...ids].map(id=>list.find(x=>x.id===id)).filter(x=>x&&x.id!==a.id).slice(0,3)
 }
 function integrate($,page,req){

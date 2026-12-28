@@ -1,3 +1,4 @@
+import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {topicsFor,publicPath} from './topics.mjs'
@@ -19,7 +20,7 @@ function pilot(){
   if(!existsSync(file))return []
   const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
   if(heading!=='## '+title)return []
-  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:lines.join('\n').trim(),author:'',answer:'',seo:title}]
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:lines.join('\n').trim(),author:'',answer:suggestions.get(id)?.answer||'',seo:suggestions.get(id)?.seo||title}]
  })
 }
 export function articles(db,check){
@@ -44,7 +45,7 @@ export function articles(db,check){
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,suggestion:suggestions.get(id),...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
