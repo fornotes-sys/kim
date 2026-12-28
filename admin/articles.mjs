@@ -9,7 +9,9 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
-const batch=id=>id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
+const rules=['rule-short','rule-morning','rule-evening','rule-thanks']
+const bookIds=['prayerbook',...rules]
+const batch=id=>rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
@@ -24,11 +26,26 @@ function pilot(){
  })
 }
 function prayerbook(){
- const file=join(folder,'pilot','prayerbook.md')
- if(!existsSync(file))return []
- const [heading,answer,...parts]=readFileSync(file,'utf8').trim().split(/\r?\n\r?\n/)
- const title=heading.slice(3)
- return [{id:'prayerbook',title,answer,body:parts.join('\n\n'),path:'/molitvy/',type:'Молитвослов',next:'55',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
+ return bookIds.flatMap(id=>{
+  const file=join(folder,'pilot',id+'.md')
+  if(!existsSync(file))return []
+  const [heading,answer,...parts]=readFileSync(file,'utf8').trim().split(/\r?\n\r?\n/)
+  const title=heading.slice(3)
+  return [{id,title,answer,body:parts.join('\n\n'),path:id==='prayerbook'?'/molitvy/':'/molitvy/'+id+'/',type:'Молитвослов',next:id==='prayerbook'?'55':'prayerbook',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
+ })
+}
+function preview(doc,list){
+ if(!bookIds.includes(doc.id))return {html:md.render(doc.body),chapters:[],books:[]}
+ const tokens=md.parse(doc.body,{})
+ const chapters=[]
+ tokens.forEach((token,i)=>{
+  if(token.type!=='heading_open'||token.tag!=='h3')return
+  const anchor='prayer-'+(chapters.length+1)
+  token.attrSet('id',anchor)
+  chapters.push({anchor,title:tokens[i+1].content})
+ })
+ const books=bookIds.map(key=>list.find(x=>x.id===key)).filter(x=>x&&x.id!==doc.id&&x.stage!=='archive')
+ return {html:md.renderer.render(tokens,md.options,{}),chapters,books}
 }
 export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
@@ -54,12 +71,12 @@ export function articles(db,check){
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
   if(['submit','approve','schedule','publish'].includes(op)){
-   check(typeof b.id==='string'&&!['fourth','book'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
+   check(typeof b.id==='string'&&!['fourth','book','rules'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
   }
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
