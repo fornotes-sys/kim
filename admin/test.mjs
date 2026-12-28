@@ -12,7 +12,7 @@ test('Панель, публикация и проверка копии',async t
  const base='http://127.0.0.1:32178'
  const key=randomBytes(32).toString('hex')
  const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{env:{...process.env,
- SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:key},stdio:['ignore','pipe','inherit']})
+ KIM_WEEKLY:'1',KIM_WEEKLY_TIMER:'off',SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',KIM_NOTES_TO:'parish@example.test',KIM_RECOVERY_TO:'admin@example.test',PORT:'32178',KIM_ORIGIN:base,KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:key},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
  let cookie='',csrf=''
@@ -160,6 +160,7 @@ test('Панель, публикация и проверка копии',async t
  const observer=signin.headers.get('set-cookie').split(';')[0]
  cookie=observer
  assert.equal((await call(desk)).status,403)
+ assert.equal((await call('/admin/articles/return')).status,403)
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
@@ -251,6 +252,26 @@ test('Панель, публикация и проверка копии',async t
  assert.ok((await read('/admin/contacts')).includes(subscriber))
  await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ assert.match(await read('/community/'),/Познакомимся/)
+ assert.match(await read('/admin/articles/return'),/За 28 дней/)
+ assert.equal((await call('/reader-event','first')).status,204)
+ assert.equal((await call('/reader-event','личное сообщение')).status,400)
+ const weeklyForm=new URLSearchParams({email:'weekly@example.test',source:'other',weekly:'yes',consent:'yes',topics:'P'})
+ weeklyForm.append('topics','G')
+ await call('/subscribe',weeklyForm)
+ const weeklyConfirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ assert.match(await read(weeklyConfirm),/Вместе с внуками/)
+ await call(weeklyConfirm,new URLSearchParams())
+ assert.ok(!(await read('/admin/contacts.csv')).includes('weekly@example.test'))
+ await call('/subscribe',weeklyForm)
+ const manage=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ assert.match(manage,/^\/weekly\//)
+ assert.equal(load(await read(manage))('input[checked]').length,2)
+ assert.equal((await call(manage,new URLSearchParams({topics:'C',consent:'yes'}),'https://example.org')).status,403)
+ await call(manage,new URLSearchParams({topics:'C',consent:'yes'}))
+ assert.equal(load(await read(manage))('input[checked]').val(),'C')
+ await call(manage,new URLSearchParams({off:'yes'}))
+ assert.equal((await call(manage)).status,404)
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
 })
@@ -475,4 +496,29 @@ test('50 тем имеют подборки, уникальные ссылки �
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
  assert.equal(readings.size,90)
  assert.equal(readings.get('2027-03-15').commentary,null)
+})
+
+import {returns,choose} from './return.mjs'
+test('Воскресная подборка — только подтверждённые темы, один раз, с отпиской',async t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE contacts(id TEXT,email TEXT,confirmed INTEGER,stop TEXT)')
+ const now=Date.parse('2027-01-03T07:01Z')
+ const list=['01','03','47','12'].map(id=>({id,title:'Статья '+id,path:'/p/'+id+'/',due:now-600000}))
+ list.push({...list[0],id:'02',due:now-8*86400000},{...list[0],id:'48',due:now+86400000})
+ assert.deepEqual(choose(list,'CP',now).map(x=>x.id),['01','03','47'])
+ const letters=[],router={get(){},post(){}}
+ const send=returns({db,app:router,admin:router,editorial:{live:()=>list},origin:'https://example.test',
+  mail:{enabled:true,notify:(...a)=>letters.push(a)},env:{KIM_WEEKLY:'1',KIM_WEEKLY_TIMER:'off'},decrypt:s=>s,hash:s=>s})
+ const add=db.prepare('INSERT INTO contacts(id,email,confirmed,stop,weekly,manage) VALUES(?,?,?,?,?,?)')
+ for(const [id,key,confirmed] of [['one','C',1],['two','L',null],['three',null,1],['four','V',1]])
+  add.run(id,id+'@example.test',confirmed,'end-'+id,key,'manage-'+id)
+ await send(now-120000)
+ assert.equal(letters.length,0)
+ await send(now);await send(now+900000)
+ assert.equal(letters.length,1)
+ assert.equal(letters[0][0],'one@example.test')
+ assert.match(letters[0][2],/unsubscribe\/end-one/)
+ assert.match(letters[0][2],/weekly\/manage-one/)
+ assert.doesNotMatch(letters[0][2],/Статья 03/)
 })

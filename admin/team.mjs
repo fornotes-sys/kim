@@ -1,3 +1,4 @@
+import {selected,sections} from './return.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import {scryptSync,timingSafeEqual} from 'node:crypto'
@@ -18,10 +19,10 @@ const grants={
 const edits={merch:'editMerch',events:'editEvents',build:'editBuild',notes:'retry',contacts:'removeContact',routes:'editRoutes',bank:'editBank',metrics:'editMetrics',backups:'snapshot'}
 const legacy={watch:['log'],editor:['merch','editMerch','events','editEvents','build','editBuild','fund','log'],clerk:['notes','retry','log']}
 const events={readings:'Запас чтений или бесед меньше семи дней',note:'Новая записка',failed:'Ошибка пересылки записки',content:'Изменение материалов',backup:'Создана копия',alarm:'Ошибка копирования или проверки',access:'Вход в панель',team:'Изменение прав или уведомлений',contact:'Подтверждена подписка',unsubscribe:'Отписка',settings:'Изменение настроек'}
-const sources={index:'Главная',prayer:'Молитва',merch:'Мерч',events:'Фотогалерея',build:'Строительство',other:'Другие страницы'}
+const sources={community:'Мой приход',index:'Главная',prayer:'Молитва',merch:'Мерч',events:'Фотогалерея',build:'Строительство',other:'Другие страницы'}
 const address=v=>typeof v==='string'&&v.length<=254&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
 const derive=(v,s)=>scryptSync(v,s,64,{N:32768,maxmem:67108864})
-export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save}){
+export function team({weeklyEnabled,app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,get,save}){
  db.exec(`CREATE TABLE IF NOT EXISTS staff(email TEXT PRIMARY KEY,role TEXT,salt TEXT,digest BLOB,version TEXT);
  CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY,stamp INTEGER,kind TEXT,actor TEXT,status TEXT);
  CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY,email TEXT,source TEXT,requested INTEGER,confirmed INTEGER,code TEXT,stop TEXT)`)
@@ -111,7 +112,7 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
  const confirmed=()=>all('SELECT * FROM contacts WHERE confirmed IS NOT NULL ORDER BY confirmed DESC').map(c=>({...c,email:decrypt(c.email)}))
  admin.get('/contacts.csv',(req,res)=>{
   if(!req.user||!current(req.user)||!can(req.user,'exportCSV'))return res.sendStatus(403)
-  const rows=confirmed().map(c=>[c.email,sources[c.source],new Date(c.confirmed).toISOString(),origin+'/unsubscribe/'+c.stop].map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v+'"').join(';'))
+  const rows=confirmed().filter(c=>c.general).map(c=>[c.email,sources[c.source],new Date(c.confirmed).toISOString(),origin+'/unsubscribe/'+c.stop].map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v+'"').join(';'))
   res.attachment('contacts.csv').type('text/csv').send('\ufeffПочта;Источник;Подтверждение UTC;Ссылка отписки\r\n'+rows.join('\r\n'))
  })
  function reply(res,message,button=''){
@@ -121,10 +122,22 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
   if(!mail.enabled||req.get('origin')!==origin)return res.sendStatus(403)
   const {email,source,consent}=req.body||{}
   if(!address(email)||consent!=='yes'||typeof source!=='string'||!Object.hasOwn(sources,source))return reply(res,'Проверьте почту и согласие на рассылку.')
+  if(req.body.weekly==='yes'&&!weeklyEnabled)return res.sendStatus(403)
+  const keys=selected(req.body.topics)
+  if(req.body.weekly==='yes'&&!keys)return reply(res,'Выберите хотя бы одну тему.')
+  const weekly=req.body.weekly==='yes'?encrypt(keys):null
   const to=email.toLowerCase(),id=hash('newsletter:'+to),now=Date.now()
   run('DELETE FROM contacts WHERE confirmed IS NULL AND requested<?',now-86400000)
   const code=token()
-  const changed=run('INSERT INTO contacts VALUES(?,?,?,?,NULL,?,?) ON CONFLICT(id) DO UPDATE SET requested=excluded.requested,source=excluded.source,code=excluded.code WHERE confirmed IS NULL AND requested<?',id,encrypt(to),source,now,hash(code),token(),now-900000).changes
+  const changed=run('INSERT INTO contacts(id,email,source,requested,confirmed,code,stop,weekly,general,manage,chosen) VALUES(?,?,?,?,NULL,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET general=excluded.general,manage=excluded.manage,chosen=excluded.chosen,weekly=excluded.weekly,requested=excluded.requested,source=excluded.source,code=excluded.code WHERE confirmed IS NULL AND requested<?',id,encrypt(to),source,now,hash(code),token(),weekly,weekly?0:1,token(),weekly?now:null,now-900000).changes
+  if(!changed&&weekly){
+   const existing=db.prepare('SELECT * FROM contacts WHERE id=? AND confirmed IS NOT NULL AND (asked IS NULL OR asked<?)').get(id,now-900000)
+   if(existing){
+    const manage=existing.manage||token()
+    run('UPDATE contacts SET manage=?,asked=? WHERE id=?',manage,now,id)
+    try{await mail.notify(to,'Ваши темы · Кирилл и Мефодий','Чтобы выбрать темы, откройте настройки. Если вы не запрашивали письмо, ничего делать не нужно.\n'+origin+'/weekly/'+manage)}catch{}
+   }
+  }
   if(changed)try{
    await mail.notify(to,'Подтвердите подписку на новости прихода','Для подписки откройте ссылку и нажмите «Подписаться» в течение суток. Если вы не запрашивали подписку, проигнорируйте письмо.\n'+origin+'/confirm/'+code)
   }catch{
@@ -135,7 +148,12 @@ export function team({app,admin,db,mail,check,encrypt,decrypt,token,origin,hash,
  })
  for(const action of ['confirm','unsubscribe']){
   const confirm=action==='confirm',path='/'+action+'/:code'
-  app.get(path,(req,res)=>reply(res,confirm?'Получать новости прихода по электронной почте?':'Перестать получать новости прихода?',confirm?'Подписаться':'Отписаться'))
+  app.get(path,(req,res)=>{
+   const row=confirm&&db.prepare('SELECT weekly FROM contacts WHERE code=?').get(hash(req.params.code))
+   const keys=row?.weekly?decrypt(row.weekly):''
+   const names=sections.filter(([k])=>keys.includes(k)).map(s=>s[1]).join(', ')
+   reply(res,confirm?(keys?'Получать раз в неделю материалы по выбранным темам? '+names:'Получать новости прихода по электронной почте?'):'Перестать получать новости прихода?',confirm?'Подписаться':'Отписаться')
+  })
   app.post(path,(req,res)=>{
    if(req.get('origin')!==origin)return res.sendStatus(403)
    const result=confirm?run('UPDATE contacts SET confirmed=?,code=NULL WHERE code=? AND requested>?',Date.now(),hash(req.params.code),Date.now()-86400000):run('DELETE FROM contacts WHERE stop=? AND confirmed IS NOT NULL',req.params.code)
