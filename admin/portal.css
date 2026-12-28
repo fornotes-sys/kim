@@ -1,0 +1,31 @@
+.km-story,.km-links{max-width:1120px;padding:36px 32px 64px;margin:auto;overflow-wrap:anywhere;scroll-margin-top:100px}
+.km-kicker,.km-rail summary,.km-next b{display:block;color:var(--gold-ink);font:20px/1.35 "Fedorovsk Unicode",serif;margin-bottom:16px}
+.km-story h1,.km-story>h2{font-size:clamp(38px,5vw,70px);letter-spacing:-.03em;max-width:920px;text-wrap:balance}
+.km-by{font-size:14px;color:var(--muted);margin:18px 0 34px}
+.km-grid{display:grid;grid-template-columns:minmax(0,680px) 270px;column-gap:8%}
+.km-rail{grid-column:2;grid-row:1/3}
+.km-rail nav{position:sticky;top:106px;max-height:calc(100vh - 120px);overflow:auto;border-left:1px solid #b598644d;padding:0 20px;font-size:15px;line-height:1.55}
+.km-rail a,.km-next a{display:block;margin:12px 0;text-decoration:none}
+.km-rail a:hover,.km-next a:hover{text-decoration:underline}
+.km-rail a.km-action{background:var(--gold-btn);color:white;padding:13px;border-radius:32px;text-align:center;margin-top:22px}
+.km-text{grid-column:1;grid-row:2;font:21px/1.56 "Old Standard TT",Georgia,serif;min-width:0}
+.km-text h3{font-size:clamp(29px,3vw,36px);line-height:1.14;margin:44px 0 20px;scroll-margin-top:105px}
+.km-text p{margin:0 0 1.1em}
+.km-text blockquote,.km-answer{margin:0 0 28px;background:#d7b67422;border-left:2px solid var(--gold);padding:20px 24px}
+.km-text blockquote p:last-child{margin:0}
+.km-answer,.km-end,.km-next{font:17px/1.55 var(--font-body)}
+.km-text a,.km-links a,.km-story form+a{color:var(--gold-ink);text-decoration:underline;text-underline-offset:.2em}
+.km-end,.km-next,.km-result{display:block;margin:32px 0 16px;border-top:1px solid #b5986459;padding:24px 0}
+.km-end summary{cursor:pointer;margin:1.2em 0;color:var(--gold-ink)}
+.km-result{text-decoration:none;margin:0}
+.km-result h2{font-size:32px;line-height:1.15}
+.km-result:hover h2{color:var(--gold-ink)}
+.km-result p{margin-top:14px;max-width:760px;line-height:1.6}
+.km-find{margin:28px 0;display:flex;gap:12px}
+.km-story input{font:inherit;background:#ffffff80;border:1px solid #b5986488;padding:12px 18px;border-radius:32px;min-width:0;max-width:100%;flex:1}
+.km-story output{display:block;margin:12px 0}
+#note,#giving{scroll-margin-top:115px}
+@media(max-width:900px){.km-grid{display:block}.km-rail nav{position:static;border:0;padding:0;max-height:none}.km-rail a.km-action{width:fit-content;padding:12px 20px;margin:12px 0 22px}.km-story,.km-links{padding:18px 20px 40px}.km-text{font-size:20px}.km-find{flex-direction:column}.km-rail a:not(.km-action){margin:7px 0}}
+@media print{.km-rail,.km-end,.km-next,.km-find{display:none}.km-grid{display:block}}
+
+.km-toc summary{cursor:pointer;display:list-item}.km-toc summary::marker{font-size:.7em}.km-grid>.km-answer{margin-bottom:20px}.km-story .km-text pre{white-space:pre-wrap}

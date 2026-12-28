@@ -1,3 +1,4 @@
+import {portal} from './portal.mjs'
 import {articles} from './articles.mjs'
 import {worship,today} from './worship.mjs'
 import {setup} from './mail.mjs'
@@ -137,10 +138,11 @@ admin.post('/articles',(req,res)=>{
  const {can}=staff.view('articles',req.user)
  if(!can('articles')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  const review=['approve','return'].includes(req.body.op)
- if(!can(review?'reviewArticles':'editArticles'))return res.sendStatus(403)
+ const publishing=['publish','schedule','cancel','withdraw'].includes(req.body.op)
+ if(!can(publishing?'publishArticles':review?'reviewArticles':'editArticles'))return res.sendStatus(403)
  let id
  transaction(()=>{id=editorial.change(req.body,req.user.email||'Администратор',can)})
- req.user.notice='Изменения сохранены в редакции. На сайте ничего не опубликовано.'
+ req.user.notice=publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
 admin.get('/:section',(req,res)=>{
@@ -243,12 +245,14 @@ admin.get('/image/:id',(req,res)=>{
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))
 })
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled)
+const decorate=portal({app,origin,editorial,pageHTML,indexable:env.KIM_ARTICLES_INDEX==='1'&&origin.startsWith('https://')})
 app.use('/assets',express.static(join(docs,'assets')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
  const page=req.params[0]||'index'
  if(!fs.existsSync(join(docs,page+'.html')))return res.sendStatus(404)
- res.set('Cache-Control','no-cache').send(renderPage(page,list(),get('metrics'),get('fund'),mail.ready,mail.enabled))
+ res.set('Cache-Control','no-cache').send(decorate(page,pageHTML(page),req,res))
 })
 app.use((err,req,res,next)=>{
  const known=err instanceof Invalid||err instanceof multer.MulterError

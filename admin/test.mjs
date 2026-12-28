@@ -158,14 +158,14 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(await loginStaff(),'/admin/merch')
  const page=await read('/admin/merch')
  csrf=load(page)('[name=csrf]').val()
- const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',author:'Редактор',body:'Текст <script>тест</script>'}
+ const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',answer:'О здравии',seo:'Проверенный ответ',author:'Редактор',body:'Текст <script>тест</script>'}
  assert.equal((await post('articles',draft)).status,303)
  assert.equal((await post('articles',draft)).status,400)
  const preview=await read('/admin/articles?id=01')
  assert.match(preview,/&lt;script&gt;/)
  assert.equal((await post('articles',{id:'01',rev:2,op:'submit'})).status,303)
  assert.equal((await post('articles',{id:'01',rev:3,op:'approve'})).status,403)
- assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,400)
+ assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,403)
  assert.ok(!page.includes('?edit='))
  assert.equal((await call('/admin/merch?edit=new')).status,403)
  await read('/admin/events?edit=new')
@@ -175,6 +175,31 @@ test('Панель, публикация и проверка копии',async t
  for(const s of ['merch','bank','contacts','build','users'])assert.equal((await post(s,{})).status,403)
  assert.equal((await post('build',{action:'fund',goal:200,raised:30})).status,303)
  cookie=ownerCookie;csrf=ownerCsrf
+ assert.equal((await call('/materials/')).status,404)
+ assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,400)
+ assert.equal((await post('articles',{id:'01',rev:3,op:'approve',reviewer:'Рецензент'})).status,303)
+ assert.equal((await post('articles',{id:'01',rev:4,op:'publish'})).status,303)
+ const urlArticle='/molitvy/o-zdravii/'
+ const published=await call(urlArticle)
+ assert.equal(published.headers.get('x-robots-tag'),'noindex')
+ const $article=load(await published.text())
+ assert.equal($article('h1').text(),draft.title)
+ assert.equal($article('link[rel=canonical]').attr('href'),base+urlArticle)
+ const graph=JSON.parse($article('script[type="application/ld+json"]').text())['@graph']
+ assert.deepEqual(graph.map(n=>n['@type']),['Organization','WebSite','BreadcrumbList','Article'])
+ assert.equal(graph.at(-1).author.name,'Редактор')
+ assert.equal($article('.km-text script').length,0)
+ assert.equal($article('.km-next a').length,0)
+ assert.equal((await call('/sitemap-articles.xml')).status,404)
+ assert.equal(load(await read('/materials/?q=здоровье'))('.km-result').length,1)
+ assert.equal(load(await read('/materials/?q=каждыйдень'))('.km-result').length,0)
+ assert.equal(load(await read('/prayer.html?kind=repose'))('#prayer-kind option[selected]').val(),'repose')
+ assert.equal(load(await read('/help.html?goal=build'))('#giving a[href^="mailto:"]').length,2)
+ assert.equal((await post('articles',{...draft,rev:4,title:'Приватная версия'})).status,303)
+ assert.equal(load(await read(urlArticle))('h1').text(),draft.title)
+ const token=load(await read('/admin/articles?id=01'))('[name=token]').val()
+ assert.equal((await post('articles',{id:'01',op:'withdraw',token})).status,303)
+ assert.equal((await call(urlArticle)).status,404)
  assert.equal((await post('users',{email,role:'admin'})).status,303)
  await loginStaff()
  await read('/admin/users')
@@ -283,7 +308,7 @@ test('Редакция — замечания, согласование, пои�
  assert.throws(()=>send('return',3))
  send('return',3,{comment:'Проверить источник'})
  send('submit',4)
- send('approve',5)
+ send('approve',5,{reviewer:'Проверяющий'})
  assert.equal(store.view({id:'03'}).current.stage,'approved')
  send('restore',6,{version:'1'})
  const saved=store.view({id:'03',version:'6'})
@@ -291,4 +316,52 @@ test('Редакция — замечания, согласование, пои�
  assert.equal(saved.shown.stage,'approved')
  assert.equal(saved.current.doc.title,'Молитва родителей о детях')
  assert.equal(saved.versions.length,7)
+})
+
+import {releases} from './releases.mjs'
+test('Выпуск по Москве, отмена, сохранение проверенного снимка и снятие',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok),rel=releases(db,assert.ok)
+ const send=(op,rev,data={})=>store.change({id:'01',op,rev:String(rev),...data},'Редактор',()=>true)
+ send('import',0,{ids:store.view({}).missing.map(x=>x.id).join(',')})
+ const fields={title:'Публикация',author:'Автор',seo:'Поиск',answer:'Ответ',body:'Текст'}
+ send('save',1,fields);send('submit',2);send('approve',3,{reviewer:'Проверяющий'})
+ const now=Date.parse('2026-12-28T15:00:00Z')
+ const job={id:'01',op:'schedule',when:'2026-12-28T19:00',rev:'4'}
+ assert.throws(()=>rel.update({...job,when:'2026-12-28T17:59'},'Тест',now))
+ rel.update(job,'Тест',now)
+ const token=rel.status('01',now).scheduled.token
+ rel.update({id:'01',op:'cancel',token},'Тест',now)
+ assert.equal(rel.live(now+3600000).length,0)
+ rel.update(job,'Тест',now)
+ send('save',4,{...fields,title:'Новая редакция'})
+ assert.equal(rel.live(now+3599999).length,0)
+ assert.equal(rel.live(now+3600000)[0].title,fields.title)
+ assert.throws(()=>rel.update({id:'01',op:'withdraw',token},'Тест',now+3600000))
+})
+
+import express from 'express'
+import {portal} from './portal.mjs'
+test('Карта открытых адресов, поиск без аналитики и ссылки на блоки',async t=>{
+ const app=express(),origin='https://parish.example.test'
+ const rows=['prayer.html','prayer.html','/treby/'].map((path,i)=>({
+  id:String(i+5).padStart(2,'0'),path,title:'Тема '+i,seo:'Заголовок '+i,body:'Об упокоении',answer:'Ответ',author:'Автор',reviewer:'Подпись',checked:1,due:2
+ }))
+ portal({app,origin,indexable:true,editorial:{live:()=>rows,render:x=>x},
+  pageHTML:(_,privateView)=>'<html><head><title>Страница</title>'+(privateView?'':'<script src="/metrics.js"></script>')+'</head><body><main></main></body></html>'})
+ const server=app.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const read=path=>fetch('http://127.0.0.1:'+server.address().port+path)
+ const xml=load(await (await read('/sitemap-articles.xml')).text(),{xml:true})
+ assert.deepEqual(xml('loc').map((i,n)=>xml(n).text()).get(),['/materials/','/prayer.html','/treby/'].map(path=>origin+path))
+ const result=await read('/materials/?q=упокой')
+ assert.equal(result.headers.get('x-robots-tag'),'noindex')
+ assert.equal(result.headers.get('referrer-policy'),'no-referrer')
+ const $=load(await result.text())
+ assert.equal($('script[src="/metrics.js"]').length,0)
+ assert.equal($('.km-result').length,3)
+ assert.equal($('.km-result').first().attr('href'),'/prayer.html#material-05')
+ assert.equal((await read('/treby/')).headers.get('x-robots-tag'),null)
 })
