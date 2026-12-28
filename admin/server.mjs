@@ -347,7 +347,7 @@ app.use((req,res,next)=>{
  if(req.headers.referer&&get('metrics').active)stats.record(req,res)
  next()
 })
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar'].includes(page)?get('visit').rows||[]:[],mail.delivery())
+const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery())
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 const decorate=portal({app,origin,editorial,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})

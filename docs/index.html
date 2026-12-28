@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="assets/css/styles.css?v=10">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261228c">
 <link rel="stylesheet" href="assets/css/parish.css?v=20261228q">
-<link rel="stylesheet" href="assets/css/quick.css">
+<link rel="stylesheet" href="assets/css/quick.css?v=2">
 </head>
 <body>
 
@@ -84,6 +84,7 @@
         <li><a href="about.html"><span class="cap">О</span> храме</a></li>
         <li><a href="saints.html"><span class="cap">С</span>вятые</a></li>
         <li><a href="calendar.html"><span class="cap">К</span>алендарь</a></li>
+        <li><a href="materials/"><span class="cap">М</span>атериалы</a></li>
         <li><a href="events.html"><span class="cap">С</span>обытия</a></li>
         <li><a href="merch.html"><span class="cap">М</span>ерч</a></li>
         <li><a href="help.html"><span class="cap">К</span>ак помочь</a></li>
@@ -91,13 +92,13 @@
       </ul>
     </nav>
     <div class="header-actions">
+      <a class="lens" aria-label="Поиск" href="materials/#search"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0"/></svg></a>
       <button class="btn btn--gold btn--small" type="button" data-modal-open="donate">Поддержать</button>
       <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu" data-menu-open>
         <svg aria-hidden="true"><use href="#i-burger"/></svg>
       </button>
     </div>
   </div>
-<nav class="kim-quick" aria-label="Чтение и поиск"><a href="materials/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0"/></svg><span>Материалы и поиск</span></a><i aria-hidden="true"></i><a href="calendar.html#gospel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Евангелие и чтения дня</span></a><i aria-hidden="true"></i><a href="molitvy/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 21H6a3 3 0 0 1 0-6h13V2H6a3 3 0 0 0-3 3v13M17 15v6M9 2v9l2-2 2 2V2"/></svg><span>Молитвослов</span></a></nav>
 </header>
 
 <!-- ============ ПЕРВЫЙ ЭКРАН ============ -->
@@ -137,13 +138,12 @@
 
 
 <!-- ============ КАЛЕНДАРНАЯ ПОЛОСА ============ -->
-<section class="calendar-strip" id="calendar" aria-label="Ближайший молебен">
+<section class="calendar-strip" id="calendar" aria-label="Богослужения и чтение">
   <div class="vis-strip">
-    <div class="first"><svg aria-hidden="true"><use href="#i-church"/></svg><div><strong>Ближайший молебен</strong><span>Дату пока не объявили</span></div></div><i></i>
-    <div>Уточнить время<a class="num" href="tel:+79112758682">+7 911 275-86-82</a></div><i></i>
-    <div>Анонсы прихода<span><a href="https://vk.ru/club231851953">ВКонтакте</a>　<a href="https://t.me/hram_kirill_mefodiy">Telegram</a></span></div><i></i>
-    <a class="cal" href="calendar.html">Церковный календарь <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-    <span class="mobonly"><a href="tel:+79112758682">Позвонить в приход</a><a href="https://t.me/hram_kirill_mefodiy">Анонсы в Telegram</a></span>
+    <div class="first"><svg aria-hidden="true"><use href="#i-church"/></svg><div><strong><a href="calendar.html#schedule">Ближайший молебен</a></strong><span><time>Дату пока не объявили</time> · <a class="num" href="tel:+79112758682">+7 911 275-86-82</a></span></div></div>
+    <a class="cal" href="calendar.html"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg><span>Церковный календарь</span></a>
+    <a href="calendar.html#gospel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Евангелие дня</span></a>
+    <a href="molitvy/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 21H6a3 3 0 0 1 0-6h13V2H6a3 3 0 0 0-3 3v13M17 15v6M9 2v9l2-2 2 2V2"/></svg><span>Молитвослов</span></a>
   </div>
 </section>
 

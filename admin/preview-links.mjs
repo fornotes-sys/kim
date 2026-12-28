@@ -24,6 +24,7 @@ for(const section of ['materials','molitvy']){
   $('body').append('<script src="filter.js"></script>')
   writeFileSync(docs+'materials/filter.js','const descriptions='+JSON.stringify(directory.map(a=>a.answer))+';\n'+read('preview-filter.js'))
  }
+ if(search)$('.nav__list a[href="materials/"]').attr('aria-current','page')
  $('main a[href="/questions.html"]').attr('href','/#questions')
  for(const key of ['href','src'])$('['+key+']').each((_,el)=>{
   let v=$(el).attr(key)

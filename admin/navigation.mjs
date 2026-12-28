@@ -23,15 +23,11 @@ export const directory=[
 ].map(([href,title,answer])=>({href,title,answer,body:''}))
 
 export function completeNavigation($){
- // The shared Pages header replaces the older server-only prayerbook links.
- if($('.kim-quick').length){
-  $('.site-header .nav__list a[href="/molitvy/"],#mobile-menu a[href="/molitvy/"]').closest('li').remove()
-  $('.colophon__nav a[href="/molitvy/"]').remove()
-  $('.kim-quick a,#mobile-menu a,.colophon__nav a').each((_,el)=>{
-   const href=$(el).attr('href')
-   if(['molitvy/','materials/','calendar.html#gospel'].includes(href))$(el).attr('href','/'+href)
-  })
- }
+ // Pages uses project-relative paths. Server pages can be nested.
+ $('.site-header a,.vis-strip a,#mobile-menu a,.colophon__nav a').each((_,el)=>{
+  const href=$(el).attr('href')
+  if(['molitvy/','materials/','materials/#search','calendar.html#gospel'].includes(href))$(el).attr('href','/'+href)
+ })
  const mobile=$('#mobile-menu .mobile-menu__list')
  const footer=$('.colophon__nav')
  const links=[['/materials/','Материалы и поиск'],...directory.map(({href,title})=>[href,title])]

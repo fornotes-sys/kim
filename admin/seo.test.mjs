@@ -146,7 +146,7 @@ test('SEO · обслуживание имеет приоритет, админ�
  assert.equal((await read('/api/questions',{method:'POST'})).status,503)
 })
 
-test('Три входа на первом экране, в начале меню и в подвале Pages и сервера',()=>{
+test('Шапка, календарная полоса, меню и подвал Pages и сервера',()=>{
  const expected=['/materials/','/calendar.html#gospel','/molitvy/']
  const pages=readdirSync(docs).filter(f=>f.endsWith('.html'))
  for(const file of [...pages,'molitvy/index.html','materials/index.html']){
@@ -155,7 +155,17 @@ test('Три входа на первом экране, в начале меню
   const base='https://preview.invalid/kim/'+file
   for(const server of file.includes('/')?[false]:[false,true]){
    const $=load(server?renderPage(file.slice(0,-5),[],{},{},false,false):html)
-   for(const selector of ['.site-header .kim-quick','#mobile-menu .mobile-menu__list','.colophon__nav']){
+   assert.equal($('.kim-quick').length,0)
+   const prefix=server?'/':file.includes('/')?'../':''
+   assert.equal($('.site-header .lens').attr('href'),prefix+'materials/#search')
+   assert.equal($('.nav__list a[href="'+prefix+'materials/"]').length,1)
+   if(file==='index.html'){
+    assert.equal($('.vis-strip>a').length,3)
+    assert.equal($('.vis-strip>a').eq(0).attr('href'),'calendar.html')
+    assert.equal($('.vis-strip>a').eq(1).attr('href'),prefix+'calendar.html#gospel')
+    assert.equal($('.vis-strip>a').last().attr('href'),prefix+'molitvy/')
+   }
+   for(const selector of ['#mobile-menu .mobile-menu__list','.colophon__nav']){
     const paths=$(selector+' a').slice(0,3).map((_,el)=>{
      const url=new URL($(el).attr('href'),base)
      if(!server)assert.ok(url.pathname.startsWith('/kim/'))

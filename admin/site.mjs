@@ -36,31 +36,22 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
  const $=load(original)
- // These routes are served by the portal only, not the static design mirror.
- const menu=$('#mobile-menu a[href="prayer.html"]').closest('li')
- let dirty=menu.length>0
- if(page==='calendar'||page==='contacts'){showVisit($,page,visits);dirty=true}
+ if(['index','calendar','contacts'].includes(page))showVisit($,page,visits)
  if(page==='prayer')m={}
- menu.after('<li><a href="/molitvy/" data-menu-close>Молитвослов</a></li>')
- $('.site-header .nav__list a[href="calendar.html"]').closest('li').after('<li><a href="/molitvy/"><span class="cap">М</span>олитвослов</a></li>')
- $('.colophon__nav a[href="calendar.html"]').after('<a href="/molitvy/">Молитвослов</a>')
  completeNavigation($)
  if(page==='index'||page==='prayer'){
   const link='<a href="/molitvy/" class="link-arrow">Открыть молитвослов <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>'
   if(page==='index')$('.prayer__copy > .link-arrow').wrap('<div class="prayer-actions"></div>').after(link)
   else $('a.back[href="index.html#prayer"]').before(link)
-  dirty=true
  }
- if(dirty)$('head').append('<style>.prayer-actions{display:flex;flex-wrap:wrap;gap:4px 24px}.site-header .nav__list{gap:clamp(12px,1.35vw,28px)}@media(min-width:1201px) and (max-width:1550px){.site-header .nav__list a{font-size:clamp(1rem,1.26vw,1.25rem)}.site-header .nav__list{gap:1vw}.site-header .header-actions{margin-left:0}.site-header .site-header__inner{gap:16px}}</style>')
+ if(page==='index')$('head').append('<style>.prayer-actions{display:flex;flex-wrap:wrap;gap:4px 24px}</style>')
  for(const item of answers){
   const entry=$('<details>').attr('id','answer-'+item.id)
   entry.append($('<summary>').text(item.title))
   for(const line of item.answer.split('\n'))entry.append($('<p>').text(line))
   $('[data-answers]').append(entry)
-  dirty=true
  }
  if(changed('events')&&['events','index'].includes(page)){
-  dirty=true
   const rows=list('events')
   if(page==='events'){
    const sample=$('.ev-story').first().clone()
@@ -82,7 +73,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   })
  }
  if(changed('merch')&&page==='merch'){
-  dirty=true
   const sample=$('.reading:has(.sheet)').first().clone()
   $('.service-title p').text('Коллекция прихода. Наличие и условия получения уточняйте в приходе.')
   const cards=$('.slides figure').first().clone()
@@ -109,10 +99,8 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    $('#merch-title').text(bag.title);$('#merch .text').text(bag.body)
    if(bag.image.startsWith('/media/'))$('#merch .mx-item').removeAttr('data-mx-bag').empty().append($('<img loading="lazy" style="max-width:100%;max-height:350px;object-fit:contain">').attr({src:bag.image,alt:bag.alt||bag.title}))
   }
-  dirty=true
  }
  if(changed('build')&&['build','index'].includes(page)){
-  dirty=true
   const stages=list('build'),container=$(page==='index'?'.stages__list':'.entries.numbered')
   const template=container.find('details').first().clone()
   const originals=new Map(container.find('details').get().map(n=>[n.attribs.id,$(n).clone()]))
@@ -135,7 +123,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   $('.stages__head p').text('Выберите этап, чтобы узнать подробности.')
  }
  if(fund?.goal&&['index','build'].includes(page)){
-  dirty=true
   const percent=Math.min(100,Math.round(100*fund.raised/fund.goal))
   const text='Собрано '+fund.raised.toLocaleString('ru-RU')+' ₽ из '+fund.goal.toLocaleString('ru-RU')+' ₽'
   $('[data-fund-pct]').text(percent+'%');$('.progress-bar').attr('aria-valuenow',percent)
@@ -150,7 +137,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   $('#prayer-kind').after('<p id="note-info" aria-live="polite"></p>')
  }
  if(ready&&['prayer','index'].includes(page)){
-  dirty=true
   $('body').append('<script defer src="/notes.js"></script>')
   if(page==='index'){
    $('.text').filter((_,n)=>$(n).text().includes('Онлайн-приём пока закрыт')).each((_,n)=>$(n).text($(n).text().replace('Здесь можно подготовить записку для передачи в храме. Онлайн-приём пока закрыт.','Для доступных видов записок можно отправить имена в приход. Печать доступна независимо от отправки.')))
@@ -167,7 +153,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   }
  }
  if(newsletter){
-  dirty=true
   const sourcePage=['index','prayer','merch','build','events'].includes(page)?page:'other'
   $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости прихода</summary>
    <form action="/subscribe" method="post" style="display:grid;gap:1rem;margin-top:1rem">
@@ -176,6 +161,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение новостей прихода по почте. Отписаться можно по ссылке в письме.</label>
    <button class="btn btn--gold">Получить письмо для подтверждения</button></form></details>`)
  }
- if(m?.active){tracking($,m);dirty=true}
- return dirty?$.html():original
+ if(m?.active)tracking($,m)
+ return $.html()
 }

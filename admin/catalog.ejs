@@ -6,7 +6,7 @@
 <% if(['talk','home','local'].includes(topic.key)){ %><p><a href="tel:+79112758682">Позвонить в приход · +7 911 275-86-82</a></p><% } } %>
 <form class="km-find"  action="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>" method="get">
 
-<input name="q"  value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
+<input id="search" name="q"  value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
 <button class="btn btn--gold">Найти</button></form>
 <% if(q){ %><a href="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>">Сбросить поиск</a><% } %>
 <% if(!rows.length&&!guides.length){ %><p>Попробуйте сократить запрос или <a href="/contacts.html#rector">задать вопрос священнику</a>.</p><% } %>
