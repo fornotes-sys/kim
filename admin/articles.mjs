@@ -1,5 +1,6 @@
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {drafts,supply} from './readings.mjs'
 import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
 const md=new MarkdownIt({html:false}).disable(['image'])
@@ -7,10 +8,11 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
+const batch=id=>id.startsWith('day-')?'days':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
- return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,13).flatMap(line=>{
+ return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,25).flatMap(line=>{
   const [num,,title,path,type,next,,ws,query]=line.split('\t')
   const id=num.padStart(2,'0'),file=join(folder,'pilot',id+'.md')
   if(!existsSync(file))return []
@@ -24,7 +26,7 @@ export function articles(db,check){
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
  const release=releases(db,check)
- const sources=pilot()
+ const sources=[...pilot(),...drafts()]
  const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
  const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
  function add(doc,rev,stage,actor,comment=''){
@@ -35,7 +37,7 @@ export function articles(db,check){
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
   const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
-  const result={rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+  const result={batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
@@ -50,7 +52,7 @@ export function articles(db,check){
   }
   if(op==='import'){
    check(can('editArticles'))
-   const {missing}=view({})
+   const missing=view({}).missing.filter(a=>batch(a.id)===(b.batch||'first'))
    check(missing.length&&missing.map(x=>x.id).join(',')===b.ids,'Обновите список импорта')
    for(const doc of missing)add(doc,1,'draft',actor,'Из редакционного плана')
    return ''

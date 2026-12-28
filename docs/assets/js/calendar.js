@@ -85,6 +85,13 @@
 
   function pick(date, focus) {
     if (iso(date) < min || iso(date) > max) return;
+    if(page.dataset.serverDay&&iso(date)!==page.dataset.serverDay){
+      const target=new URL(location.href)
+      target.searchParams.set('date',iso(date))
+      target.hash='kc-title'
+      location.assign(target)
+      return
+    }
     selected = date;
     render();
     if (focus) days.querySelector('[aria-pressed="true"]').focus();
@@ -113,5 +120,13 @@
     else return;
     event.preventDefault();
   });
+  if(page.dataset.serverDay){
+    const tick=()=>{
+      get('#msk').textContent=new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})
+      if(!initial&&page.dataset.serverDay!==today())location.reload()
+    }
+    tick()
+    setInterval(tick,30000)
+  }
   render();
 })();

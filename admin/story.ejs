@@ -6,7 +6,7 @@
 <p class="km-answer"><%=a.answer%></p>
 <div class="km-rail"><nav aria-label="В материале">
 <% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
-<a class="km-action" href="/prayer.html?kind=<%=a.id==='07'||a.id==='06'||a.id==='08'?'repose':'health'%>#note">Подготовить записку →</a>
+<a class="km-action" href="/prayer.html?kind=<%=['06','07','08','21','22','23','24'].includes(a.id)?'repose':'health'%>#note">Подготовить записку →</a>
 </nav></div>
 <div class="km-text">
 <% if(a.id==='08'){ %><div class="km-answer"><label>Дата смерти <input type="date" id="km-date" autocomplete="off"></label>
