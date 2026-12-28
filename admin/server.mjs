@@ -1,3 +1,4 @@
+import {articles} from './articles.mjs'
 import {worship,today} from './worship.mjs'
 import {setup} from './mail.mjs'
 import {team} from './team.mjs'
@@ -93,6 +94,7 @@ admin.use((req,res,next)=>{
  req.user=session?.until>Date.now()?session:null
  next()
 })
+admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
@@ -130,6 +132,17 @@ admin.post('/notes/worship',(req,res)=>{
  req.user.notice=message
  res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
+const editorial=articles(db,check)
+admin.post('/articles',(req,res)=>{
+ const {can}=staff.view('articles',req.user)
+ if(!can('articles')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+ const review=['approve','return'].includes(req.body.op)
+ if(!can(review?'reviewArticles':'editArticles'))return res.sendStatus(403)
+ let id
+ transaction(()=>{id=editorial.change(req.body,req.user.email||'Администратор',can)})
+ req.user.notice='Изменения сохранены в редакции. На сайте ничего не опубликовано.'
+ res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
+})
 admin.get('/:section',(req,res)=>{
  const section=req.params.section,names=staff.allowed(req.user)
  if(!Object.hasOwn(names,section))return res.sendStatus(404)
@@ -140,7 +153,7 @@ admin.get('/:section',(req,res)=>{
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>26*3600000,notice:req.user.notice})
  delete req.user.notice

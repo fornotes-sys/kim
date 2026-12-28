@@ -2,7 +2,7 @@ import {load} from 'cheerio'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 export const docs=resolve(import.meta.dirname,'../docs')
-export const names={merch:'Мерч',events:'Фотогалерея',build:'Ход строительства',notes:'Записки',log:'Журнал',contacts:'Подписчики',users:'Пользователи',routes:'Уведомления',bank:'Т-Банк',metrics:'Метрики',backups:'Резервные копии'}
+export const names={merch:'Мерч',events:'Фотогалерея',build:'Ход строительства',articles:'Материалы',notes:'Записки',log:'Журнал',contacts:'Подписчики',users:'Пользователи',routes:'Уведомления',bank:'Т-Банк',metrics:'Метрики',backups:'Резервные копии'}
 export const states=['Планируется','В работе','Завершено','Приостановлено']
 const source=page=>readFileSync(resolve(docs,page+'.html'),'utf8')
 export function seed(){

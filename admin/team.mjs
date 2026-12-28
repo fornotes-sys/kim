@@ -4,6 +4,7 @@ import {scryptSync,timingSafeEqual} from 'node:crypto'
 import {names} from './site.mjs'
 const roles={admin:'Администратор',staff:'Сотрудник'}
 const grants={
+ articles:{editArticles:'Редактировать и импортировать',reviewArticles:'Богословская проверка'},
  merch:{editMerch:'Изменять и публиковать товары'},
  events:{editEvents:'Изменять и публиковать фотографии'},
  build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
