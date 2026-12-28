@@ -9,25 +9,35 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
-const batch=id=>id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
+const batch=id=>id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
- return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,51).flatMap(line=>{
+ return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,101).flatMap(line=>{
   const [num,,title,path,type,next,,ws,query,volume]=line.split('\t')
   const id=num.padStart(2,'0'),file=join(folder,'pilot',id+'.md')
   if(!existsSync(file))return []
   const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
   if(heading!=='## '+title)return []
-  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:lines.join('\n').trim(),author:'',answer:'',seo:title}]
+  const text=lines.join('\n').trim(),answer=Number(id)>50?text.split('\n\n')[0]:''
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:text.slice(answer.length).trim(),author:'',answer,seo:title}]
  })
+}
+function prayerbook(){
+ const file=join(folder,'pilot','prayerbook.md')
+ if(!existsSync(file))return []
+ const [heading,answer,...parts]=readFileSync(file,'utf8').trim().split(/\r?\n\r?\n/)
+ const title=heading.slice(3)
+ return [{id:'prayerbook',title,answer,body:parts.join('\n\n'),path:'/molitvy/',type:'Молитвослов',next:'55',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
 }
 export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
  const release=releases(db,check)
- const sources=[...pilot(),...drafts()]
+ const cyclesFile=join(folder,'pilot','cycles.json')
+ const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
+ const sources=[...pilot(),...prayerbook(),...drafts()]
  const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
  const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
  function add(doc,rev,stage,actor,comment=''){
@@ -44,10 +54,13 @@ export function articles(db,check){
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
+  if(['submit','approve','schedule','publish'].includes(op)){
+   check(typeof b.id==='string'&&!['fourth','book'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
+  }
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
    return release.update(b,actor)

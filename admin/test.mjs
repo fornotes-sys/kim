@@ -575,7 +575,7 @@ test('Озвучка привязана к тексту и доступна то
 test('50 тем имеют подборки, уникальные ссылки и данные редакционного плана',t=>{
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
- const plan=articles(db,assert.ok).view({}).missing
+ const plan=articles(db,assert.ok).view({}).missing.filter(a=>Number(a.id)<=50||a.id.startsWith("day-"))
  const pages=plan.filter(x=>!x.id.startsWith('day-'))
  assert.equal(pages.length,50)
  assert.ok(pages.every(a=>topicsFor(a.id).length>0))
@@ -674,4 +674,25 @@ test('Проверка почты · только ответ с нужного �
  assert.ok(!await match(direct,'Auto-Submitted: auto-replied\r\n'))
  assert.ok(!await match(direct,'List-ID: mailing-list\r\n'))
  assert.ok(!await match('Subject: Re: '+p.id))
+})
+
+test('51–100 и молитвослов остаются черновиками даже с правом выпуска',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok)
+ for(const [batch,n] of [['fourth',50],['book',1]]){
+  const v=store.view({})
+  const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
+  assert.equal(new Set(ids).size,n)
+  store.change({op:'import',batch,ids:ids.join(',')},'Редактор',()=>true)
+  for(const id of ids){
+   const {doc,current,html,cycles}=store.view({id})
+   if(batch==="fourth")assert.equal(cycles.length,1)
+   assert.equal(current.stage,'draft')
+   assert.ok(doc.answer && doc.answer.length<=800 && html.length>180 && doc.body.length<=30000)
+   for(const op of ['submit','approve','schedule','publish'])assert.throws(()=>store.change({id,op,rev:'1'},'Редактор',()=>true),/черновиках/)
+  }
+ }
+ assert.equal(store.view({}).count,51)
+ assert.deepEqual(store.live(),[])
 })
