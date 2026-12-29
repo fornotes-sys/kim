@@ -105,3 +105,24 @@ test('Демо мониторинга — четыре системы, прим�
  const archived=ai(...args.slice(0,4),'2001-01')
  assert.ok(archived.reports.every(r=>r.details.length===0))
 })
+
+test('Демо вебмастеров · остановка сохраняет историю, ручная строка заменяет только один день и адрес',t=>{
+ const {view,overrides}=fixture(t)
+ const read=()=>view({period:'7',web:'1'})
+ const baseline=read()
+ assert.equal(baseline.showWeb,true)
+ assert.ok(baseline.webmasters.every(s=>!s.active))
+ overrides.web={google:{active:true,day:today,last:'Демо'}}
+ const active=read().webmasters[1]
+ assert.equal(active.latest,step(today,-4))
+ assert.equal(active.current.days,7)
+ assert.equal(active.current.n,baseline.webmasters[1].current.n+24+25+26)
+ const row=reports.parse(step(today,-5)+';Google;/calendar.html;40;2',today)[0]
+ overrides.search[reports.key(row)]=row
+ overrides.web.google.active=false
+ const stopped=read()
+ assert.equal(stopped.webmasters[1].active,false)
+ assert.equal(stopped.webmasters[1].current.n,active.current.n+15)
+ assert.equal(stopped.webmasters[1].current.manual,8)
+ assert.equal(stopped.webmasters[0].current.n,baseline.webmasters[0].current.n)
+})

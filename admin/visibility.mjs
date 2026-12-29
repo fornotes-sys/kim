@@ -24,9 +24,37 @@ function compareTopics(rows,live){
  }
  return [...result.values()].sort((a,b)=>a.title.localeCompare(b.title,'ru'))
 }
-export function visibility(db,check,live=()=>[]){
- db.exec(`CREATE TABLE IF NOT EXISTS visibility(
- day TEXT,source TEXT,page TEXT,kind TEXT,n INTEGER,k INTEGER,PRIMARY KEY(day,source,page,kind))`)
+// Keep the imported rows intact. One source/day/page contributes only once
+// to every report, including totals by topic and the monthly report.
+export const reportRows=`(
+ SELECT day,source,page,kind,n,k,1 AS manual FROM visibility WHERE origin=?
+ UNION ALL
+ SELECT p.day,p.source,p.page,'search',p.n,p.k,0 FROM webmaster_pages p
+ WHERE p.origin=? AND NOT EXISTS (
+  SELECT 1 FROM visibility m WHERE m.origin=p.origin AND m.day=p.day AND m.source=p.source AND m.page=p.page AND m.kind='search'
+ ))`
+export function visibility(db,check,live=()=>[],origin=''){
+ const schema=`CREATE TABLE IF NOT EXISTS visibility(
+ origin TEXT NOT NULL,day TEXT,source TEXT,page TEXT,kind TEXT,n INTEGER,k INTEGER,
+ PRIMARY KEY(origin,day,source,page,kind))`
+ db.exec(schema)
+ // Bind pre-upgrade imports to the original site once. Never mix them
+ // with reports for a different domain, even for the same path and day.
+ if(!db.prepare('PRAGMA table_info(visibility)').all().some(column=>column.name==='origin')){
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   if(!db.prepare('PRAGMA table_info(visibility)').all().some(column=>column.name==='origin')){
+    db.exec('ALTER TABLE visibility RENAME TO visibility_legacy')
+    db.exec(schema)
+    db.prepare('INSERT INTO visibility SELECT ?,day,source,page,kind,n,k FROM visibility_legacy').run(origin)
+    db.exec('DROP TABLE visibility_legacy')
+   }
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
+ db.exec(`CREATE TABLE IF NOT EXISTS webmaster_pages(
+ origin TEXT NOT NULL,source TEXT NOT NULL,day TEXT NOT NULL,page TEXT NOT NULL,
+ n INTEGER NOT NULL,k INTEGER NOT NULL,PRIMARY KEY(origin,source,day,page)) WITHOUT ROWID`)
  function record(req,res){
   if(req.method!=='GET'||!pagePattern.test(req.path)||req.headers.dnt==='1'||req.headers['sec-gpc']==='1'||!req.headers.referer)return
   let host
@@ -36,7 +64,7 @@ export function visibility(db,check,live=()=>[]){
   res.once('finish',()=>{
    if(res.statusCode!==200||!res.getHeader('content-type')?.startsWith('text/html'))return
    try{
-    db.prepare(`INSERT INTO visibility VALUES(?,?,?,'ref',1,0) ON CONFLICT(day,source,page,kind) DO UPDATE SET n=n+1`).run(moscow(),domains[host],page)
+    db.prepare(`INSERT INTO visibility VALUES(?,?,?,?,'ref',1,0) ON CONFLICT(origin,day,source,page,kind) DO UPDATE SET n=n+1`).run(origin,moscow(),domains[host],page)
    }catch{console.error('Не удалось учесть переход')}
   })
  }
@@ -58,14 +86,14 @@ export function visibility(db,check,live=()=>[]){
   return rows
  }
  function apply(rows){
-  const put=db.prepare('INSERT OR REPLACE INTO visibility VALUES(?,?,?,?,?,?)')
-  for(const a of rows)put.run(a.day,a.source,a.page,a.kind,a.n,a.k)
+  const put=db.prepare('INSERT OR REPLACE INTO visibility VALUES(?,?,?,?,?,?,?)')
+  for(const a of rows)put.run(origin,a.day,a.source,a.page,a.kind,a.n,a.k)
  }
  function view({period='28',end=moscow()}={}){
   check(['7','28','90'].includes(period)&&validDay(end)&&end<=moscow(),'Проверьте период')
   const start=step(end,1-Number(period)),previous=step(start,-Number(period))
   const rows=db.prepare(`SELECT source,page,kind,day>=? AS recent,sum(n) AS n,sum(k) AS k,count(*) AS days
-   FROM visibility WHERE day BETWEEN ? AND ? GROUP BY source,page,kind,recent ORDER BY kind,source,page`).all(start,previous,end)
+   FROM ${reportRows} WHERE day BETWEEN ? AND ? GROUP BY source,page,kind,recent ORDER BY kind,source,page`).all(start,origin,origin,previous,end)
   const summarize=(kind,recent)=>{
    const values=rows.filter(x=>x.kind===kind&&x.recent===recent)
    return values.length?values.reduce((a,x)=>({n:a.n+x.n,k:a.k+x.k}),{n:0,k:0}):null

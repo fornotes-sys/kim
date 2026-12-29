@@ -1,0 +1,34 @@
+<details class="box ai-report" id="web" <%=showWeb?'open':''%>>
+<% const activeCount=webmasters.filter(r=>r.active).length%>
+<summary>Статистика поиска · <%=activeCount?'включено '+activeCount+' из 2':'автозагрузка выключена'%><%=webmasters.some(r=>r.active&&r.issue)?' · проверьте отчёт':''%></summary>
+<p>Обновление каждый день в 12:00 по Москве. У Яндекса берём последние две недели, у Google при первом подключении — до 180 дней. Свежие данные могут поступать с задержкой.</p>
+<% const totals=v=>!v?'Нет данных':v.k.toLocaleString('ru')+' из '+v.n.toLocaleString('ru')+' · CTR '+(v.n?(100*v.k/v.n).toLocaleString('ru',{maximumFractionDigits:2})+' %':'—')%>
+<% for(const r of webmasters){%>
+<section class="web-source">
+<h3><%=r.label%></h3>
+<p><strong><%=!r.active?'Выключено':!r.ready?'Приостановлено':r.busy?'Идёт загрузка':r.queued?'В очереди':'Включено'%></strong><%=r.last?' · Последняя успешная проверка '+r.last+' мск':''%></p>
+<% if(r.issue){%><p role="status"><%=r.issue%></p><% }%>
+<% if(r.latest){%><p>Данные сервиса по <time datetime="<%=r.latest%>"><%=r.latest.split('-').reverse().join('.')%></time></p><% }%>
+<% if(r.skipped){%><p>Пропущено строк с неизвестными или закрытыми адресами — <%=r.skipped%>.</p><% }%>
+<div class="v-line"><b>Клики и показы</b>
+<% for(const [label,value] of [['Сейчас',r.current],['Ранее',r.before]]){%>
+<span><%=label%> · <%=totals(value)%><% if(value){%><small>Дней с данными — <%=value.days%> из <%=period%>. Строк из таблицы — <%=value.manual%>.</small><% }%></span>
+<% }%></div>
+<% if(ownerView&&(r.active||r.ready)){%>
+<form method="post" action="/admin/visibility/webmasters" class="ai-setting">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="provider" value="<%=r.provider%>">
+<input type="hidden" name="period" value="<%=period%>"><input type="hidden" name="end" value="<%=end%>">
+<% if(r.active){%>
+<% if(r.ready&&!r.busy&&!r.queued){%><button name="mode" value="sync">Обновить сейчас</button><% }%>
+<button name="mode" value="off">Остановить загрузку</button>
+<% }else if(r.ready){%>
+<label><input required type="checkbox" name="accept" value="yes"> Домен подтверждён. Разрешаю чтение статистики.</label>
+<button name="mode" value="on">Включить и загрузить</button>
+<% }%>
+</form>
+<% }%>
+</section>
+<% }%>
+<p>Считаем только известные публичные страницы. При совпадении дня, источника и адреса берём строку из ручного импорта. Сумма по страницам может отличаться от общего итога в кабинете. Даты Google приведены по тихоокеанскому времени США.</p>
+<p>Загрузка не меняет настройки индексации. Для просмотра новых данных обновите страницу.</p>
+</details>
