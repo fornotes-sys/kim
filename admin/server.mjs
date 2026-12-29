@@ -36,6 +36,9 @@ import {validDay} from './readings.mjs'
 import {docs,seed,names,states,renderDocument} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
+const renderMode=env.KIM_RENDER_MODE
+const viewingOnly=renderMode==='review'
+if(renderMode&&(!['review','persistent'].includes(renderMode)||!env.KIM_ORIGIN?.startsWith('https://')))throw Error('Проверьте режим редакции и адрес HTTPS.')
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
 const key=Buffer.from(env.KIM_KEY||'','hex')
 if(!/^[a-f0-9]{64}$/i.test(env.KIM_KEY||'')||!env.KIM_PASSWORD||env.KIM_PASSWORD.length<16||env.KIM_PASSWORD.length>256)throw Error('Нужны KIM_KEY и KIM_PASSWORD')
@@ -67,8 +70,23 @@ app.disable('x-powered-by')
 if(env.KIM_TRUST_LOCAL_PROXY==='1')app.set('trust proxy',(address,hop)=>hop===0&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address))
 const maintenance=env.KIM_MAINTENANCE==='1'
 const policy=indexing({origin,get,maintenance})
+if(renderMode){
+ if(policy.configured())throw Error('На временном сервере индексация должна быть выключена.')
+ app.locals.viewingOnly=viewingOnly
+ const resources=new Set(['/admin/panel.css','/admin/studio.css','/admin/studio.js','/admin/article-form.js','/assets/img/emblem-small.webp','/assets/fonts/OldStandard-Regular.woff2'])
+ app.use((req,res,next)=>{
+  res.set({'X-Robots-Tag':'noindex, nofollow','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
+  const read=['GET','HEAD'].includes(req.method)
+  if(req.path==='/healthz'&&read)return res.status(app.locals.editorialReady?200:503).type('text').send(app.locals.editorialReady?'ok':'starting')
+  if(!viewingOnly)return next()
+  if(read&&['/','/admin','/admin/'].includes(req.path))return res.redirect(303,'/admin/articles')
+  if(read&&(resources.has(req.path)||['/admin/articles','/admin/login','/robots.txt'].includes(req.path)))return next()
+  if(req.method==='POST'&&['/admin/login','/admin/exit'].includes(req.path))return next()
+  return res.sendStatus(read?404:403)
+ })
+}
 sitePolicy(app,{policy,origin,maintenance})
-const formsEnabled=!maintenance&&env.KIM_FORMS_REVISION===revision
+const formsEnabled=!renderMode&&!maintenance&&env.KIM_FORMS_REVISION===revision
 if(!formsEnabled)app.post(['/api/questions','/notes','/subscribe','/confirm/:code'],(req,res)=>res.status(503).set('Cache-Control','no-store').send('Приём временно закрыт.'))
 app.set('views',import.meta.dirname)
 app.set('view engine','ejs')
@@ -112,7 +130,8 @@ setInterval(()=>{
 },300000).unref()
 admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
- const user=staff.login(req.body?.email??'',req.body?.password)
+ let user=staff.login(req.body?.email??'',req.body?.password)
+ if(viewingOnly&&user)user=user.primary?{role:'staff',email:'Просмотр',permissions:['articles'],review:true}:null
  if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
@@ -125,7 +144,7 @@ admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:t
  res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,target)
 })
 admin.use((req,res,next)=>{
- if(req.user&&staff.current(req.user))return next()
+ if(req.user&&(viewingOnly?req.user.review===true:staff.current(req.user)))return next()
  if(req.path==='/articles'&&req.method==='GET')return res.redirect(303,'/admin/login?section=articles')
  if(req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open))return res.redirect(303,'/admin/login?question='+req.query.open)
  res.redirect(303,'/admin/login')
@@ -318,7 +337,8 @@ admin.post('/visibility/month',(req,res)=>{
  staff.record('settings',req.user.email)
  res.redirect(303,'/admin/visibility?month='+req.body.month+'#month')
 })
-seoControls({admin,policy,origin,save,staff,check})
+if(renderMode)admin.post('/visibility/indexing',(_req,res)=>res.sendStatus(403))
+else seoControls({admin,policy,origin,save,staff,check})
 admin.post('/visibility',(req,res)=>{
  const {can}=staff.view('visibility',req.user)
  if(!can('visibility')||!can('importVisibility')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
@@ -469,4 +489,5 @@ app.use((err,req,res,next)=>{
 })
 function auto(){setTimeout(auto,local.tick()).unref()}
 auto()
-export const server=app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))
+export const server=app.listen(port,renderMode&&env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(origin+'/admin/'))
+export function editorialReady(){app.locals.editorialReady=true}

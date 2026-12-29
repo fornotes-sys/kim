@@ -56,7 +56,7 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <% if(chapters.length){ %><a href="#prayer-index">К оглавлению главы ↑</a><% } %>
 <% if(next&&!books.some(x=>x.id===next.id)){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
 </article>
-<% if(latest&&!acknowledgements.some(r=>r.actor===account)){ %>
+<% if(!locals.viewingOnly&&latest&&!acknowledgements.some(r=>r.actor===account)){ %>
 <form method="post" class="ar-read">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=shown.rev%>">
 <button name="op" value="read">Я прочитал</button><small>Согласование и публикация не изменятся.</small>
@@ -125,7 +125,7 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <button name="op" value="approvePublish">Согласовать и выложить на сайт</button>
 </div><% } %>
 </form><% } %>
-<%- include('release',{latest}) %>
+<% if(!locals.viewingOnly){ %><%- include('release',{latest}) %><% } %>
 <% for(const cycle of cycles){ %><details class="box"><summary>Цикл · <%=cycle.title%></summary><p><%=cycle.hint%></p><ol><% for(const step of cycle.steps){ %><li><% if(step.ready&&step.id!==doc.id){ %><a href="?id=<%=step.id%>"><%=step.title%></a><% }else{ %><%=step.title%><%=step.ready?'':' (до импорта)'%><% } %></li><% } %></ol></details><% } %>
 <p><%=topicsFor(doc.id).map(t=>t.title).join(' · ')%></p>
 <% if(brief){ %>
@@ -133,7 +133,7 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <% }else{ %><p>Поиск по сайту · <%=doc.query%></p>
 <% if(brief.phrase){ %><p>Близкий запрос Вордстата № <%=doc.ws%> · <%=brief.phrase%></p><% } %><% } %>
 <% }else{ %><p><%=doc.ws&&doc.ws!=='—'?'Вордстат № '+doc.ws:'Поисковый запрос'%> · <%=doc.query%></p><% } %>
-<form method="post" class="workflow">
+<% if(!locals.viewingOnly){ %><form method="post" class="workflow">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
 <% if(!latest&&can('editArticles')){ %>
 <input type="hidden" name="version" value="<%=shown.rev%>"><button name="op" value="restore">Восстановить как новый черновик</button>
@@ -149,7 +149,7 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <% if(doc.author&&(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit))){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else if(!doc.author){ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
 <% if(!online||can('withdrawArticles')){ %><button name="op" value="archive">В архив</button><% } %><% } %><% } %>
-</form>
+</form><% } %>
 <h2>История версий</h2>
 <% for(const v of versions){ %><a class="story" href="<%=queue.link({id:doc.id,version:v.rev})%>"><span><%=v.rev%></span><span><%=stages[v.stage]%> · <%=v.actor%> <%=v.comment%></span><span><%=new Date(v.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</span></a><% } %>
 <% } %>
