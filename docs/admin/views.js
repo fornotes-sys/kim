@@ -1063,9 +1063,14 @@ function encode_char(c) {
     ;  }else{
     ; __append("<span>Управление приходом</span>")
     ;  }
+    ;  if(locals.viewingOnly){
+    ; __append("<span>Только просмотр · Черновики видны после входа</span>")
+    ;  }else{
     ; __append("<a target=\"_blank\" rel=\"noopener\" href=\"")
     ; __append(escapeFn(content?'/'+s+'.html':'/'))
-    ; __append("\">Открыть сайт</a></header>\n<div class=\"line\"><h1>")
+    ; __append("\">Открыть сайт</a>")
+    ;  }
+    ; __append("</header>\n<div class=\"line\"><h1>")
     ; __append(escapeFn(editing?(s==='build'?(edit?'Редактирование этапа':'Новый этап'):s==='merch'?(edit?'Редактирование товара':'Новый товар'):isAlbum?(r.kind==='album'?'Редактирование альбома':'Новый фотоальбом'):(edit?'Редактирование фото':'Новая фотография')):s==='notes'?'Записки и поминовения':s==="routes"?"Связь":names[s]))
     ; __append("</h1>\n")
     ;  if(gallery&&!form&&write){
@@ -1311,7 +1316,7 @@ function encode_char(c) {
   with (locals || {}) {
     ;
 const icon=n=>include('icons',{n})
-const menu={today:'Сегодня',...names}
+const menu=locals.viewingOnly?{...names}:{today:'Сегодня',...names}
 if(names.questions)menu.questions='Входящие'
 if(names.notes)menu.notes='Записки и поминовения'
 if(names.routes)menu.routes='Связь'
@@ -2116,7 +2121,7 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ; __append(" →</a>")
     ;  }
     ; __append("\n</article>\n")
-    ;  if(latest&&!acknowledgements.some(r=>r.actor===account)){
+    ;  if(!locals.viewingOnly&&latest&&!acknowledgements.some(r=>r.actor===account)){
     ; __append("\n<form method=\"post\" class=\"ar-read\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -2263,7 +2268,9 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ; __append("\n</form>")
     ;  }
     ; __append("\n")
+    ;  if(!locals.viewingOnly){
     ; __append( include('release',{latest}) )
+    ;  }
     ; __append("\n")
     ;  for(const cycle of cycles){
     ; __append("<details class=\"box\"><summary>Цикл · ")
@@ -2318,7 +2325,9 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ; __append(escapeFn(doc.query))
     ; __append("</p>")
     ;  }
-    ; __append("\n<form method=\"post\" class=\"workflow\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append("\n")
+    ;  if(!locals.viewingOnly){
+    ; __append("<form method=\"post\" class=\"workflow\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(doc.id))
@@ -2360,7 +2369,9 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ;  }
     ;  }
     ;  }
-    ; __append("\n</form>\n<h2>История версий</h2>\n")
+    ; __append("\n</form>")
+    ;  }
+    ; __append("\n<h2>История версий</h2>\n")
     ;  for(const v of versions){
     ; __append("<a class=\"story\" href=\"")
     ; __append(escapeFn(queue.link({id:doc.id,version:v.rev})))
@@ -2469,7 +2480,9 @@ function encode_char(c) {
     ;  }
     ; __append("\n</div></details>")
     ;  }
-    ; __append("\n<details class=\"ar-extra\"><summary>План и календарь</summary>\n<p><a href=\"/admin/articles/series\">Календарь шести серий · 90 дней</a></p>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
+    ; __append("\n")
+    ;  if(!locals.viewingOnly){
+    ; __append("<details class=\"ar-extra\"><summary>План и календарь</summary>\n<p><a href=\"/admin/articles/series\">Календарь шести серий · 90 дней</a></p>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
     ;  for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){
     ; __append("\n<p><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(a.id))
@@ -2488,7 +2501,9 @@ function encode_char(c) {
     ; __append("\n")
     ; __append( include('calendar-plan') )
     ; __append( include('library') )
-    ; __append("</details></div>\n")
+    ; __append("</details>")
+    ;  }
+    ; __append("</div>\n")
     ;  if(!count){
     ; __append("<p>Пока нет черновиков. ")
     ; __append(escapeFn(can('editArticles')?'Добавьте статьи из плана.':'Редактор сможет добавить их из плана.'))

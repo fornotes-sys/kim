@@ -20,14 +20,14 @@
 <button name="op" value="import">Добавить все статьи · <%=allDrafts.length%></button>
 </form><% } %>
 </div></details><% } %>
-<details class="ar-extra"><summary>План и календарь</summary>
+<% if(!locals.viewingOnly){ %><details class="ar-extra"><summary>План и календарь</summary>
 <p><a href="/admin/articles/series">Календарь шести серий · 90 дней</a></p>
 <details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
 <p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>
 <% for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
 <p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details>
 <% if(Math.min(reserve.days,reserve.notes)<7){ %><p>Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
-<%- include('calendar-plan') %><%- include('library') %></details></div>
+<%- include('calendar-plan') %><%- include('library') %></details><% } %></div>
 <% if(!count){ %><p>Пока нет черновиков. <%=can('editArticles')?'Добавьте статьи из плана.':'Редактор сможет добавить их из плана.'%></p><% }else{ %>
 <nav class="ar-tabs" aria-label="Состояние статей">
 <% for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124'],['batch149','№ 125–160'],['batch150','№ 161–200']]){if(['extra','batch149','batch150'].includes(key)&&!f.counts[key])continue; %>

@@ -3,7 +3,7 @@
 <%- include('rail') %>
 <% const gallery=s==='events', isAlbum=gallery&&typeof album!=='undefined'&&album, editing=content&&form %>
 <main class="<%=editing||gallery?'photo-studio':s==='notes'?'notes-desk':''%>">
-<header><% if(editing){ %><a class="ph-back" href="<%=url%>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><%=names[s]%></a><% }else{ %><span>Управление приходом</span><% } %><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a></header>
+<header><% if(editing){ %><a class="ph-back" href="<%=url%>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><%=names[s]%></a><% }else{ %><span>Управление приходом</span><% } %><% if(locals.viewingOnly){ %><span>Только просмотр · Черновики видны после входа</span><% }else{ %><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a><% } %></header>
 <div class="line"><h1><%=editing?(s==='build'?(edit?'Редактирование этапа':'Новый этап'):s==='merch'?(edit?'Редактирование товара':'Новый товар'):isAlbum?(r.kind==='album'?'Редактирование альбома':'Новый фотоальбом'):(edit?'Редактирование фото':'Новая фотография')):s==='notes'?'Записки и поминовения':s==="routes"?"Связь":names[s]%></h1>
 <% if(gallery&&!form&&write){ %>
 <div class="ph-new">
