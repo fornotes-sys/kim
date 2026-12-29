@@ -9,6 +9,16 @@ const demoReports = (() => {
  const ratio=(n,d)=>n==null||!d?'нет данных':(100*n/d).toLocaleString('ru-RU',{maximumFractionDigits:2})+' %'
  const number=s=>/^\d{1,9}$/.test(s)
  const key=r=>r.day+'|'+(r.source||r.kind)+'|'+(r.page||r.measure)+'|'+r.kind
+ const canonical=page=>page==='/index.html'?'/':page==='/kalendar/evangelie/'?'/calendar.html':page
+ // В старой вкладке поправка могла сохраниться по адресу до переадресации.
+ function restoreSearch(saved){
+  const rows={}
+  for(const row of Object.values(saved)){
+   const current={...row,page:canonical(row.page)}
+   rows[key(current)]=current
+  }
+  return rows
+ }
  function parse(raw,today,formats=false){
   if(!raw?.trim())throw Error('Вставьте строки сводки.')
   const lines=raw.trim().split(/\r?\n/),limit=formats?2400:500,seen=new Set()
@@ -19,7 +29,7 @@ const demoReports = (() => {
     ?/^[WVCPGL]$/.test(a)&&['opens','audio','downloads','contacts'].includes(b)&&k===undefined
     :Object.hasOwn(sources,a)&&pathPattern.test(b)&&b.length<180&&number(k)&&+k<=+n
    if(!ok||extra.length||!valid(day,today)||!number(n))throw Error('Проверьте строку '+(i+1)+' и формат данных.')
-   const row=formats?{day,kind:a,measure:b,n:+n}:{day,source:a,page:b==='/index.html'?'/':b,kind:sources[a],n:+n,k:+k}
+   const row=formats?{day,kind:a,measure:b,n:+n}:{day,source:a,page:canonical(b),kind:sources[a],n:+n,k:+k}
    if(seen.has(key(row)))throw Error('Дублируется строка '+(i+1)+'.')
    seen.add(key(row))
    return row
@@ -134,5 +144,5 @@ const demoReports = (() => {
   const monthly={...base.monthly,month,periods,scopes,feast:q.feast,prior:q.prior}
   return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,webmasters,showWeb:q.web==='1',showMonth:!!q.month,showFormats:q.formats==='1'}
  }
- return {seed,view,parse,checkRange,saveMonth,key,sync}
+ return {seed,view,parse,checkRange,saveMonth,key,sync,restoreSearch}
 })()

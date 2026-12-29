@@ -38,6 +38,7 @@ function seed(){
 let db,section,edit,service,params,controller,notice='',search=''
 try{db=JSON.parse(sessionStorage.getItem(key))}catch{}
 db??=seed()
+db.overrides.search=demoReports.restoreSearch(db.overrides.search)
 function sheets(day){
  const groups=[],inbox=[],assigned=[]
  for(const n of db.notes){
@@ -416,6 +417,7 @@ document.addEventListener('submit',async e=>{
     fd.set('web','1')
     return navigate('visibility?'+new URLSearchParams(fd)+'#web')
    }
+   if(!url)fd.delete('web')
   }
   return navigate(section+'?'+new URLSearchParams(fd)+(url.includes('#')?'#'+url.split('#')[1]:''))
 

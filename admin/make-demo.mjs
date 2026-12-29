@@ -4,7 +4,11 @@ import ejs from 'ejs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>fs.readFileSync(f,'utf8')
-const write=(name,body)=>fs.writeFileSync('../docs/admin/'+name,body)
+function write(name,body){
+ const path='../docs/admin/'+name
+ if(!process.argv.includes('--check'))return fs.writeFileSync(path,body)
+ if(read(path)!==body)throw Error('Устарел '+path+'. Выполните node make-demo.mjs из admin.')
+}
 const views=new Map()
 function compile(name){
  if(views.has(name))return
