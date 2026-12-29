@@ -133,7 +133,7 @@ test('SEO · первая публикация, отмена до срока, о
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const editor=articles(db,assert.ok),rel=releases(db,assert.ok)
- const add=(rev,checked)=>db.prepare("INSERT INTO article_versions VALUES(?,?,'approved','Тест',?,?,'')").run(row.id,rev,checked,JSON.stringify({...row,seo:row.title,checked}))
+ const add=(rev,checked)=>db.prepare("INSERT INTO article_versions VALUES(?,?,'approved','Тест',?,?,'')").run(row.id,rev,checked,JSON.stringify({...row,seo:row.title,checked,sourceNote:'Издание',sourceBy:'Тест',rightsNote:'Разрешение',rightsBy:'Тест',linksOK:true,responsible:'Редактор',reviewDate:'2027-01-21'}))
  const now=Date.parse('2026-12-20T12:00Z'),published=Date.parse('2026-12-22T12:00Z'),modified=Date.parse('2026-12-25T12:00Z')
  const act=(op,time,fields={})=>rel.update({id:row.id,op,...fields},'Тест',time)
  add(1,now)

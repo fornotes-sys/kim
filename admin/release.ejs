@@ -1,5 +1,34 @@
 <section class="box">
 <h2>Выпуск материала</h2>
+<% if(needsChecks(doc.id)){ %>
+<p>Версия <%=shown.rev%> · <%=publicPath(doc)%></p>
+<% if(doc.sourceNote){ %><p>Источник — <%=doc.sourceNote%>. <%=doc.sourceBy?'Сверил — '+doc.sourceBy:'Сверка не подтверждена.'%></p><% } %>
+<% if(doc.rightsNote){ %><p>Основание для публикации — <%=doc.rightsNote%>. <%=doc.rightsBy?'Проверил — '+doc.rightsBy:'Права не подтверждены.'%></p><% } %>
+<% if(doc.linksOK){ %><p>Ссылки и действие проверены.</p><% } %>
+<% if(doc.responsible){ %><p>За выпуск отвечает <%=doc.responsible%>.</p><% } %>
+<% if(doc.reviewer){ %><p>Богословская проверка — <%=doc.reviewer%>.</p><% } %>
+<% if(doc.reviewDate){ %><p>Дата разбора — <%=doc.reviewDate%>.</p><% } %>
+<% if(latest&&issues.length&&online?.rev!==shown.rev&&scheduled?.rev!==shown.rev){ %><p>Осталось проверить — <%=issues.join(', ')%>.</p><% } %>
+<% if(guarded(doc.id)){ %>
+<% if(doc.permit){ %><p>Владелец допустил текст версии <%=doc.permit.rev%> к богословской проверке. После правок потребуется новый допуск.</p>
+<% }else{ %><p>Для этой версии выпуск закрыт. После сверки карточки владелец сайта может допустить её к богословской проверке.</p><% } %>
+<% if(latest&&primary&&can('publishArticles')){ %>
+<% if(!doc.permit&&!issues.length&&['draft','editing'].includes(current.stage)){ %>
+<form method="post">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=shown.rev%>">
+<label><input type="checkbox" name="confirm" value="yes" required> Карточку и текст версии <%=shown.rev%> проверил. Допускаю к проверке только этот текст.</label>
+<button name="op" value="allow">Допустить к богословской проверке</button>
+<p>Публикацию нужно будет подтвердить отдельно.</p>
+</form><% } %>
+<% if(doc.permit||online||scheduled){ %>
+<details><summary>Отозвать допуск</summary>
+<form method="post">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=shown.rev%>">
+<input type="hidden" name="online" value="<%=online?.token||''%>"><input type="hidden" name="scheduled" value="<%=scheduled?.token||''%>">
+<label><input type="checkbox" name="confirm" value="yes" required> Вернуть карточку в черновики для повторной проверки<%=online?', снять с сайта версию '+online.rev:''%><%=scheduled?', отменить выпуск версии '+scheduled.rev:''%>.</label>
+<button name="op" value="revoke">Отозвать допуск для этой карточки</button>
+</form></details><% } %>
+<% } } } %>
 <% if(!online&&!scheduled){ %>На сайте пока нет.<% } %>
 <% for(const [item,label,op] of [[online,'На сайте','withdraw'],[scheduled,'Запланировано','cancel']]){if(!item)continue %>
 <p><%=label%> · <a href="?id=<%=item.id%>&amp;version=<%=item.rev%>">Версия <%=item.rev%></a> · <%=new Date(item.due).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</p>
@@ -9,11 +38,11 @@
 <button name="op" value="<%=op%>"><%=op==='withdraw'?'Снять с сайта':'Отменить выпуск'%></button></form>
 <% } } %>
 <% if(latest&&can('publishArticles')&&current.stage==='approved'&&!scheduled&&online?.rev!==shown.rev){ %>
-<% if(doc.answer&&doc.seo&&doc.author&&doc.reviewer){ %>
+<% if(!issues.length&&doc.reviewer&&doc.checked&&(!guarded(doc.id)||doc.permit)){ %>
 <form class="filter" method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=shown.rev%>">
 <button name="op" value="publish" formnovalidate>Опубликовать сейчас</button>
 <label>Дата и время по Москве<input type="datetime-local" name="when" required></label>
 <button name="op" value="schedule">Запланировать</button></form>
-<% }else{ %><p>Для выпуска нужны автор, краткий ответ, поисковый заголовок и новая проверка с публичной подписью.</p><% } } %>
+<% }else{ %><p>Уточните данные в карточке и передайте текст на повторную проверку.</p><% } } %>
 <p>Правки и архивирование не снимают публикацию и не отменяют расписание. Эти действия выполняются отдельно.</p>
 </section>

@@ -1,3 +1,4 @@
+import {revision} from './privacy.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import {DatabaseSync} from 'node:sqlite'
@@ -18,6 +19,11 @@ export function newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,
  CREATE TABLE IF NOT EXISTS receipt(person TEXT,topic TEXT,stamp INTEGER,reason TEXT);
  CREATE TABLE IF NOT EXISTS bulletin(id TEXT PRIMARY KEY,topic TEXT,subject TEXT,body TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS delivery(issue TEXT,person TEXT,stamp INTEGER,status TEXT,PRIMARY KEY(issue,person));`)
+ for(const table of ['pending','optins']){
+  if(!store.prepare('PRAGMA table_info('+table+')').all().some(col=>col.name==='consent_version')){
+   store.exec('ALTER TABLE '+table+' ADD COLUMN consent_version TEXT')
+  }
+ }
  const run=(sql,...args)=>store.prepare(sql).run(...args)
  const one=(sql,...args)=>store.prepare(sql).get(...args)
  const all=(sql,...args)=>store.prepare(sql).all(...args)
@@ -69,9 +75,9 @@ export function newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,
    !topics.length||topics.some(t=>typeof t!=='string'||!Object.hasOwn(channels,t)))return reply(res,'Укажите свою почту, выберите хотя бы одну тему и подтвердите согласие.')
   const to=email.toLowerCase(),person=hash('newsletter:'+to),now=Date.now(),code=token()
   expire()
-  const changed=run(`INSERT INTO pending VALUES(?,?,?,?,?,?) ON CONFLICT(person) DO UPDATE SET
-   requested=excluded.requested,source=excluded.source,code=excluded.code,topics=excluded.topics,email=excluded.email WHERE requested<?`,
-   person,encrypt(to),source,now,hash(code),topics.join(','),now-900000).changes
+  const changed=run(`INSERT INTO pending(person,email,source,requested,code,topics,consent_version) VALUES(?,?,?,?,?,?,?) ON CONFLICT(person) DO UPDATE SET
+   requested=excluded.requested,source=excluded.source,code=excluded.code,topics=excluded.topics,email=excluded.email,consent_version=excluded.consent_version WHERE requested<?`,
+   person,encrypt(to),source,now,hash(code),topics.join(','),revision,now-900000).changes
   if(changed)try{
    await mail.notify(to,'Подтвердите выбор писем прихода','Вы выбрали следующие письма.\n'+label(topics)+'\nОткройте ссылку и подтвердите выбор в течение суток. Остальные подписки сохранятся. Если вы не оставляли заявку, ничего делать не нужно.\n'+origin+'/confirm/'+code)
   }catch{
@@ -93,7 +99,7 @@ export function newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,
   }
   reply(res,'Если на эту почту оформлены подписки, мы отправим ссылки для отписки.')
  })
- const pending=code=>one('SELECT * FROM pending WHERE code=? AND requested>?',hash(code),Date.now()-day)
+ const pending=code=>one('SELECT * FROM pending WHERE code=? AND requested>? AND consent_version=?',hash(code),Date.now()-day,revision)
  const expired='Ссылка уже использована или устарела.'
  app.get('/confirm/:code',(req,res)=>{
   const p=pending(req.params.code)
@@ -106,7 +112,7 @@ export function newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,
   atomic(()=>{
    for(const topic of p.topics.split(',')){
     if(topic==='opening'&&one("SELECT 1 FROM delivery WHERE issue='opening' AND person=?",p.person))continue
-    run('INSERT OR IGNORE INTO optins VALUES(?,?,?,?,?,?,?,?)',token(),p.person,topic,p.email,p.source,p.requested,Date.now(),token())
+    run('INSERT OR IGNORE INTO optins(id,person,topic,email,source,requested,confirmed,stop,consent_version) VALUES(?,?,?,?,?,?,?,?,?)',token(),p.person,topic,p.email,p.source,p.requested,Date.now(),token(),p.consent_version)
    }
    run('DELETE FROM pending WHERE person=?',p.person)
   })

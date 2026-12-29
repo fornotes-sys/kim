@@ -17,6 +17,12 @@ export async function matchesReply(headers,probe){
  return ids.includes(probe.id)
 }
 export function mailTest({admin,connections,get,save,encrypt,decrypt,now=Date.now}){
+ if(connections.paused){
+  const unavailable=(req,res)=>res.sendStatus(503)
+  admin.get('/mail-test',unavailable)
+  admin.post('/mail-test',unavailable)
+  return ()=>({ready:false,paused:true})
+ }
  const key='mail-test'
  const config=()=>createHash('sha256').update(JSON.stringify(connections.view())).digest('hex')
  const record=get(key)

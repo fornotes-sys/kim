@@ -117,6 +117,7 @@ export function giving({app,admin,db,get,save,decrypt,origin,check,maintenance})
    if(goal==='build')save('fund',report.target&&report.raised?{goal:Number(report.target),raised:Number(report.raised)}:{})
    return res.redirect(303,'/admin/build')
   }
+  if(maintenance)return res.sendStatus(503)
   check(typeof id==='string'&&['init','sync','cancel'].includes(action))
   if(action==='cancel')check(confirm==='yes','Подтвердите возврат или отмену')
   try{

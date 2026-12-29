@@ -1,3 +1,4 @@
+import {revision} from './privacy.mjs'
 // Fixed loopback targets, disposable data. No credentials or external endpoints accepted.
 import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
@@ -17,7 +18,7 @@ async function measure(rate,form=false){
  const dir=mkdtempSync(join(tmpdir(),'kim-load-'))
  const port=38500+rate,origin='http://127.0.0.1:'+port
  const child=spawn(process.execPath,[...limit,'--import','./mock-mail.mjs','server.mjs'],{cwd:import.meta.dirname,stdio:['ignore','pipe','inherit'],
- env:{PORT:String(port),KIM_DATA:dir,KIM_KEY:secret(),KIM_PASSWORD:secret(),KIM_ORIGIN:origin}})
+ env:{KIM_FORMS_REVISION:revision,SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',PORT:String(port),KIM_DATA:dir,KIM_KEY:secret(),KIM_PASSWORD:secret(),KIM_ORIGIN:origin}})
  const done=once(child,'exit')
  try{
   await Promise.race([once(child.stdout,'data'),done.then(()=>{throw Error('startup')})])
@@ -26,7 +27,7 @@ async function measure(rate,form=false){
   const initial=used(child.pid),start=performance.now()
   async function send(i,at){
    try{
-    const options=form?{method:'POST',headers:{origin},body:new URLSearchParams({email:'test@example.test',question:'Проверка '+i,topic:'Другое','q-visibility':'private'})}:{}
+    const options=form?{method:'POST',headers:{origin},body:new URLSearchParams({consent:revision,email:'test@example.test',question:'Проверка '+i,topic:'Другое','q-visibility':'private'})}:{}
     const res=await fetch(origin+(form?'/api/questions':paths[i%paths.length]),{...options,signal:AbortSignal.timeout(5000),redirect:'manual'})
     const body=await res.text()
     bytes+=Buffer.byteLength(body)

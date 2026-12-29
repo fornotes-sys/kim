@@ -8,8 +8,9 @@ function seed(){
  const questions=['Как подготовить ребёнка к первой исповеди?','Можно ли прийти на службу с коляской?','Когда можно поговорить со священником?','Как подать записку о здравии родных?','Какие молитвы почитать перед дорогой?','С чего начать чтение Евангелия дома?','Можно ли крестить двух детей в один день?','Как добраться до поклонного креста?','Что взять с собой на крещение?','Будет ли молебен в воскресенье?','Как помочь на стройке храма?','Когда начинается вечерняя служба?']
  const topics=['Дети','Богослужение','Другое','Записки','Молитва','Евангелие','Крещение','Дорога','Крещение','Богослужение','Строительство','Богослужение']
  const mail=questions.map((question,i)=>{
-  const t=now-60000*(3+i*i*10)
+  const t=i===11?now-2*86400000:now-60000*(3+i*i*10)
   const replies=i===1?[{state:'sent',actor:'Священник',body:'Да, конечно. Если понадобится помощь у входа, скажите об этом дежурному.',time:t-600000},{state:'incoming',actor:names[i],body:'Спасибо! Подскажите, где оставить коляску?',time:t}]:[]
+  if(i===7)replies.push({state:'failed',actor:'Священник · демо',body:'В разделе «Контакты» можно посмотреть маршрут до храма.',time:t})
   return {id:i+1,name:names[i],email:'guest'+i+'@example.test',question,topic:topics[i],created:t-900000,activity:t,replies,seen:i>=5,status:i>=5&&i<8?'В работе':'',visibility:i%3?'private':'public',decisions:[],rev:1}
  })
  const notes=['Марии Сергия Иоанна Елены Павла Анны Ольги','Александра Николая Софии Татианы Андрея Ирины Евгения','Веры Надежды Любови Илии Петра Димитрия','Михаила Феодора Виктора Наталии Константина Алексия','Василия Галины Георгия Александры','Лидии Валентина Бориса Анастасии','Владимира Екатерины','Аркадия Раисы'].map((s,i)=>{
@@ -17,11 +18,17 @@ function seed(){
   return {id:'DEMO-00'+(i+1),kind,title:sample.delivery[kind].title,created:now-(i?i*600000:345600000),state:i===7?'failed':'sent',body:s.split(' ').join('\n'),lines:s.split(' '),rite:i>=6?'':i===0||i===4?'forty':'once',start:i?today:date(-3),days:history,prints:[]}
  })
  const docs=['Как впервые прийти на службу','О чём пишут в записке','Домашнее чтение Евангелия'].map((title,i)=>({id:'0'+(i+1),title,answer:['Можно начать с короткого посещения.','В записке указывают имена тех, о ком просят помолиться.','Начните с небольшого отрывка.'][i],body:['Если вы впервые пришли в храм и не знаете, куда встать, спросите дежурного у входа.','Имена живых и усопших пишут отдельно. Если не знаете, как записать имя, уточните в храме.','Прочитайте несколько строк. Если какой-то стих вызвал вопрос, запишите его и спросите священника.'][i],author:'Редактор',stage:['draft','editing','review'][i],type:'Заметка',path:'Демо',rev:1,issues:['Проверка'],seo:title}))
+ const example={sourceNote:'Учебный источник',sourceBy:'Редактор',rightsNote:'Учебный пример',rightsBy:'Редактор',linksOK:true,responsible:'Редактор',reviewDate:date(28)}
+ Object.assign(docs[2],example)
+ for(const [id,title,body] of [
+  ['66','Разговор о крещении · демо','Перед поездкой уточните в приходе, когда можно поговорить со священником.'],
+  ['prayerbook','Домашнее чтение · демо','Выберите время, когда сможете спокойно прочесть молитву.']
+ ])docs.push({...example,id,title,body,seo:title,answer:'Учебный пример для проверки выпуска.',author:'Редактор',type:id==='66'?'Заметка':'Молитвослов',path:'Демо',stage:'draft',rev:1})
  const data=structuredClone(sample)
  for(const route of Object.values(data.delivery))Object.assign(route,{place:'Храм прихода · демо',term:'До начала ближайшей службы'})
  data.reports.build={period:'Подготовка площадки',needs:'Временное ограждение и освещение',target:500000,raised:320000,spent:85000,date:date(-1),report:'Оплатили доставку и установку ограждения.'}
  data.reports.parish={period:today.slice(0,7),needs:'Отопление и электричество',target:90000,raised:67000,spent:42000,date:date(-2),report:'Оплатили отопление за прошлый месяц.'}
- Object.assign(data.alerts,{connected:true,name:'КиМ · учебный бот',bindings:[{id:'demo',email:'priest@example.test',valid:true,kinds:['question','letter']}]})
+ Object.assign(data.alerts,{connected:true,failed:1,mailErrors:1,maxErrors:0,name:'КиМ · учебный бот',bindings:[{id:'demo',email:'priest@example.test',valid:true,kinds:['question','letter']}]})
  data.alerts.choices.push({email:'priest@example.test'})
  data.overrides={search:{},formats:{}}
  data.ratings={}
@@ -33,11 +40,12 @@ function seed(){
  routes:{question:['priest@example.test'],note:['priest@example.test']},contacts:['news','family','opening','news'].map((topic,i)=>({topic,email:'reader'+i+'@example.test',id:String(i),source:'index',requested:now-86400000,confirmed:now-80000000})),
  activity:['access','note','backup'].map((kind,i)=>({kind,actor:'Администратор',stamp:now-i*3600000,status:'Демо'})),backups:[backup(now-900000),backup(now-4500000)],
  bank:{mode:'test',terminal:'DEMO123',configured:true},metrics:{ya:'',ga:'',active:false},fund:{},payments:{key:'demo',ready:true,totals:[{goal:'build',total:250000}],rows:[{goal:'build',id:'DEMO-1',payment:'10001',amount:250000,state:'CONFIRMED',issue:''}]},
- visits:[{day:date(3),time:'10:00',id:'1'}],issues:[],preview:null,legacy:0,series:sample.series.map((s,i)=>({...s,date:date(i*3)}))}
+ visits:[{day:date(3),time:'10:00',id:'1',rev:1}],issues:[],preview:null,legacy:0,series:sample.series.map((s,i)=>({...s,date:date(i*3)}))}
 }
 let db,section,edit,service,params,controller,notice='',search=''
 try{db=JSON.parse(sessionStorage.getItem(key))}catch{}
 db??=seed()
+for(const v of db.visits){v.id??=v.day+'-'+v.time.replace(':','');v.rev??=1}
 db.overrides.search=demoReports.restoreSearch(db.overrides.search)
 function sheets(day){
  const groups=[],inbox=[],assigned=[]
@@ -59,6 +67,32 @@ const firstReading=Object.keys(demoRefs)[0],lastReading=Object.keys(demoRefs).at
 const readingOn=day=>Object.hasOwn(demoRefs,day)?demoRefs[day]:undefined
 const normalizeTitle=s=>s.toLowerCase().replaceAll('ё','е').trim()
 const moscowTime=value=>Date.parse(value+':00+03:00')
+function changeVisit(v,op){
+ const old=v.id&&db.visits.find(r=>r.id===v.id)
+ if(op!=='add'&&(!old||String(old.rev)!==v.rev))return 'Расписание изменилось. Обновите страницу.'
+ if(op==='remove'){
+  if(old.cancelled||v.cancel!=='yes')return 'Подтвердите отмену богослужения.'
+  Object.assign(old,{cancelled:true,note:v.note.trim(),rev:old.rev+1})
+  return
+ }
+ const {day,time}=v
+ const service=(v.service??'Молебен').trim(),place=(v.place??'Шушары, улица Евгения Котова, поклонный крест').trim()
+ if(!service||!place||service.length>100||place.length>250)return 'Укажите название богослужения и место встречи.'
+ if(!['add','move'].includes(op)||v.confirm!=='yes'||!(moscowTime(day+'T'+time)>Date.now()))return 'Подтвердите будущую дату и время по Москве.'
+ if(db.visits.some(r=>r.day===day&&r.time===time&&(op==='add'||r!==old)))return 'Это время уже есть в расписании. Если встречу отменяли, откройте её карточку.'
+ const latitude=v.latitude.trim().replace(',','.'),longitude=v.longitude.trim().replace(',','.')
+ const valid=(n,max)=>/^-?\d{1,3}(?:\.\d{1,8})?$/.test(n)&&Math.abs(Number(n))<=max
+ if((latitude||longitude)&&(!valid(latitude,90)||!valid(longitude,180)))return 'Укажите широту и долготу в градусах или оставьте оба поля пустыми.'
+ const image=db.rows.find(i=>i.section==='events'&&i.published&&i.image&&i.id+':'+i.rev===v.photo)
+ if(v.photo&&!image)return 'Обновите страницу и выберите опубликованную фотографию.'
+ const row={day,time,service,place,latitude,longitude,approach:v.approach,transport:v.transport,parking:v.parking,note:v.note,
+  photo:image?.id,photoRev:image?.rev,cancelled:false}
+ if(op==='add')db.visits.push({...row,id:String(Date.now()),rev:1})
+ else {
+  if(old.day!==day||old.time!==time)row.previous={day:old.day,time:old.time}
+  Object.assign(old,row,{rev:old.rev+1})
+ }
+}
 function articleVersion(doc){
  return {doc:{...doc},stage:doc.stage,rev:doc.rev,actor:'Редактор',created:doc.created||now,comment:doc.comment||''}
 }
@@ -70,7 +104,7 @@ function advanceSchedule(){
 }
 function demoEvidence(doc){
  const original=db.plan.find(row=>row.id===doc?.id)
- if(!original)return null
+ if(!original||!['01','02','03'].includes(original.id))return null
  const [reference,question]={
   '01':['Памятка дежурного у входа','Кто встретит человека, если он придёт впервые?'],
   '02':['Образец записки о здравии и об упокоении','Совпадают ли примеры с формой приёма записок?'],
@@ -79,6 +113,21 @@ function demoEvidence(doc){
  return {date:'29.12.2026',matches:['title','answer','seo','body'].every(k=>original[k]===doc[k]),
   finding:'Учебный пример сверки. Утверждение текста остаётся за редакцией прихода.',
   basis:'Пример источника',references:[{label:reference}],question}
+}
+const guarded=id=>+id>50||id==='prayerbook'
+const needsChecks=id=>!id.startsWith('day-')
+function demoChecklist(d,day=today){
+ const issues=[]
+ if(!d.author)issues.push('автор')
+ if(!d.answer)issues.push('краткий ответ')
+ if(!d.seo)issues.push('заголовок для поиска')
+ if(!needsChecks(d.id))return issues
+ if(!d.sourceNote||!d.sourceBy)issues.push('сверка источника')
+ if(!d.rightsNote||!d.rightsBy)issues.push('право на публикацию')
+ if(!d.linksOK)issues.push('ссылки и действие')
+ if(!d.responsible)issues.push('ответственный за выпуск')
+ if(!d.reviewDate||d.reviewDate<=day)issues.push('дата разбора после выпуска')
+ return issues
 }
 function editor(){
  if(section!=='articles')return {}
@@ -93,13 +142,12 @@ function editor(){
  for(const line of (doc?.body||'').split('\n')){
   const p=document.createElement('p');p.textContent=line;node.append(p)
  }
- const items=docs.filter(d=>Number(d.id)>0).map((d,i,list)=>{
-  const issues=[]
-  if(!d.author)issues.push('автор')
-  if(!d.sourceBy)issues.push('сверка источника')
-  if(!d.linksOK)issues.push('ссылки и действие')
-  if(d.online?.rev!==d.rev&&d.scheduled?.rev!==d.rev)issues.push('выпуск этой версии')
-  if(!d.reviewDate)issues.push('дата анализа')
+ const items=docs.filter(d=>needsChecks(d.id)).map((d,i,list)=>{
+  const released=[d.online,d.scheduled].find(x=>x?.rev===d.rev)
+  const issues=demoChecklist(d,released?new Date(released.due).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}):today)
+  if(guarded(d.id)&&!d.permit)issues.push('допуск владельца')
+  if(d.stage!=='approved')issues.push('богословская проверка')
+  if(!released)issues.push('выпуск этой версии')
   return {...d,next:list[(i+1)%list.length].id,query:d.query||d.title,issues,reviewDue:d.reviewDate&&d.reviewDate<=today}
  })
  const fortnight=Array.from({length:14},(_,i)=>{
@@ -109,8 +157,9 @@ function editor(){
  const days=readingOn(today)?(Date.parse(lastReading)-Date.parse(today))/86400000+1:0
  const notes=fortnight.findIndex(d=>!d.ready)
  const reserve={days,notes:notes<0?14:notes,first:date(days),next:date(notes<0?14:notes)}
- const library={demand:[],batches:[{start:1,end:10,ready:items.filter(i=>!i.issues.length).length,items}]}
- return {rows,doc,evidence:demoEvidence(doc),stages:sample.stages,count:docs.length,current,shown,versions,q,status,library,missing:[],reserve,fortnight,firstReading,lastReading,seasonal:[],bodyLimit:()=>30000,batch:()=>'first',topicsFor:()=>[],suggestion:null,online:null,scheduled:null,...(latest?db.releases?.[id]:{}),publicPath:r=>'?id='+r.id+'&version='+r.rev,books:[],chapters:[],cycles:[],next:null,html:node.outerHTML}
+ const pilot=items.filter(d=>Number(d.id)>0),books=items.filter(d=>d.id==='prayerbook')
+ const library={demand:[],pilot,books,batches:[{start:1,end:10,ready:pilot.filter(i=>!i.issues.length).length,items:pilot}]}
+ return {rows,doc,guarded,needsChecks,issues:doc?demoChecklist(doc):[],evidence:demoEvidence(doc),stages:sample.stages,count:docs.length,current,shown,versions,q,status,library,missing:[],reserve,fortnight,firstReading,lastReading,seasonal:[],bodyLimit:()=>30000,batch:()=>'first',topicsFor:()=>[],suggestion:null,online:null,scheduled:null,...(latest?db.releases?.[id]:{}),publicPath:r=>'?id='+r.id+'&version='+r.rev,books:[],chapters:[],cycles:[],next:null,html:node.outerHTML}
 }
 function changeArticle(v,op){
  const created=Date.now()
@@ -133,6 +182,11 @@ function changeArticle(v,op){
   delete releases[key];return doc.id
  }
  if(String(doc.rev)!==v.rev)return message('Материал изменился. Откройте свежую версию.')
+ if(['allow','submit','approve','publish','schedule'].includes(op)){
+  if(op!=='allow'&&guarded(doc.id)&&!doc.permit)return message('Сначала подтвердите допуск для этого текста.')
+  const issues=demoChecklist(doc,op==='schedule'?v.when.slice(0,10):today)
+  if(issues.length)return message('Осталось проверить — '+issues.join(', ')+'.')
+ }
  if(op==='publish'||op==='schedule'){
   if(doc.stage!=='approved'||!doc.author||!doc.reviewer||!doc.answer||!doc.seo||releases.scheduled||releases.online?.rev===doc.rev)return message('Проверьте версию и данные для выпуска.')
   const scheduled=op==='schedule',due=scheduled?moscowTime(v.when):created
@@ -141,26 +195,41 @@ function changeArticle(v,op){
   releases[scheduled?'scheduled':'online']={id:doc.id,rev:doc.rev,due,seo:doc.seo,token:String(created)}
   return doc.id
  }
- const stage=({archive:'archive',edit:'editing',approve:'approved',submit:'review',return:'editing',save:'draft',restore:'draft'})[op]
+ const stage=({allow:'draft',revoke:'draft',archive:'archive',edit:'editing',approve:'approved',submit:'review',return:'editing',save:'draft',restore:'draft'})[op]
  if(!stage)return message('Выберите действие в карточке.')
  const next={...doc}
  let comment=v.comment?.trim()||''
- if(op==='restore'){
+ if(op==='allow'||op==='revoke'){
+  if(!guarded(doc.id)||v.confirm!=='yes')return message('Подтвердите решение для этой карточки.')
+  if(op==='allow'){
+   if(!['draft','editing'].includes(doc.stage)||doc.permit)return message('Проверьте статус карточки.')
+   next.permit={rev:doc.rev,by:'Владелец',at:created}
+   comment='Владелец допустил текст к богословской проверке.'
+  }else{
+   if((releases.online?.token||'')!==v.online||(releases.scheduled?.token||'')!==v.scheduled)return message('Статус изменился. Обновите страницу.')
+   delete db.releases[doc.id]
+   comment='Владелец отозвал допуск.'
+  }
+ }else if(op==='restore'){
   const old=db.history?.[doc.id]?.find(e=>String(e.rev)===v.version)
   if(!old)return message('Версия не найдена.')
   Object.assign(next,old.doc);comment='Восстановлена версия '+old.rev
  }else if(op==='save'){
-  for(const key of ['title','answer','author','body','seo','sourceNote','reviewDate'])next[key]=v[key]?.trim()||''
+  for(const key of ['title','answer','author','body','seo','sourceNote','rightsNote','responsible','reviewDate'])next[key]=v[key]?.trim()||''
   if(!next.title||!next.body)return message('Заполните заголовок и текст.')
   if(db.docs.some(d=>d!==doc&&normalizeTitle(d.title)===normalizeTitle(next.title)))return message('Материал с таким заголовком уже есть.')
   next.sourceBy=next.sourceNote&&v.verified==='yes'?'Редактор':''
+  next.rightsBy=next.rightsNote&&v.rightsOK==='yes'?'Редактор':''
   next.linksOK=v.linksOK==='yes'
+  next.permit=null
  }else if(op==='return'&&!comment)return message('Напишите замечания для редактора.')
+ if(['revoke','restore'].includes(op)||guarded(doc.id)&&['archive','return'].includes(op))Object.assign(next,{permit:null,sourceBy:'',rightsBy:'',linksOK:false})
+ if(op==='approve'&&doc.stage!=='review')return message('Сначала передайте текст на проверку.')
  if(op==='approve'&&!v.reviewer?.trim())return message('Укажите подпись проверяющего.')
  db.history??={}
  const previous=db.history[doc.id]??=[]
  previous.unshift(articleVersion(doc))
- Object.assign(doc,next,{created,comment,stage,rev:doc.rev+1,reviewer:op==='approve'?v.reviewer.trim():''})
+ Object.assign(doc,next,{created,comment,stage,rev:doc.rev+1,checked:op==='approve'?created:null,reviewer:op==='approve'?v.reviewer.trim():''})
  return doc.id
 }
 function seriesStatus(card){
@@ -186,6 +255,29 @@ function exampleReports(){
  return demoReports.seed(db.sampleDay)
 }
 let reportSamples=exampleReports()
+function demoQuestion(q){
+ const last=q.replies.at(-1),letter=last?.state==='incoming'
+ const turn=q.replies.findLast(r=>r.state==='incoming'||r.state==='sent')
+ const waiting=turn?.state==='sent'?null:turn?.time??q.created
+ const overdueSince=waiting&&waiting<=Date.now()-86400000?waiting:null
+ const verifyDelivery=['failed','unknown'].includes(last?.state)||last?.state==='sending'&&last.time<=Date.now()-120000
+ return {...q,letter,subject:letter?last.body:q.question,overdueSince,verifyDelivery}
+}
+function demoVoice(){
+ const recipient=db.alerts.bindings.find(b=>b.valid&&b.kinds.includes('question'))
+ const q=db.mail.find(q=>q.id===12)
+ if(!recipient||!q)return
+ const box=document.createElement('details')
+ box.innerHTML='<summary>Как проверить диктовку в MAX · учебный пример</summary><p>Микрофон не нужен. Попробуйте исправить готовую расшифровку и подтвердить ответ в течение десяти минут. Письмо останется в этой вкладке.</p><strong></strong><form method="post" action="/admin/priest-alerts"><label>Учебная расшифровка<textarea name="text" rows="3" maxlength="3600" required></textarea></label><button name="op" value="demoReply">Подтвердить ответ в демо</button> <button class="sub" type="button">Отменить</button></form>'
+ box.querySelector('strong').textContent='Вопрос №'+q.id+' · '+q.question
+ const form=box.querySelector('form')
+ form.elements.text.value='Уточните, пожалуйста, на какой день вы ищете расписание вечерней службы.'
+ form.dataset.rev=q.rev
+ form.dataset.binding=recipient.id
+ box.ontoggle=()=>{if(box.open&&!form.dataset.until)form.dataset.until=Date.now()+600000}
+ form.querySelector('[type=button]').onclick=()=>{box.remove();message('Черновик отменён. Ответ не добавлен.')}
+ document.querySelector('#max').after(box)
+}
 function draw(preview=null){
  controller?.abort();controller=new AbortController()
  const raw=location.hash.slice(1)||'today', [path,anchor]=raw.split('#'),[k,qs]=path.split('?')
@@ -197,10 +289,16 @@ function draw(preview=null){
  const items=db.rows.filter(r=>r.section===section).sort((a,b)=>a.position-b.position)
  edit=items.find(r=>r.id===params.edit)
  const filter=params.filter||'',unread=params.unread==='1'
- const mail=db.mail.slice().sort((a,b)=>b.activity-a.activity)
- const rows=mail.map(q=>{const r=q.replies.at(-1),letter=r?.state==='incoming';return {...q,letter,subject:letter?r.body:q.question}}).filter(q=>(filter!=='new'||!q.seen)&&(filter!=='work'||q.status==='В работе')&&[q.question,q.subject,q.topic].join(' ').toLowerCase().includes(search.toLowerCase()))
+ const mail=db.mail.map(demoQuestion).sort((a,b)=>b.activity-a.activity)
+ const overdue=mail.filter(q=>q.overdueSince).length,delivery=mail.filter(q=>q.verifyDelivery).length
+ const rows=mail.filter(q=>(filter!=='new'||!q.seen)&&(filter!=='work'||q.status==='В работе')&&
+  (filter!=='delivery'||q.verifyDelivery)&&(filter!=='overdue'||q.overdueSince)&&
+  [q.question,q.subject,q.topic].join(' ').toLowerCase().includes(search.toLowerCase()))
  const links=db.connections.map(c=>({title:c.kind==='smtp'?'Исходящая почта':'Входящая почта',url:'/admin/mailbox#'+c.kind,ok:c.connected}))
- links.push({title:'MAX',url:'/admin/routes#max',ok:db.alerts.connected&&db.alerts.bindings.some(b=>b.valid&&b.kinds.length)&&!db.alerts.failed,warning:db.alerts.failed?'Ошибка доставки':db.alerts.connected?'Проверить получателей':'Настроить'})
+ const failedNotes=db.notes.filter(n=>n.state==='failed').length
+ if(failedNotes)links.push({title:'Доставка записок',url:'/admin/notes',ok:false,warning:'Проверить · '+failedNotes})
+ if(db.alerts.mailErrors)links.push({title:'Почтовые уведомления',url:'/admin/routes',ok:false,warning:'Проверить · '+db.alerts.mailErrors})
+ links.push({title:'MAX',url:'/admin/routes#max',ok:db.alerts.connected&&db.alerts.bindings.some(b=>b.valid&&b.kinds.length)&&!db.alerts.maxErrors,warning:db.alerts.maxErrors?'Ошибка доставки':db.alerts.connected?'Проверить получателей':'Настроить'})
  let report
  if(section==='visibility'){
   try{demoReports.checkRange(params,today)}catch(err){notice=err.message;params={}}
@@ -216,7 +314,7 @@ function draw(preview=null){
   model.ready=db.connections.some(c=>c.kind==='smtp'&&c.connected)&&Object.values(db.delivery).some(r=>r.enabled&&r.to)
   model.notes=db.notes.slice().sort((a,b)=>Number(a.state==='sent')-Number(b.state==='sent')||b.created-a.created)
  }
- if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
+ if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,delivery,overdue,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
  if(view==='worship')Object.assign(model,service)
  if(view==='series')Object.assign(model,{section:'articles',rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
  if(section==='backups'){
@@ -270,6 +368,7 @@ function draw(preview=null){
  if(section==='routes'){
   const pair=document.querySelector('button[value=pair]')
   if(pair){
+   demoVoice()
    pair.closest('details').querySelector('p').textContent='Код действует 10 минут только здесь. Отправлять его в MAX не нужно.'
    const pending=db.alerts.pendingPair
    if(pending&&pending.until>Date.now()){
@@ -488,12 +587,9 @@ document.addEventListener('submit',async e=>{
   q.rev++
   path+='?open='+q.id+'#q-'+q.id
  }else if(url.endsWith('/visit/schedule')){
-  const match=x=>x.day===v.day&&x.time===v.time
-  if(op==='add'){
-   if(v.confirm!=='yes'||!(moscowTime(v.day+'T'+v.time)>Date.now()))return message('Подтвердите будущую дату и время по Москве.')
-   if(db.visits.some(match))return message('Это время уже есть в расписании.')
-   db.visits.push({day:v.day,time:v.time})
-  }else db.visits=db.visits.filter(x=>!match(x))
+  const error=changeVisit(v,op)
+  if(error)return message(error)
+  result='Расписание обновлено в демо. На сайте ничего не изменилось.'
   kind='content'
  }else if(url.endsWith('/giving/report')){
   const amounts=[v.target,v.raised,v.spent].filter(Boolean)
@@ -530,6 +626,23 @@ document.addEventListener('submit',async e=>{
   kind='team'
  }else if(url.endsWith('/priest-alerts')){
   const a=db.alerts;path='routes#max';kind='team'
+  if(op==='retry'){
+   Object.assign(a,{failed:0,mailErrors:0,maxErrors:0})
+   result='Повтор проверен в демо. Уведомления не отправлялись.'
+  }
+  if(op==='demoReply'){
+   const q=db.mail.find(q=>q.id===12),body=v.text?.trim()
+   const valid=a.connected&&a.bindings.some(b=>b.id===form.dataset.binding&&b.valid&&b.kinds.includes('question'))
+   if(!valid||!q||String(q.rev)!==form.dataset.rev||!(Number(form.dataset.until)>Date.now()))return message('Откройте учебный пример заново.')
+   if(!body||body.length>3600)return message('Нужен ответ до 3600 знаков.')
+   q.activity=Date.now()
+   q.replies.push({actor:'Священник · MAX · демо',state:'sent',time:q.activity,body})
+   q.rev++
+   q.seen=true
+   q.status='Отвечено'
+   path='questions?open='+q.id+'#q-'+q.id
+   result='Ответ добавлен в учебную переписку. Письмо не отправлялось.'
+  }
   const kinds=['question','letter'].filter(k=>v[k])
   if(['edit','pair'].includes(op)&&!kinds.length)return message('Выберите хотя бы одно событие.')
   if(op==='disconnect'){a.connected=false;a.bindings=[];delete a.pendingPair}

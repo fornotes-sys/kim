@@ -2,14 +2,14 @@ import {createHash} from 'node:crypto'
 import {load} from 'cheerio'
 
 const categories=[
- ['Каждый день',['rule-morning','rule-evening','rule-short','prayerbook',55]],
+ ['Каждый день',['rule-morning','rule-evening','rule-short','prayerbook','full-morning','full-evening',55]],
  ['Семья и дети',[3,47,50,51,52,53,64]],
  ['Болезнь и тревога',[1,2,47,54]],
  ['Учёба',[4,11,43,44]],
  ['Работа и дорога',[59,61,62,64]],
  ['Об усопших',[7]],
- ['Благодарность',[44,57,'rule-thanks']],
- ['Причащение',['rule-thanks','prayerbook']]
+ ['Благодарность',[44,57,'rule-thanks','full-thanks']],
+ ['Причащение',['rule-thanks','prayerbook','full-communion','full-thanks']]
 ]
 const daily=['rule-morning','rule-evening','rule-short','prayerbook','rule-thanks']
 export function prayerRows(live){

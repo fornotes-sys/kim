@@ -1,9 +1,35 @@
-<details class="box" <%=visits.length?'open':''%>><summary>Молебны у поклонного креста · <%=visits.length%></summary>
-<p>Ближайшую встречу увидят посетители календаря и контактов. После начала она исчезнет из расписания.</p>
-<% for(const r of visits){ %><form method="post" action="/admin/visit/schedule">
-<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=r.day%>"><input type="hidden" name="time" value="<%=r.time%>">
-<%=r.day.split('-').reverse().join('.')%> · <%=r.time%> МСК <button name="op" value="remove">Снять с расписания</button></form><% } %>
-<form method="post" action="/admin/visit/schedule"><input type="hidden" name="csrf" value="<%=csrf%>">
-<label>Дата<input type="date" name="day" required></label><label>Время по Москве<input type="time" name="time" required></label>
-<label><input name="confirm" type="checkbox" required value="yes"> Настоятель подтвердил дату, время и место</label>
-<button name="op" value="add">Опубликовать в расписании</button></form></details>
+<details class="box" <%=visits.length?'open':''%>><summary>Расписание богослужений · <%=visits.filter(v=>!v.cancelled).length%></summary>
+<p>В календаре встречи собраны по месяцам. Ближайшую дату видно также на главной и в контактах. После начала службы карточка исчезнет.</p>
+<% const pictures=items.filter(i=>i.section==='events'&&i.published&&i.image)
+for(const v of [...visits,null]){ %>
+<details <%=!v&&!visits.length?'open':''%>>
+<summary><%=v?v.day.split('-').reverse().join('.')+' · '+v.time+' МСК · '+(v.service||'Молебен')+(v.cancelled?' · Отменено':''):'Добавить богослужение'%></summary>
+<form method="post" action="/admin/visit/schedule">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<% if(v){ %><input type="hidden" name="id" value="<%=v.id%>"><input type="hidden" name="rev" value="<%=v.rev%>"><% } %>
+<label>Название богослужения<input name="service" maxlength="100" required value="<%=v?.service||'Молебен'%>"></label>
+<label>Место и адрес<input name="place" maxlength="250" required value="<%=v?.place||'Шушары, улица Евгения Котова, поклонный крест'%>"></label>
+<label>Дата<input type="date" name="day" required value="<%=v?.day%>"></label>
+<label>Время по Москве<input type="time" name="time" required value="<%=v?.time%>"></label>
+<p>Укажите только проверенные сведения. Остальные поля можно оставить пустыми.</p>
+<label>Широта места встречи<input name="latitude" inputmode="decimal" maxlength="12" value="<%=v?.latitude%>"></label>
+<label>Долгота места встречи<input name="longitude" inputmode="decimal" maxlength="12" value="<%=v?.longitude%>"></label>
+<label>Как пройти к месту встречи<textarea name="approach" maxlength="400"><%=v?.approach%></textarea></label>
+<label>Остановки и маршруты транспорта<textarea name="transport" maxlength="400"><%=v?.transport%></textarea></label>
+<label>Где можно оставить машину<textarea name="parking" maxlength="400"><%=v?.parking%></textarea></label>
+<label>Фото подхода к месту встречи из открытой галереи<select name="photo"><option value="">Без фотографии</option>
+<% for(const image of pictures){ %><option value="<%=image.id%>:<%=image.rev%>" <%=image.id===v?.photo&&image.rev===v?.photoRev?'selected':''%>><%=image.title%></option><% } %>
+</select></label>
+<% if(v?.photo&&!pictures.some(i=>i.id===v.photo&&i.rev===v.photoRev)){ %><p>Фотография изменилась или снята с публикации. Выберите её заново, если она подходит.</p><% } %>
+<label>Сообщение для тех, кто собирается на службу<textarea name="note" maxlength="250"><%=v?.cancelled?'':v?.note%></textarea></label>
+<label><input name="confirm" type="checkbox" required value="yes"> Настоятель подтвердил название, дату, время и место. Я проверил сведения о дороге и текст объявления.</label>
+<button name="op" value="<%=v?'move':'add'%>"><%=v?(v.cancelled?'Вернуть в расписание':'Сохранить изменения'):'Опубликовать в расписании'%></button>
+</form>
+<% if(v&&!v.cancelled){ %><details><summary>Отменить богослужение</summary>
+<form method="post" action="/admin/visit/schedule">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=v.id%>"><input type="hidden" name="rev" value="<%=v.rev%>">
+<label>Что сообщить об отмене<textarea name="note" maxlength="250"></textarea></label>
+<label><input type="checkbox" required name="cancel" value="yes"> Настоятель подтвердил отмену.</label>
+<button name="op" value="remove">Объявить об отмене</button></form></details>
+<% }else if(v?.cancelled){ %><p>Сообщение об отмене появилось в календаре и контактах. <%=v.note%></p><% } %>
+</details><% } %></details>

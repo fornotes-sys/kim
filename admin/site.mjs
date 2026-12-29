@@ -26,19 +26,19 @@ function fill($,el,r){
  el.find('p').first().text([r.date,r.venue,r.address,r.status,r.body].filter(Boolean).join(' · '))
  if(r.image)el.find('img').first().attr({src:r.image,alt:r.alt||r.title}).removeAttr('width height')
 }
-function tracking($,m){
- if(!m?.active)return
- if(m.ya)$('head').append(`<script>window.ym=function(){(ym.a=ym.a||[]).push(arguments)};ym.l=Date.now();ym(${m.ya},'init',{webvisor:false,clickmap:false,trackLinks:true})</script><script async src="https://mc.yandex.ru/metrika/tag.js"></script>`)
- if(m.ga)$('head').append(`<script async src="https://www.googletagmanager.com/gtag/js?id=${m.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${m.ga}')</script>`)
-}
+import {questionState,noteConsent,analyticsChoice,privacyPage,consentLink} from './privacy.mjs'
 import {showVisit} from './visit.mjs'
-export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={}){
+export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={},formsEnabled=false){
+ ready=ready&&formsEnabled
+ newsletter=newsletter&&formsEnabled
+ if(!formsEnabled)m={}
  const original=source(page).replace('<meta name="robots" content="noindex,nofollow" data-static-preview>','')
  const changed=s=>items.some(r=>r.section===s&&r.rev>1&&(r.published||r.wasPublic))
  const list=s=>items.filter(r=>r.section===s&&r.published)
  const $=load(original)
- if(['index','calendar','contacts'].includes(page))showVisit($,page,visits)
- if(page==='prayer')m={}
+ if(['index','calendar','contacts'].includes(page))showVisit($,page,visits,items,newsletter)
+ if(page==='index')questionState($,formsEnabled,newsletter)
+ if(page==='documents')privacyPage($,formsEnabled,newsletter,ready,m?.active)
  completeNavigation($)
  if(page==='index'||page==='prayer'){
   const link='<a href="/molitvy/" class="link-arrow">Открыть молитвослов <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>'
@@ -153,6 +153,7 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    $('#print-prayer').before('<button type="button" class="btn btn--gold" id="send-prayer">Отправить в приход</button>')
   }
  }
+ if(ready)noteConsent($)
  if(newsletter){
   const sourcePage=['index','prayer','merch','build','events'].includes(page)?page:'other'
   $('footer.site-footer').before(`<details id="newsletter" style="max-width:680px;margin:2rem auto;padding:1rem"><summary style="cursor:pointer">Подписаться на новости и выбрать письма</summary>
@@ -163,7 +164,7 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    <p>Извещение об открытии придёт один раз. Оно не записывает вас на занятие.</p></fieldset>
    <label>Электронная почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
    <label><input required type="checkbox" name="adult" value="yes"> Мне исполнилось 18 лет, я указываю свою почту.</label>
-   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение выбранных писем. От каждой темы можно отписаться отдельно.</label>
+   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение выбранных писем. От каждой темы можно отписаться отдельно.</label><small>${consentLink}</small>
    <button class="btn btn--gold">Получить письмо для подтверждения</button></form>
    <details style="margin-top:1.5rem"><summary>Как отписаться от писем?</summary>
    <p>Откройте ссылку в конце письма. Если письма под рукой нет, запросите ссылки на свою почту.</p>
@@ -171,6 +172,6 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    <label>Ваша почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
    <button class="btn btn--gold">Получить ссылки для отписки</button></form></details></details>`)
  }
- if(m?.active)tracking($,m)
+ if(m?.active)analyticsChoice($,m,page)
  return $.html()
 }

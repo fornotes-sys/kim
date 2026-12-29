@@ -68,23 +68,26 @@
 <label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
 <label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
 <label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
-<% if(Number(doc.id)>0){ %>
+<% if(needsChecks(doc.id)){ %>
 <fieldset><legend>Проверка этой версии</legend>
 <% if(doc.sourceBy){ %><p>Предыдущая сверка — <%=doc.sourceBy%></p><% } %>
 <label>Издание, страница или ссылка на источник<input name="sourceNote" maxlength="400" value="<%=doc.sourceNote||''%>"></label>
 <label><input name="verified" type="checkbox" value="yes"> Сверил текст с источником</label>
+<label>На каком основании можно опубликовать текст<input name="rightsNote" maxlength="400" value="<%=doc.rightsNote||''%>"></label>
+<label><input name="rightsOK" type="checkbox" value="yes"> Проверил право на публикацию текста и цитат</label>
 <label><input name="linksOK" type="checkbox" value="yes"> Проверил ссылки и действие в конце текста</label>
-<label>Дата анализа после выпуска<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
+<label>Кто отвечает за выпуск<input name="responsible" maxlength="160" value="<%=doc.responsible||''%>"></label>
+<label>Дата разбора после выпуска по Москве<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
 <p>При правках отметки нужно поставить заново. Они не заменяют согласование со священником.</p></fieldset><% } %>
 <label>Что изменилось<input name="comment" maxlength="1200"></label>
 <p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
 <button name="op" value="save">Сохранить и посмотреть</button>
 </form></details><% } %>
-<% if(!['rules','book','fourth','full'].includes(batch(doc.id))){ %><%- include('release',{latest}) %><% } %>
+<%- include('release',{latest}) %>
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
-<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><p><%=doc.author%></p><% } %>
+<% if(doc.author){ %><p><%=doc.author%></p><% } %>
 <% if(doc.answer){ %><blockquote><%=doc.answer%></blockquote><% } %>
 <% if(books.length){ %>
 <nav aria-label="Другие главы молитвослова"><strong>Молитвослов</strong><ul>
@@ -109,12 +112,12 @@
 <% if(current.stage==='review'&&can('reviewArticles')){ %>
 <label>Подпись проверяющего для сайта<input name="reviewer" maxlength="120" placeholder="Имя и сан"></label>
 <label>Замечания проверяющего<textarea name="comment" maxlength="1200"></textarea></label>
-<button name="op" value="approve">Проверено</button><button name="op" value="return">Вернуть с замечаниями</button>
+<% if(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit)){ %><button name="op" value="approve">Проверено</button><% } %><button name="op" value="return">Вернуть с замечаниями</button>
 <% } %>
 <% if(can('editArticles')&&current.stage!=='archive'){ %>
 <% if(current.stage==='draft'){ %><button name="op" value="edit">Взять в редактуру</button><% } %>
 <% if(['draft','editing'].includes(current.stage)){ %>
-<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
+<% if(doc.author&&(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit))){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else if(!doc.author){ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
 <button name="op" value="archive">В архив</button><% } %><% } %>
 </form>

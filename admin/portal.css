@@ -68,3 +68,5 @@
 .km-index summary{cursor:pointer;color:var(--gold-ink);padding:10px 0}
 .km-index ul{list-style:none;padding:0}
 .km-index a{display:block;padding:10px 0;text-decoration:underline;text-underline-offset:4px}
+.km-story form[action="/materials/request-topic"] label{display:block;max-width:100%}
+.km-story form[action="/materials/request-topic"] select{display:block;max-width:100%;margin:12px 0 18px;padding:10px;font:inherit;box-sizing:border-box}

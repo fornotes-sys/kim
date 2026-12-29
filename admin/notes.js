@@ -7,12 +7,14 @@ function connectNote(button,status,kind,content,clear){
   if(key!==previous){requestId=crypto.randomUUID();previous=key}
   status.hidden=false
   if(!text.trim()){status.textContent='Заполните записку.';return}
+  const consent=(button.form||document).querySelector('[data-note-agreement] input')
+  if(!consent?.checked){status.textContent='Подтвердите согласие на передачу записки в приход.';consent?.focus();return}
   busy=true;button.disabled=true
   status.textContent='Отправляем…'
   try{
-   const result=await fetch('/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind(),text,requestId})})
+   const result=await fetch('/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind(),text,requestId,consent:consent.value})})
    if(result.status===202){
-    previous=''
+    previous='';consent.checked=false
     status.textContent='Записка принята сайтом и поставлена в очередь для передачи в приход.'
     if(content()===text)clear()
     const subscription=document.querySelector('#newsletter')
@@ -42,7 +44,11 @@ function refresh(){
  if(!select)return
  const option=select.selectedOptions[0]
  const button=document.querySelector('#send-prayer')
- if(button)button.hidden=option.dataset.open!=='yes'
+ if(button){
+  button.hidden=option.dataset.open!=='yes'
+  const agreement=document.querySelector('[data-note-agreement]')
+  if(agreement)agreement.hidden=button.hidden
+ }
  const info=document.querySelector('#note-info')
  if(info)info.textContent=option.dataset.info
 }

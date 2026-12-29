@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>КиМ · Двенадцать материалов для настоятеля</title>
+<style>
+/* <%-license%> */
+<% for(const [name,weight,style] of [['Regular',400,'normal'],['Bold',700,'normal'],['Italic',400,'italic']]){ %>
+@font-face{font-family:OldStandard;src:url(data:font/woff2;base64,<%-embed('fonts/OldStandard-'+name+'.woff2')%>);font-weight:<%=weight%>;font-style:<%=style%>}
+<% } %>
+*{box-sizing:border-box}
+:root{--ink:#1d343c;--cinnabar:#8b402d;--rule:#ded5c5;--light:#f5f2ea;--gold:#ab8751;--book:OldStandard,Georgia,serif}
+body{margin:0;background:#f8f6f0;color:var(--ink);font:16px/1.53 Arial,sans-serif}
+a{color:#265568;text-underline-offset:3px;overflow-wrap:anywhere}
+button,select,textarea{font:inherit;color:inherit;max-width:100%}
+button,select{cursor:pointer;border:1px solid #c9c4b8;border-radius:6px;padding:.54em .82em;background:#fff}
+button:hover,a:hover{color:var(--cinnabar)}
+button.primary{color:white;background:var(--ink);border-color:var(--ink)}
+button.primary:hover{background:#345963}
+:focus-visible{outline:3px solid #bf9053;outline-offset:3px}
+h1,h2,h3{font-family:var(--book);font-weight:400;line-height:1.13;text-wrap:balance}
+h1{font-size:clamp(35px,4.2vw,56px);margin:18px 0}
+h2{font-size:clamp(31px,3.8vw,46px);margin:16px 0}
+h3{font-size:1.36em;margin:1.2em 0 .4em}
+header{display:flex;gap:14px;align-items:center;padding:18px 0;border-bottom:1px solid var(--rule)}
+header img{width:53px;height:auto}
+header strong,header span{display:block}
+header span,.muted{color:#53656a;font-size:14px}
+header .tag{margin-left:auto}
+.tag,.legend{font-size:12px;line-height:1.4;letter-spacing:.11em;text-transform:uppercase;color:var(--cinnabar);font-weight:600}
+.wrap{max-width:1200px;margin:auto;padding:0 28px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:38px;align-items:start;margin:28px 0 70px}
+aside{position:sticky;top:15px;max-height:calc(100vh - 30px);overflow:auto;font-size:14px;padding-right:6px}
+aside nav{margin-top:12px}
+aside a{display:flex;align-items:center;gap:10px;text-decoration:none;padding:9px 10px;color:inherit;line-height:1.3}
+aside a span{color:var(--cinnabar);font-size:13px;font-variant-numeric:tabular-nums}
+aside a[aria-current]{background:#e8e4d9;border-radius:4px}
+aside a.done:after{content:"";width:8px;height:8px;flex-shrink:0;margin-left:auto;border-radius:50%;background:#60816b}
+aside a.revise:after{background:var(--cinnabar)}
+main{min-width:0;background:#fffefa;border:1px solid var(--rule);padding:clamp(22px,4vw,60px);box-shadow:0 3px 20px #65513908}
+article{border-top:1px solid var(--rule);margin-top:36px;padding:35px 0 0;scroll-margin-top:14px}
+.tools,.next{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;align-items:center}
+.tools{margin:16px 0 6px}
+.next{justify-content:space-between;margin-top:22px}
+#progress{font-variant-numeric:tabular-nums}
+progress{width:100%;height:7px;accent-color:#52765c}
+.toc{list-style:none;padding:0;margin:20px 0}
+.toc a{display:grid;grid-template-columns:32px 1fr;gap:6px;text-decoration:none;color:inherit;padding:10px 0;border-top:1px solid var(--rule);line-height:1.3}
+.toc span{color:var(--cinnabar)}
+.toc a:hover{color:var(--cinnabar)}
+.topic{padding:16px 20px;margin-top:20px;background:#f6f0e5;border-left:3px solid var(--gold);line-height:1.48}
+.topic p{margin:6px 0 0}
+.topic .muted{margin-top:6px}
+.copy{font-family:var(--book);font-size:21px;line-height:1.48;overflow-wrap:anywhere}
+.copy p{margin:.8em 0}
+.answer{border-bottom:1px solid var(--rule);padding:0 0 .65em;color:#214e56}
+.copy blockquote{margin:1em .3em;padding-left:1em;border-left:2px solid #bca374;font-style:italic}
+.copy li,.copy p:has(>a:first-child:last-child){font-size:.92em}
+.copy ul{padding-left:1.1em}
+.source{border-top:1px solid var(--rule);font-size:14px;line-height:1.45;margin:20px 0 14px;padding-top:12px;color:#496067}
+.source p{margin:5px 0}
+label{display:block;font-weight:bold;font-size:14px;margin:12px 0 6px}
+textarea{background:#fff;border:1px solid #c4bdaf;padding:12px;border-radius:5px;width:100%;min-height:110px;resize:vertical}
+.print{display:none}
+#message{font-size:14px;color:#793c29}
+@media screen and (max-width:820px){
+.wrap{padding:0 14px}header{font-size:14px}header img{width:42px}
+header .tag{display:none}.layout{display:block;margin:10px 0 34px}
+aside{position:relative;top:0;max-height:none;padding:10px 0}aside nav{display:none}
+aside .tools{margin-top:5px}main{padding:20px}.copy{font-size:19px}
+.topic{font-size:15px;padding:12px}.tools{gap:7px;font-size:13px}
+}
+@page{size:A4;margin:15mm 17mm 16mm;@bottom-left{content:"КИМ    /    ВНУТРЕННЯЯ ВЫЧИТКА";font:8pt Arial;color:#75634c}@bottom-right{content:counter(page) "   /   " counter(pages);font:9pt Arial;color:#75634c}}
+@media print{
+*{print-color-adjust:exact}
+body{background:white;color:#1b3035;font-size:11pt}
+.wrap,main,.layout{display:block;padding:0;margin:0;border:0;box-shadow:none;background:white}
+aside,.tools,.next,textarea,label,select,.web{display:none!important}
+.print{display:block}
+header{padding:0 0 5mm}
+header strong{font-size:12pt}header span,.muted{font-size:9.5pt}
+article{break-before:page;border:0;margin:0;padding:0}
+h1{font-size:29pt;margin:6mm 0 4mm}
+h2{font-size:21pt;margin:2.5mm 0}
+h3{font-size:13.6pt;margin:3mm 0 1mm}
+h1,h2,h3,.legend{break-after:avoid}
+.toc{margin:6mm 0}
+.toc a{font-size:11.5pt;padding:2.7mm 0;break-inside:avoid}
+.tag,.legend{font-size:8pt}
+.topic{margin:2mm 0 3mm;padding:2.5mm 4mm;font-size:10pt;line-height:1.26}
+.topic p,.topic .muted{margin:1mm 0 0}.topic .muted{font-size:9pt}
+.copy{font-size:10.7pt;line-height:1.24}
+.copy p{margin:1.55mm 0;orphans:2;widows:2}
+.copy a{color:inherit;text-decoration:underline;text-decoration-color:#9cacae}
+.copy blockquote{margin:2mm 0}
+.source{font-size:8.8pt;line-height:1.28;margin:3mm 0 2mm;padding-top:2mm}
+.source p{margin:1mm 0}
+.response{break-inside:avoid;margin:3mm 0 0;font:10pt Arial;white-space:pre-wrap;overflow-wrap:anywhere}
+.response:empty{height:15mm;background:repeating-linear-gradient(transparent 0, transparent 7mm, #baafa1 7mm,#baafa1 7.2mm)}
+.source,.topic,blockquote{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img alt="" src="data:image/webp;base64,<%-embed('img/emblem-small.webp')%>"><div><strong>Святые равноапостольные Кирилл и Мефодий</strong><span>Приход на Пулковских высотах</span></div><div class="tag">Для настоятеля</div></header>
+<div class="layout">
+<aside>
+<div id="progress">Отмечено 0 из 12</div><progress value="0" max="12"></progress>
+<div class="tools"><button id="export" class="primary">Сохранить ответы</button><button id="import">Открыть ответы</button><button id="print">Печать</button><input id="file" type="file" accept=".json" hidden></div>
+<div role="status" id="message"></div>
+<nav aria-label="Материалы"><a href="#start">Содержание</a>
+<% for(const c of cards){ %><a href="#m<%=c.id%>"><span><%=c.id%></span><%=c.short%></a><% } %></nav>
+</aside>
+<main>
+<section id="start">
+<div class="legend">Первые двенадцать материалов</div>
+<h1>На рассмотрение настоятелю</h1>
+<p>Просим прочитать тексты и отметить, что стоит уточнить или изменить. В первую очередь нужны решения о приёме записок, поминовении усопших и месте встреч у креста.</p>
+<p class="web">У каждого текста есть вопрос и поле для замечаний. Перед закрытием нажмите «Сохранить ответы». Чтобы продолжить, откройте этот HTML и выберите сохранённый файл JSON. Для бумажной копии нажмите «Печать».</p>
+<p class="print">После каждого текста есть место для замечаний. Если вопрос нужно обсудить отдельно, укажите, с кем его лучше согласовать.</p>
+<p class="muted">Черновики · <%=version%><br>Не записывайте здесь личные обращения и сведения об исповеди. Пометки остаются у читателя. Подпись и разрешение на публикацию оформляются отдельно.</p>
+<ol class="toc"><% for(const c of cards){ %><li><a href="#m<%=c.id%>"><span><%=c.id%></span><%=c.title%></a></li><% } %></ol>
+</section>
+<% for(const [i,c] of cards.entries()){ %>
+<article id="m<%=c.id%>" data-key="<%=c.digest%>">
+<div class="legend">Черновик <%=c.id%> / 12</div>
+<h2><%=c.title%></h2>
+<div class="topic"><div class="legend">Вопрос настоятелю</div><p><%=c.question%></p><% if(c.note){ %><p class="muted"><%=c.note%></p><% } %></div>
+<div class="copy"><p class="answer"><%=c.answer%></p><%-c.body%></div>
+<div class="source"><div class="legend">Основание для сверки</div><p><%=c.record.basis%></p><p><%=c.record.question%></p></div>
+<label for="s<%=c.id%>">Результат чтения</label>
+<select id="s<%=c.id%>"><option>Не рассмотрено</option><option>Без замечаний</option><option>Нужна правка</option><option>Обсудить лично</option></select>
+<label for="n<%=c.id%>">Замечания к тексту №<%=c.id%></label>
+<textarea autocomplete="off" maxlength="4000" id="n<%=c.id%>" placeholder="Какие слова заменить или что уточнить в приходе?"></textarea>
+<div class="print legend">Замечания к тексту №<%=c.id%></div>
+<div class="response print"></div>
+<div class="next"><a href="#start">К содержанию</a><button type="button" class="save">Сохранить ответы</button><% if(cards[i+1]){ %><a href="#m<%=cards[i+1].id%>">Далее · <%=cards[i+1].id%> →</a><% } %></div>
+</article>
+<% } %>
+</main></div></div>
+<script>
+const find=s=>document.querySelector(s)
+const cards=Array.from(document.querySelectorAll('article'))
+const notice=text=>find('#message').textContent=text
+let dirty=false
+function refresh(){
+ let count=0
+ for(const el of cards){
+  const select=el.querySelector('select'),note=el.querySelector('textarea').value
+  const link=find('aside a[href="#'+el.id+'"]')
+  const done=select.selectedIndex>0
+  if(done)count++
+  link.classList.toggle('done',done)
+  link.classList.toggle('revise',select.selectedIndex>1)
+  el.querySelector('.response').textContent=[done?select.value:'',note].filter(Boolean).join('\n')
+ }
+ find('#progress').textContent='Отмечено '+count+' из 12'
+ find('progress').value=count
+}
+function mark(){dirty=true;notice('Изменения пока в этой вкладке.');refresh()}
+function collect(){
+ return cards.map(el=>({id:el.id,revision:el.dataset.key,result:el.querySelector('select').value,note:el.querySelector('textarea').value}))
+}
+function save(){
+ const a=document.createElement('a')
+ const blob=new Blob([JSON.stringify({format:'KiM-12/v1',items:collect()},null,2)],{type:'application/json'})
+ a.href=URL.createObjectURL(blob)
+ a.download='KiM-12-answers.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ dirty=false
+ notice('Сохраните файл KiM-12-answers.json на устройстве.')
+}
+find('#export').onclick=save
+for(const button of document.querySelectorAll('.save'))button.onclick=save
+find('#print').onclick=()=>window.print()
+find('#import').onclick=()=>find('#file').click()
+find('#file').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ try{
+  if(file.size>400000)throw Error()
+  const data=JSON.parse(await file.text())
+  if(data.format!=='KiM-12/v1'||data.items?.length!==cards.length)throw Error()
+  const current=collect()
+  for(const [i,row] of data.items.entries()){
+   const options=cards[i].querySelector('select').options
+   if(row.id!==current[i].id||row.revision!==current[i].revision||typeof row.note!=='string'||row.note.length>4000||
+      !Array.from(options).some(o=>o.value===row.result))throw Error()
+  }
+  if(dirty&&!confirm('Заменить текущие пометки ответами из файла?'))return
+  data.items.forEach((row,i)=>{
+   cards[i].querySelector('select').value=row.result
+   cards[i].querySelector('textarea').value=row.note
+  })
+  dirty=false
+  refresh()
+  notice('Открыты пометки ко всем 12 текстам.')
+ }catch{notice('Файл не подходит к этой редакции. Текущие пометки сохранены во вкладке.')}
+ finally{e.target.value=''}
+}
+document.addEventListener('input',e=>{if(e.target.matches('select,textarea'))mark()})
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=true}})
+function highlight(){
+ for(const a of document.querySelectorAll('aside a')){
+  if(a.hash===(location.hash||'#start'))a.setAttribute('aria-current','location')
+  else a.removeAttribute('aria-current')
+ }
+}
+window.addEventListener('hashchange',highlight)
+highlight()
+refresh()
+</script>
+</body></html>

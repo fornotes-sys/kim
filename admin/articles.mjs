@@ -2,7 +2,7 @@ import {sourceReview} from './source-review.mjs'
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {library,groups} from './library.mjs'
+import {library,groups,editorialIssues,guarded,needsChecks,bookIds,rules,fullRules} from './library.mjs'
 import {topicsFor,publicPath} from './topics.mjs'
 import {seasonPlan} from './seasons.mjs'
 import {validDay,drafts,moscow,readings,dayDraft,preparation} from './readings.mjs'
@@ -13,10 +13,7 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
-const rules=['rule-short','rule-morning','rule-evening','rule-thanks']
-const fullRules=['full-morning','full-evening','full-communion','full-thanks']
 const bodyLimit=id=>fullRules.includes(id)?40000:30000
-const bookIds=['prayerbook',...rules,...fullRules]
 const batch=id=>fullRules.includes(id)?'full':rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
@@ -34,13 +31,23 @@ function pilot(){
   return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:text.slice(lead.length).trim(),author:'',answer,seo:hint?.seo||title}]
  })
 }
+const bookPath='/molitvy/domashniy-molitvoslov/'
+function readDoc(json){
+ const doc=JSON.parse(json)
+ // Older imports used the prayer catalogue URL. Preserve stored revisions.
+ if(doc.id==='prayerbook'&&doc.path==='/molitvy/')doc.path=bookPath
+ return doc
+}
+function resetChecks(doc){
+ return {...doc,sourceBy:'',rightsBy:'',linksOK:false,permit:null,reviewer:'',checked:null}
+}
 function prayerbook(){
  return bookIds.flatMap(id=>{
   const file=join(folder,'pilot',id+'.md')
   if(!existsSync(file))return []
   const [heading,answer,...parts]=readFileSync(file,'utf8').trim().split(/\r?\n\r?\n/)
   const title=heading.slice(3)
-  return [{id,title,answer,body:parts.join('\n\n'),path:id==='prayerbook'?'/molitvy/':'/molitvy/'+id+'/',type:'Молитвослов',next:id==='prayerbook'?'55':'prayerbook',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
+  return [{id,title,answer,body:parts.join('\n\n'),path:id==='prayerbook'?bookPath:'/molitvy/'+id+'/',type:'Молитвослов',next:id==='prayerbook'?'55':'prayerbook',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
  })
 }
 function preview(doc,list){
@@ -65,8 +72,8 @@ export function articles(db,check){
  const cyclesFile=join(folder,'pilot','cycles.json')
  const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
  const sources=[...pilot(),...prayerbook(),...drafts()]
- const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
- const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
+ const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...readDoc(row.doc),rev:row.rev,stage:row.stage}))
+ const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:readDoc(v.doc)}))
  function add(doc,rev,stage,actor,comment=''){
   db.prepare('INSERT INTO article_versions VALUES(?,?,?,?,?,?,?)').run(doc.id,rev,stage,actor,Date.now(),JSON.stringify(doc),comment)
  }
@@ -78,7 +85,7 @@ export function articles(db,check){
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
   const day=moscow(),{fortnight,reserve}=preparation(overview,day)
   const planned=list.map(a=>({...a,...overview(a.id)}))
-  const result={library:shelf.dashboard([...planned,...missing],reserve,day),firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
+  const result={guarded,needsChecks,library:shelf.dashboard([...planned,...missing],reserve,day),firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
    fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
@@ -87,13 +94,10 @@ export function articles(db,check){
   const source=sources.find(x=>x.id===id),hint=suggestions.get(id)
   const suggestion=source&&hint?{...hint,body:source.body,answer:source.answer,
    links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
-  return {...result,suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,issues:editorialIssues(shown.doc,day),suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
- function change(b,actor,can){
+ function change(b,actor,can,primary=false){
   const op=b.op
-  if(['submit','approve','schedule','publish'].includes(op)){
-   check(typeof b.id==='string'&&!['fourth','book','rules','full'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
-  }
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
    return release.update(b,actor)
@@ -112,29 +116,54 @@ export function articles(db,check){
    for(const doc of missing)add(doc,1,'draft',actor,'Из редакционного плана')
    return ''
   }
-  check(typeof op==='string'&&Object.hasOwn(actions,op)&&typeof b.id==='string')
-  const [right,stage]=actions[op]
+  const ownerOp=op==='allow'||op==='revoke'
+  check(typeof op==='string'&&typeof b.id==='string'&&(ownerOp||Object.hasOwn(actions,op)))
+  if(ownerOp)check(primary===true&&guarded(b.id),'Решение о допуске принимает владелец сайта.')
+  const [right,stage]=ownerOp?['publishArticles','draft']:actions[op]
   check(can(right),'Нет права на это действие')
   const versions=history(b.id),v=versions[0]
   check(v&&String(v.rev)===b.rev,'Материал уже изменён. Вернитесь назад, скопируйте свои правки и откройте свежую версию.')
   let doc=v.doc
+  if(op==='allow'||op==='submit'||op==='approve'){
+   if(op!=='allow'&&guarded(doc.id))check(doc.permit,'Материал остаётся в черновиках до допуска владельца.')
+   if(needsChecks(doc.id)){
+    const missing=editorialIssues(doc,moscow())
+    check(!missing.length,'Заполните карточку. Осталось проверить — '+missing.join(', ')+'.')
+   }
+  }
   const field=(k,max,required=false)=>{
    const s=b[k]??''
    check(typeof s==='string'&&s.length<=max&&(!required||s.trim()),'Проверьте поле «'+k+'»')
    return s.trim()
   }
   let comment=field('comment',1200,op==='return')
-  if(op==='restore'){
+  if(ownerOp){
+   check(b.confirm==='yes','Подтвердите решение для этой карточки.')
+   if(op==='allow'){
+    check(['draft','editing'].includes(v.stage)&&!doc.permit,'Проверьте статус карточки.')
+    doc={...doc,permit:{by:actor,at:Date.now(),rev:v.rev}}
+    comment='Владелец допустил версию '+v.rev+' к богословской проверке.'
+   }else{
+    const {online,scheduled}=release.status(doc.id)
+    check(doc.permit||online||scheduled,'У карточки нет действующего допуска.')
+    check((online?.token||'')===(b.online||'')&&(scheduled?.token||'')===(b.scheduled||''),'Статус выпуска изменился. Обновите карточку.')
+    release.revoke(doc.id)
+    doc=resetChecks(doc)
+    comment='Владелец отозвал допуск.'+(online?' Материал снят с сайта.':'')+(scheduled?' Запланированный выпуск отменён.':'')
+   }
+  }else if(op==='restore'){
    const old=versions.find(x=>String(x.rev)===b.version)
    check(old&&old!==v)
-   doc=old.doc
+   doc=needsChecks(old.doc.id)?resetChecks(old.doc):old.doc
    comment='Восстановлена версия '+old.rev
   }else if(op==='save'){
    doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
-   if(Number(doc.id)>0){
+   if(needsChecks(doc.id)){
     const sourceNote=field('sourceNote',400),reviewDate=field('reviewDate',10)
-    check(!reviewDate||validDay(reviewDate),'Проверьте дату анализа')
-    doc={...doc,sourceNote,sourceBy:sourceNote&&b.verified==='yes'?actor:'',linksOK:b.linksOK==='yes',reviewDate}
+    const rightsNote=field('rightsNote',400),responsible=field('responsible',160)
+    check(!reviewDate||validDay(reviewDate),'Проверьте дату разбора.')
+    doc={...resetChecks(doc),sourceNote,sourceBy:sourceNote&&b.verified==='yes'?actor:'',
+     rightsNote,rightsBy:rightsNote&&b.rightsOK==='yes'?actor:'',linksOK:b.linksOK==='yes',responsible,reviewDate}
    }
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
@@ -143,6 +172,7 @@ export function articles(db,check){
   }else if(op==='submit'){
    check(['draft','editing'].includes(v.stage)&&doc.author,'Укажите автора и сохраните редакцию перед отправкой')
   }else if(op==='edit')check(v.stage==='draft')
+  if((op==='return'||op==='archive')&&guarded(doc.id))doc=resetChecks(doc)
   if(stage!=='approved')doc={...doc,reviewer:'',checked:null}
   add(doc,v.rev+1,stage,actor,comment)
   return doc.id

@@ -1,5 +1,5 @@
 const questionForm = document.querySelector('[data-q-form]');
-questionForm.addEventListener('submit', async event => {
+if(questionForm && !questionForm.hasAttribute('data-preview'))questionForm.addEventListener('submit', async event => {
   event.preventDefault();
   const button = questionForm.querySelector('[type=submit]');
   if (button.disabled) return;
@@ -14,9 +14,11 @@ questionForm.addEventListener('submit', async event => {
     });
     if (response.status === 201 && (await response.json()).received === true) {
       if (fields.toString() === new URLSearchParams(new FormData(questionForm)).toString()) questionForm.reset();
-      status.textContent = 'Вопрос передан в приход. Ответ придёт на указанную почту.';
+      status.textContent = 'Вопрос принят. Когда священник ответит, мы отправим письмо на вашу почту.';
     } else if (response.status === 400) {
-      status.textContent = 'Проверьте текст вопроса и адрес почты.';
+      status.textContent = 'Проверьте текст, почту и согласие на обработку вопроса.';
+    } else if (response.status === 503) {
+      status.textContent = 'Приём вопросов временно закрыт. Можно позвонить настоятелю.';
     } else if (response.status === 429) {
       status.textContent = 'Попробуйте ещё раз через 15 минут.';
     } else throw Error();
