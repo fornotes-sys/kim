@@ -110,17 +110,26 @@ setInterval(()=>{
   staff.record('overload','Сервер · '+Math.round(pct)+' % одного ядра за 5 минут')
  }
 },300000).unref()
-admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,recovery:mail.recovery,error:false}))
+admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
  const user=staff.login(req.body?.email??'',req.body?.password)
- if(!user)return res.status(401).render('login',{question:req.body?.question,recovery:mail.recovery,error:true})
+ if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
  staff.record('access',user.email)
  sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
- res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,/^[1-9]\d{0,14}$/.test(req.body?.question)&&staff.allowed(user).questions?'/admin/questions?open='+req.body.question+'#q-'+req.body.question:staff.home(user))
+ const allowed=staff.allowed(user)
+ let target=staff.home(user)
+ if(req.body?.section==='articles'&&allowed.articles)target='/admin/articles'
+ if(/^[1-9]\d{0,14}$/.test(req.body?.question)&&allowed.questions)target='/admin/questions?open='+req.body.question+'#q-'+req.body.question
+ res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,target)
 })
-admin.use((req,res,next)=>req.user&&staff.current(req.user)?next():res.redirect(303,req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open)?'/admin/login?question='+req.query.open:'/admin/login'))
+admin.use((req,res,next)=>{
+ if(req.user&&staff.current(req.user))return next()
+ if(req.path==='/articles'&&req.method==='GET')return res.redirect(303,'/admin/login?section=articles')
+ if(req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open))return res.redirect(303,'/admin/login?question='+req.query.open)
+ res.redirect(303,'/admin/login')
+})
 admin.get('/mailbox.js',(req,res)=>res.sendFile(join(import.meta.dirname,'mailbox.js')))
 const payments=giving({app,admin,db,get,save,decrypt,origin,check,maintenance})
 const reports=()=>{
@@ -460,4 +469,4 @@ app.use((err,req,res,next)=>{
 })
 function auto(){setTimeout(auto,local.tick()).unref()}
 auto()
-app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))
+export const server=app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))

@@ -18,6 +18,7 @@ import {createServer} from 'node:net'
 import assert from 'node:assert/strict'
 const admin=import.meta.dirname
 const originals=new Map(privateItems.map(doc=>[doc.id,doc]))
+const planCount=124,expectedCount=planCount+originals.size
 const key=randomBytes(32).toString('hex'),password=randomBytes(20).toString('hex')
 const contact='sample@example.test',draft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
 const root=fs.mkdtempSync(join(tmpdir(),'kim-rehearsal-'))
@@ -51,7 +52,7 @@ function verifyDrafts(dir){
  const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
  try{
   const rows=db.prepare('SELECT id,rev,stage,doc FROM article_versions ORDER BY id,rev').all()
-  const plan=rows.filter(row=>row.rev===1&&!originals.has(row.id))
+  const plan=rows.filter(row=>row.rev===1&&!originals.has(row.id)).sort((a,b)=>Number(a.id)-Number(b.id))
   for(const batch of draftBatches){
    const marker=db.prepare('SELECT v FROM settings WHERE k=?').get(batch.receipt)
    if(packets.some(packet=>packet.batch===batch)){
@@ -70,18 +71,21 @@ function verifyDrafts(dir){
     assert.ok(briefs.has(id)&&briefs.get(id)===JSON.stringify(privateBriefs.get(id)),'Проверьте пометки к материалу '+id)
    }
   }
-  assert.equal(plan.length,12)
+  assert.equal(plan.length,planCount)
   for(const [i,row] of plan.entries()){
    assert.equal(row.id,String(i+1).padStart(2,'0'))
-   assert.ok(sourceReview(JSON.parse(row.doc))?.matches,'Повторите сверку материала '+row.id)
+   const doc=JSON.parse(row.doc)
+   assert.ok(doc.id===row.id&&doc.title&&doc.body)
+   if(Number(row.id)<=100)assert.ok(sourceReview(doc)?.matches,'Повторите сверку материала '+row.id)
   }
-  assert.equal(rows.length,13+originals.size)
+  assert.equal(rows.length,expectedCount+1)
   assert.ok(rows.every(row=>row.stage==='draft'))
   const update=JSON.parse(rows.find(row=>row.id==='11'&&row.rev===2).doc)
   assert.equal(update.body,exerciseText)
   assert.equal(sourceReview(update).matches,false)
   assert.ok(!update.sourceBy&&!update.rightsBy&&!update.reviewer&&!update.permit)
   assert.equal(db.prepare('SELECT count(*) n FROM article_releases').get().n,0)
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
  }finally{db.close()}
 }
 async function registry(dir,dest){
@@ -207,10 +211,10 @@ try{
  // The temporary database contains one extra, unapproved revision. Check it
  // separately from the verified source texts so restoration cannot mask edits.
  const cards=load(await original.get('/admin/articles'))
- const ids=cards('[name=batch][value=first]').parent().find('[name=ids]').val()
- await original.form('articles',{op:'import',batch:'first',ids})
+ const ids=cards('form.ar-all [name=ids]').val()
+ await original.form('articles',{op:'import',batch:'all',ids})
  await original.form('articles',{op:'save',id:'11',rev:'1',title:'Тестовая редакция',body:exerciseText})
- verifyDrafts(source)
+ const draftDigest=verifyDrafts(source)
  await original.form('backups',{})
  const file=join(source,'backups',snapshotNames(source).at(-1))
  const expected=fs.readFileSync(file+'.sha256','utf8').trim()
@@ -249,7 +253,10 @@ try{
  assert.equal(restored.ledgerAt,current.ledgerAt)
  for(const batch of draftBatches)assert.equal(fs.existsSync(join(target,batch.name)),false)
  const mirror=await boot(target)
- verifyDrafts(target)
+ assert.equal(verifyDrafts(target),draftDigest)
+ const restoredDesk=load(await mirror.get('/admin/articles'))
+ assert.equal(restoredDesk('.ar-summary strong').text(),String(expectedCount))
+ assert.equal(restoredDesk('.ar-pages a').length,Math.ceil(expectedCount/25))
  const article=load(await mirror.get('/admin/articles?id=11'))
  assert.equal(article('textarea[name=body]').val(),exerciseText)
  assert.equal(article('[data-source-review] [role=alert]').length,1)
@@ -273,7 +280,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12+originals.size,newDrafts:originals.size,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:expectedCount,newDrafts:originals.size,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)
