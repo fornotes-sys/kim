@@ -269,7 +269,7 @@ admin.post('/notes/worship',(req,res)=>{
  for(const key of ['from','to'])if(req.body[key])query.set(key,req.body[key])
  res.redirect(303,'/admin/notes?'+query+(req.body.returnTo==='register'?'#all-notes':'#lists'))
 })
-const editions=series({shell,app,admin,staff,db,mail,origin,maintenance:offline})
+const editions=series({shell,app,admin,staff,db,mail,origin,maintenance:offline,workstation,transaction})
 const editorial=articles(db,check)
 // Keep the private packet outside both the public checkout and the web root.
 const canImportDrafts=batch=>!maintenance&&!get(batch.receipt).done

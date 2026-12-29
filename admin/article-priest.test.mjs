@@ -212,10 +212,32 @@ test('Статьи · священник правит и публикует за
  for(const [rev,action] of ['save','check','approve','publish'].entries()){
   await owner.post({id:'V01',rev,action,date:'2020-01-01',body:'Учебный выпуск',confirm:'yes'},303,series)
  }
- const withdraw={action:'withdraw',id:'V01',rev:4}
+ const withdraw={action:'withdraw',id:'V01',rev:4,confirm:'yes'}
  await publisher.post(withdraw,403,series)
  assert.ok((await publicPage(issue))('body').text().includes('Учебный выпуск'))
- await owner.post(withdraw,303,series)
+ await priest.post(withdraw,403,series)
+ const update={id:'V01',rev:4,date:'2020-02-01',action:'approvePublish',body:'Новый выпуск',confirm:'yes'}
+ const cardIssue=series+'?id=V01'
+ assert.equal((await priest.get(cardIssue))('[value=withdraw]').length,0)
+ await publisher.post(update,403,series)
+ await priest.post({...update,date:'2099-12-29'},400,series)
+ await priest.post({...update,confirm:''},400,series)
+ await priest.post({...update,action:'save'},303,series)
+ await priest.post(update,409,series)
+ assert.equal((await priest.get(series+'?f=правки'))('article').length,1)
+ assert.equal((await priest.get(series+'?find=v01'))('article').length,1)
+ const draftIssue=await priest.get(cardIssue)
+ assert.equal(draftIssue('[value=approvePublish]').length,1)
+ assert.equal(draftIssue('textarea').val(),'Новый выпуск')
+ assert.ok((await publicPage(issue))('body').text().includes('Учебный выпуск'))
+ assert.ok(!(await publicPage(issue))('body').text().includes('Новый выпуск'))
+ await priest.post({...update,body:'Новый выпуск с правками',rev:5},303,series)
+ assert.equal((await priest.get(series+'?f=правки'))('article').length,0)
+ assert.ok((await publicPage(issue))('body').text().includes('Новый выпуск с правками'))
+ await priest.post({...update,rev:6,action:'return'},303,series)
+ assert.ok((await publicPage(issue))('body').text().includes('Новый выпуск с правками'))
+ await priest.post({...withdraw,rev:7},403,series)
+ await owner.post({...withdraw,rev:7},303,series)
  assert.equal((await call(issue)).status,404)
 })
 

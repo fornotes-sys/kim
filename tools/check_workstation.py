@@ -111,6 +111,39 @@ def browser(home, browser, step):
         w.click('.preview-links a[href="/admin/articles"]')
         assert w.locator(".ar-tabs a b").first.text_content() == "200"
         widths()
+        w.click('a[href="/admin/articles/series"]')
+        assert w.locator("article").count() == 52
+        assert "с текстом 52" in w.locator("main").inner_text()
+        widths()
+        w.fill("[name=find]", "V05")
+        w.click("form.series-filters button")
+        w.wait_for_load_state("networkidle")
+        assert w.locator("article").count() == 1
+        w.click('article a[href="?id=V05"]')
+        widths()
+        field = w.locator(".series-editor textarea")
+        note = "Правка перед проверкой выпуска."
+        if step == 0:
+            assert len(field.input_value().split()) > 240
+            assert w.request.get(url + "/materials/?edition=V05").status == 404
+            field.fill(field.input_value() + "\n\n" + note)
+            w.fill(".series-editor [name=date]", "2020-01-02")
+            w.click(".series-editor [value=save]")
+            w.wait_for_load_state("networkidle")
+        if step == 1:
+            w.check(".series-editor [name=confirm]")
+            w.click(".series-editor [value=approvePublish]")
+            w.wait_for_load_state("networkidle")
+            field.fill("Правки, которые ждут согласования.")
+            w.click(".series-editor [value=save]")
+            w.wait_for_load_state("networkidle")
+        if step == 0:
+            assert note in field.input_value()
+        else:
+            assert "ждут согласования" in field.input_value()
+            goto("/materials/?edition=V05")
+            assert note in w.locator("article").inner_text()
+            assert "ждут согласования" not in w.locator("article").inner_text()
         goto("/admin/articles?id=101")
         widths()
         form = w.locator("form.ar-review")

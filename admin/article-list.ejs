@@ -20,8 +20,9 @@
 <button name="op" value="import">Добавить все статьи · <%=allDrafts.length%></button>
 </form><% } %>
 </div></details><% } %>
-<% if(!locals.viewingOnly){ %><details class="ar-extra"><summary>План и календарь</summary>
-<p><a href="/admin/articles/series">Календарь шести серий · 90 дней</a></p>
+<% if(!locals.viewingOnly){ %>
+<p><a href="/admin/articles/series">Календарь выпусков · 52 выпуска на 90 дней</a></p>
+<details class="ar-extra"><summary>План и календарь</summary>
 <details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
 <p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>
 <% for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>

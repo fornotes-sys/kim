@@ -1,25 +1,33 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Календарь редакции · КиМ</title><link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"></head>
-<body class="studio series-page"><%- include("rail") %><main><a href="/admin/articles">← Материалы</a>　<a href="/admin/articles/series">Все серии</a>
-<% if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles') %>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Календарь редакции · КиМ</title><link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="studio series-page"><%- include("rail") %><main><a href="/admin/articles">← Материалы</a>　<a href="/admin/articles/series">Календарь выпусков</a>
+<% if(workstation){ %><p class="series-local">Редакция на этом компьютере. Выпущенные здесь тексты видны только на нём. Сайт на Render не изменится.</p><% } %>
+<% if(card){const r=card,{edit,review,combined,publish,media,withdraw}=rights,current=published(r),due=r.date<=today %>
 <p><%=r.id%> · <%=r.series%> · <%=r.format%></p><h1><%=r.title%></h1>
 <details><summary>Задача и проверка выпуска</summary>
 <p><%=r.need%>. <%=r.context%>. <%=r.alternative%>.</p>
 <p>Чтение — <%=r.duration?'около '+r.duration+' мин':'нет текста'%>. Следующий шаг — <%=r.link%>.</p>
 <p>Текст проверил — <%=r.checkedBy||'пока не назначен'%> · <%=r.checkedAt||'дата не указана'%>.</p></details>
-<p><%=r.brief%> <%=r.reading%></p><details><summary>Шаблон рубрики</summary><p><%=styles[r.id[0]]%></p></details>
+<p><%=r.brief%> <%=r.reading%></p>
+<%if(r.sources.length){%><details><summary>Источники для сверки · <%=r.sources.length%></summary>
+<ol><%for(const url of r.sources){%><li><a href="<%=url%>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><%=decodeURI(url)%></a></li><%}%></ol></details><%}%><details><summary>Шаблон рубрики</summary><p><%=styles[r.id[0]]%></p></details>
 <p>Связанный материал · <a href="?id=<%=r.link.split(' ')[0]%>"><%=r.link%></a> · <%=r.condition%>. При переносе сверьте даты и доступность вручную.</p>
 <% function hidden(){ %><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>"><% } %>
 <% if(r.body.trim()){ %><p><a href="/admin/articles/series/preview/<%=r.id%>">Прочитать и распечатать для проверки</a></p><% } %>
-<% if(published(r)){ %><a href="/materials/?edition=<%=r.id%>">Выпуск на сайте</a>
-<% if(can('withdrawArticles')){ %><form method="post"><%hidden()%><button name="action" value="withdraw">Снять с сайта для правок</button></form><% } %>
-<% }else{ %>
-<% if(can('publishArticles')&&r.textReady){ %><details><summary>Выпуск текста</summary>
-<form method="post"><%hidden()%><label><input required type="checkbox" value="yes" name="confirm"> Проверены даты, источники и ссылки. Разрешаю опубликовать текст без аудио.</label>
-<button name="action" value="publish">Опубликовать на сайте</button><p>Доступно с плановой даты по Москве.</p></form></details><% } %>
-<form method="post"><%hidden()%>
-<label>Плановая дата по Москве <input type="date" name="date" required value="<%=r.date%>" <%=edit?'':'disabled'%>></label>
+<% if(r.online!=null){ %>
+<p class="series-notice"><a href="/materials/?edition=<%=r.id%>">Открыть опубликованный выпуск</a>
+<%=current?'Эта версия уже опубликована.':'Для читателей пока доступна прежняя версия.'%> Правки останутся в редакции до нового выпуска.</p>
+<% } %>
+<% function confirm(){ %><label class="series-confirm"><input required type="checkbox" value="yes" name="confirm"> Проверены даты, источники и ссылки. Разрешаю выпустить текст<%=r.minutes?' без аудио':''%>.</label><% } %>
+<form method="post" class="series-editor"><%hidden()%>
+<label>Плановая дата по Москве <input type="date" name="date" required min="1901-01-01" max="2099-12-31" value="<%=r.date%>" <%=edit?'':'disabled'%>></label>
 <label>Текст · версия <%=r.rev+1%><textarea name="body" rows="18" maxlength="30000" <%=edit?'':'readonly'%>><%=r.body%></textarea></label>
-<%if(edit){%><button name="action" value="save">Сохранить</button> Изменения текста или даты сбросят проверки.<%}%></form>
+<%if(edit){%><button name="action" value="save" formnovalidate>Сохранить правки</button> Изменения текста или даты сбросят проверки.<%}%>
+<%if(!current&&combined&&due&&(r.id!=='L02'||r.image)){%><%confirm()%>
+<button name="action" value="approvePublish"><%=r.online!=null?'Согласовать и обновить выпуск':'Согласовать и опубликовать'%></button>
+<%}%></form>
+<%if(!due){%><p>Публикация доступна с <%=r.date.split('-').reverse().join('.')%> по Москве. В этот день потребуется подтверждение.</p><%}%>
+<%if(!current&&!combined&&publish&&r.textReady&&due){%><form method="post"><%hidden()%><%confirm()%>
+<button name="action" value="publish">Опубликовать согласованную версию</button></form><%}%>
 <h2><%=r.todo.length?'Осталось проверить · '+r.todo.join(', '):'Готово к передаче в редакцию'%></h2>
 <p><%if(r.textReady){%>Текст готов к передаче. <%}%>По плану проверяют · <%=r.reviewers%></p>
 <p>Текст · <%=r.checked?'проверен':r.body?'черновик':'нет текста'%>　Согласовал · <%=r.reviewer||'ожидается проверка'%></p>
@@ -27,18 +35,39 @@
 <%if(edit&&r.body.trim()&&!r.checked){%><button name="action" value="check">Текст проверен</button><%}%>
 <%if(review&&r.checked){if(!r.reviewer){%><button name="action" value="approve">Подтвердить согласование священником</button><%}%>
 <button name="action" value="return">Вернуть в работу</button><%}%>
-<%if(edit&&r.id==='L02'){%><button name="action" value="image"><%=r.image?'Снять отметку о ракурсе':'Ракурс и подпись проверены'%></button><%}%></form>
+<%if(media&&r.id==='L02'){%><button name="action" value="image"><%=r.image?'Снять отметку о ракурсе':'Ракурс и подпись проверены'%></button><%}%></form>
 <%if(r.minutes){%><p>Запись · <%=r.minutes%> мин · <%=r.audio||'ожидается'%></p>
-<%if(edit&&r.reviewer){%><form method="post"><%hidden()%><label>Имя проверенного файла (очистите для отмены отметки) <input name="audio" maxlength="200" value="<%=r.audio%>"></label><button name="action" value="audio">Сохранить отметку</button></form><%}%><%}%>
-<% } %><%}else{const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!q.f||(q.f==='текст готов'?r.textReady:q.f==='готово'?!r.todo.length:r.todo.includes(q.f))))%>
-<h1>Календарь редакции</h1>
+<%if(media&&r.reviewer){%><form method="post"><%hidden()%><label>Имя проверенного файла (очистите для отмены отметки) <input name="audio" maxlength="200" value="<%=r.audio%>"></label><button name="action" value="audio">Сохранить отметку</button></form><%}%><%}%>
+<% if(r.online!=null&&withdraw){ %><details><summary>Снять выпуск с сайта</summary>
+<form method="post"><%hidden()%><label><input required type="checkbox" value="yes" name="confirm"> Страница перестанет открываться по прежней ссылке. Подтверждаю снятие.</label>
+<button name="action" value="withdraw">Снять с сайта</button></form></details><% } %>
+<%}else{
+ const phases=[
+  ['ожидает','На согласовании',r=>r.body.trim()&&!r.reviewer],
+  ['согласовано','Согласовано',r=>r.reviewer],
+  ['опубликовано','Опубликовано',r=>r.online!=null],
+  ['правки','Правки после выпуска',r=>r.online!=null&&!published(r)],
+  ['пусто','Без текста',r=>!r.body.trim()],
+  ['текст','Проверить текст',r=>!r.checked],
+  ['согласование','Нужно согласование',r=>!r.reviewer],
+  ['запись','Нужна запись',r=>r.minutes&&!r.audio],
+  ['ракурс и подпись','Ракурс и подпись',r=>r.id==='L02'&&!r.image],
+  ['текст готов','Текст готов',r=>r.textReady],
+  ['готово','Все проверки пройдены',r=>!r.todo.length]]
+ const filter=phases.find(([key])=>key===q.f)?.[2]
+ const search=typeof q.find==='string'?q.find.trim().slice(0,120):''
+ const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!filter||filter(r))&&(r.id+' '+r.title+' '+r.series).toLowerCase().includes(search.toLowerCase()))
+%>
+<h1>Календарь выпусков</h1>
+<p>Шесть серий на 90 дней. Они считаются отдельно от статей.</p>
 <details><summary>Отзывы взрослых за 28 и 90 дней</summary>
 <p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>
 <% if(!feedback.length){ %><p>Отзывов пока нет.</p><% } %>
 <% for(const f of feedback){ %><p><%=rows.find(r=>r.id[0]===f.kind)?.series%> · <%=({useful:'Пригодилось',continue:'Хочу продолжение',difficult:'Было неудобно'})[f.answer]%> · <%=f.n28%> за 28 дней, <%=f.n90%> за 90</p><% } %></details>
-<p>Всего <%=rows.length%> · с текстом <%=rows.filter(r=>r.body.trim()).length%> · согласовано <%=rows.filter(r=>r.reviewer).length%> · записано <%=rows.filter(r=>r.audio).length%> из <%=rows.filter(r=>r.minutes).length%></p>
-<form><select name="s" aria-label="Серия"><option value="">Все серии</option><%for(const k of Object.keys(styles)){%><option value="<%=k%>" <%=q.s===k?'selected':''%>><%=rows.find(r=>r.id[0]===k).series%></option><%}%></select>
-<select name="f" aria-label="Что осталось"><option value="">Все этапы</option><%for(const f of ['текст','согласование','запись','ракурс и подпись','текст готов','готово']){%><option <%=q.f===f?'selected':''%>><%=f%></option><%}%></select><button>Показать</button></form>
+<p>Всего <%=rows.length%> · с текстом <%=rows.filter(r=>r.body.trim()).length%> · согласовано <%=rows.filter(r=>r.reviewer).length%> · опубликовано <%=rows.filter(r=>r.online!=null).length%> · записано <%=rows.filter(r=>r.audio).length%> из <%=rows.filter(r=>r.minutes).length%></p>
+<form class="series-filters"><input type="search" name="find" aria-label="Заголовок или номер" placeholder="Заголовок или номер" maxlength="120" value="<%=search%>"><select name="s" aria-label="Серия"><option value="">Все серии</option><%for(const k of Object.keys(styles)){%><option value="<%=k%>" <%=q.s===k?'selected':''%>><%=rows.find(r=>r.id[0]===k).series%></option><%}%></select>
+<select name="f" aria-label="Что осталось"><option value="">Все этапы</option><%for(const [key,label] of phases){%><option value="<%=key%>" <%=q.f===key?'selected':''%>><%=label%></option><%}%></select><button>Показать</button> <a href="/admin/articles/series">Сбросить</a></form>
 <p>В выборке <%=visible.length%> · план аудио <%=visible.reduce((a,r)=>a+r.minutes,0)%> мин</p>
-<%for(const r of visible){%><article><time><%=r.date.split('-').reverse().join('.')%></time><div><small><%=r.series%> · <%=r.id%></small><br><a href="?id=<%=r.id%>"><%=r.title%></a></div><small><%=r.todo.length?'Ждём · '+r.todo.join(', '):'Готово'%></small></article><%}%>
-<%}%><footer>Внутренний план. Отметки ставятся вручную. Файлы не загружаются. Публикация выполняется отдельно.</footer></main></body></html>
+<%for(const r of visible){%><article><time><%=r.date.split('-').reverse().join('.')%></time><div><small><%=r.series%> · <%=r.id%></small><br><a href="?id=<%=r.id%>"><%=r.title%></a></div><small><b><%=published(r)?'Опубликовано':r.online!=null?'Правки после выпуска':!r.body.trim()?'Без текста':r.reviewer?'Согласовано':'На согласовании'%></b>
+<%if(r.minutes&&!r.audio){%><br>Нужна запись · <%=r.minutes%> мин<%}%></small></article><%}%>
+<%}%><footer>Внутренний план. Отметки ставятся вручную. Здесь можно отметить готовность аудио. Сам файл не загружается. Автоматической публикации нет.</footer></main></body></html>
