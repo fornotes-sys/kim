@@ -2,7 +2,7 @@
 <section class="box"><h2>Индексация портала</h2>
 <p><strong><%=indexing.maintenance?'Обслуживание · индексация закрыта':indexing.configured?'Разрешена':'Закрыта'%></strong> · <%=indexing.origin%></p>
 <p>Настройка действует на весь портал. Черновики, поиск и личные страницы остаются закрытыми. Запрет индексации не заменяет пароль для стенда.</p>
-<% if(locals.durable){ %><p>На Render индексация заблокирована. Публикация статьи не меняет этот запрет.</p>
+<% if(locals.durable){ %><p><%=locals.workstation?'На этом компьютере':'На Render'%> индексация заблокирована. Публикация статьи не меняет этот запрет.</p>
 <% }else if(indexing.configured||indexing.https&&!indexing.maintenance){ %>
 <form method="post" action="/admin/visibility/indexing"><input type="hidden" name="csrf" value="<%=csrf%>">
 <% if(indexing.configured){ %><button name="mode" value="closed">Закрыть индексацию</button>

@@ -118,11 +118,11 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <div class="ar-decision">
 <h2>Согласование</h2>
 <% if(issues.length){ %><p>Заполните данные для публикации выше. Осталось проверить — <%=issues.join(', ')%>.</p><% } %>
-<p>Статья с вашими правками сразу появится на сайте. Снять её сможет только администратор.</p>
+<p><%=locals.workstation?'После согласования статья появится только на этом компьютере. На Render она не отправится.':'Статья с вашими правками сразу появится на сайте.'%> Снять её сможет только администратор.</p>
 <input type="hidden" name="online" value="<%=online?.token||''%>">
 <label>Подпись на сайте<input name="reviewer" required maxlength="120" placeholder="Имя и сан"></label>
 <p role="alert" hidden></p>
-<button name="op" value="approvePublish">Согласовать и выложить на сайт</button>
+<button name="op" value="approvePublish"><%=locals.workstation?'Согласовать и открыть на местном сайте':'Согласовать и выложить на сайт'%></button>
 </div><% } %>
 </form><% } %>
 <% if(!locals.viewingOnly){ %><%- include('release',{latest}) %><% } %>

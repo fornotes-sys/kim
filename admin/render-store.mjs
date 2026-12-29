@@ -17,7 +17,7 @@ function checkTables(db,required){
 // fill gaps in a previously accepted database. A fresh disk has no receipt.
 export function inspectStore(home,key){
  const file=join(home,'kim.sqlite'),ledger=join(home,'subscriptions.sqlite')
- const sealed=existsSync(stamp(home))
+ let sealed=existsSync(stamp(home))
  if(!existsSync(file)){
   requireState(!sealed&&!existsSync(ledger)&&!existsSync(join(home,'backups')))
   return {initialized:false,fresh:true}
@@ -29,6 +29,9 @@ export function inspectStore(home,key){
   requireState(db.prepare('PRAGMA quick_check').get().quick_check==='ok')
   const row=db.prepare('SELECT v FROM settings WHERE k=?')
   const get=k=>JSON.parse(row.get(k)?.v||'{}')
+  // A verified portable recovery set contains SQLite files, not dotfiles.
+  // Never downgrade a restored installation to a first-run import.
+  sealed=sealed||get('editorial-ready-v1').done===true
   requireState(!get('seo').approvedOrigin)
   const proof=get('render-key-v1').data
   if(proof)requireState(decryptStored(key,proof)==='kim-persistent-v1')
@@ -53,5 +56,11 @@ export function inspectStore(home,key){
 }
 
 export function markReady(home){
- writeFileSync(stamp(home),'v1\n',{flag:'wx',mode:0o600})
+ const file=join(home,'kim.sqlite')
+ requireState(existsSync(file)&&lstatSync(file).isFile())
+ const db=new DatabaseSync(file)
+ try{
+  db.prepare('INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)').run('editorial-ready-v1',JSON.stringify({done:true}))
+ }finally{db.close()}
+ if(!existsSync(stamp(home)))writeFileSync(stamp(home),'v1\n',{flag:'wx',mode:0o600})
 }

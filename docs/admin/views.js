@@ -1072,7 +1072,9 @@ function encode_char(c) {
     ;  }else{
     ; __append("<a target=\"_blank\" rel=\"noopener\" href=\"")
     ; __append(escapeFn(content?'/'+s+'.html':'/'))
-    ; __append("\">Открыть сайт</a>")
+    ; __append("\">")
+    ; __append(escapeFn(locals.workstation?'Сайт на этом компьютере':'Открыть сайт'))
+    ; __append("</a>")
     ;  }
     ; __append("</header>\n<div class=\"line\"><h1>")
     ; __append(escapeFn(editing?(s==='build'?(edit?'Редактирование этапа':'Новый этап'):s==='merch'?(edit?'Редактирование товара':'Новый товар'):isAlbum?(r.kind==='album'?'Редактирование альбома':'Новый фотоальбом'):(edit?'Редактирование фото':'Новая фотография')):s==='notes'?'Записки и поминовения':s==="routes"?"Связь":names[s]))
@@ -1279,6 +1281,10 @@ function encode_char(c) {
     ; __append("</dd></div>\n<div><dt>Сколько ещё поместится</dt><dd>")
     ; __append(escapeFn(storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')))
     ; __append("</dd></div>\n</dl>\n<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>\n")
+    ;  if(locals.workstation){
+    ; __append("<p>Для полной копии закройте редакцию и запустите <b>Backup-KiM.cmd</b>. Сохраните файл ключа отдельно.</p>")
+    ;  }
+    ; __append("\n")
     ;  if(locals.durable){
     ; __append("<p>Сервер сохраняет 24 последние проверенные почасовые копии. Ручные копии остаются на том же диске. Для защиты от потери диска храните резервный комплект отдельно.</p>")
     ;  }
@@ -2278,9 +2284,13 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ; __append(escapeFn(issues.join(', ')))
     ; __append(".</p>")
     ;  }
-    ; __append("\n<p>Статья с вашими правками сразу появится на сайте. Снять её сможет только администратор.</p>\n<input type=\"hidden\" name=\"online\" value=\"")
+    ; __append("\n<p>")
+    ; __append(escapeFn(locals.workstation?'После согласования статья появится только на этом компьютере. На Render она не отправится.':'Статья с вашими правками сразу появится на сайте.'))
+    ; __append(" Снять её сможет только администратор.</p>\n<input type=\"hidden\" name=\"online\" value=\"")
     ; __append(escapeFn(online?.token||''))
-    ; __append("\">\n<label>Подпись на сайте<input name=\"reviewer\" required maxlength=\"120\" placeholder=\"Имя и сан\"></label>\n<p role=\"alert\" hidden></p>\n<button name=\"op\" value=\"approvePublish\">Согласовать и выложить на сайт</button>\n</div>")
+    ; __append("\">\n<label>Подпись на сайте<input name=\"reviewer\" required maxlength=\"120\" placeholder=\"Имя и сан\"></label>\n<p role=\"alert\" hidden></p>\n<button name=\"op\" value=\"approvePublish\">")
+    ; __append(escapeFn(locals.workstation?'Согласовать и открыть на местном сайте':'Согласовать и выложить на сайт'))
+    ; __append("</button>\n</div>")
     ;  }
     ; __append("\n</form>")
     ;  }
@@ -4434,7 +4444,9 @@ function encode_char(c) {
     ; __append(escapeFn(indexing.origin))
     ; __append("</p>\n<p>Настройка действует на весь портал. Черновики, поиск и личные страницы остаются закрытыми. Запрет индексации не заменяет пароль для стенда.</p>\n")
     ;  if(locals.durable){
-    ; __append("<p>На Render индексация заблокирована. Публикация статьи не меняет этот запрет.</p>\n")
+    ; __append("<p>")
+    ; __append(escapeFn(locals.workstation?'На этом компьютере':'На Render'))
+    ; __append(" индексация заблокирована. Публикация статьи не меняет этот запрет.</p>\n")
     ;  }else if(indexing.configured||indexing.https&&!indexing.maintenance){
     ; __append("\n<form method=\"post\" action=\"/admin/visibility/indexing\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
@@ -5092,7 +5104,9 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ;  if(locals.fullPreview){
     ; __append("Закрытый просмотр")
     ;  }else{
-    ; __append("<a href=\"/\">Открыть сайт　↗</a>")
+    ; __append("<a href=\"/\">")
+    ; __append(escapeFn(locals.workstation?'Сайт на этом компьютере':'Открыть сайт'))
+    ; __append("　↗</a>")
     ;  }
     ; __append("</em></header>\n<article><h1>Сегодня</h1><span>")
     ; __append(escapeFn(date[0].toUpperCase()+date.slice(1)))
