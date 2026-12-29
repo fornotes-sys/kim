@@ -120,6 +120,7 @@ admin.use((req,res,next)=>{
 admin.use('/visibility',express.urlencoded({extended:false,limit:'512kb'}))
 admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
+for(const asset of ['studio.css','home.css','studio.js'])admin.get('/'+asset,(req,res)=>res.sendFile(join(import.meta.dirname,asset)))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
@@ -187,10 +188,33 @@ app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencod
 })
 const desk=questionDesk({alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction})
 const services=worship(db,mail,check)
+function shell(user){
+ const names=staff.allowed(user)
+ if(user.primary)names.mailbox='Почта'
+ return {names,primary:user.primary,account:user.email,csrf:user.csrf,
+  printAllowed:staff.writable(user,'notes','worship'),unreadCount:names.questions?desk.count():0}
+}
+admin.get('/today',dashboard)
+admin.post('/today',(req,res)=>req.body?.csrf===req.user.csrf?dashboard(req,res):res.sendStatus(403))
+function dashboard(req,res){
+ const input=req.method==='POST'?req.body:{day:req.query.day,filter:req.query.filter,page:req.query.page}
+ const ctx=shell(req.user),day=input.day??today()
+ const service=ctx.printAllowed?services.view(day):null
+ const pending=service?.groups.filter(g=>!g.done)||[]
+ const counts=['health','repose'].map(kind=>pending.filter(g=>g.kind===kind).reduce((n,g)=>n+g.names.length,0))
+ const links=[]
+ if(ctx.primary){
+  for(const item of connections.view())links.push({title:item.kind==='smtp'?'Исходящая почта':'Входящая почта',ok:item.connected&&!(item.kind==='imap'&&desk.mailState().startsWith('Ошибка')),warning:item.connected?'Ошибка проверки':'Настроить →',url:'/admin/mailbox#'+item.kind})
+  const bot=alerts.view()
+  links.push({title:'MAX',ok:bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.failed,url:'/admin/routes#max',warning:bot.failed?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
+ }
+ res.render('today',{...ctx,section:'today',day,now:today(),counts,links,
+  inbox:ctx.names.questions?desk.overview(input):null})
+}
 admin.get('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
  const {day=today(),from,to}=req.query
- res.render('worship',{...services.view(day,from,to),notice:req.user.notice,csrf:req.user.csrf})
+ res.render('worship',{...shell(req.user),section:'notes/worship',...services.view(day,from,to),notice:req.user.notice,csrf:req.user.csrf})
  delete req.user.notice
 })
 admin.post('/notes/worship',(req,res)=>{
@@ -200,7 +224,7 @@ admin.post('/notes/worship',(req,res)=>{
  req.user.notice=message
  res.redirect(303,'/admin/notes/worship?day='+req.body.day)
 })
-const editions=series({app,admin,staff,db,mail,origin,maintenance})
+const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
 visitRoutes(admin,get,save,check)
 admin.get('/articles/pilot/:id',(req,res)=>{
@@ -280,7 +304,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{...shell(req.user),goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}

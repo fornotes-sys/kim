@@ -30,6 +30,33 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
  }
  connections.onChange(reload)
  reload()
+ // Cache only the work flag, never correspondence. A reply increments rev.
+ const progress=new Map()
+ const one=db.prepare('SELECT * FROM questions WHERE id=?')
+ function overview({filter,term,page}){
+  const search=typeof term==='string'?term.trim().slice(0,80).toLowerCase():''
+  const offset=Math.max(0,Math.trunc(Number(page)||0))*12
+  const rows=[]
+  let work=0,total=0
+  for(const record of db.prepare('SELECT id,rev,seen FROM questions ORDER BY activity DESC,id DESC').iterate()){
+   const cached=progress.get(record.id)
+   let q
+   if(cached?.rev!==record.rev){
+    q=unpack(one.get(record.id))
+    progress.set(q.id,{rev:q.rev,active:q.status==='В работе'})
+   }
+   const active=progress.get(record.id).active
+   if(active)work++
+   if(filter==='work'&&!active||filter==='new'&&record.seen)continue
+   if(!search&&(total<offset||rows.length===12)){total++;continue}
+   q??=unpack(one.get(record.id))
+   const last=q.replies?.at(-1),letter=last?.state==='incoming'
+   const subject=letter?last.body:q.question
+   if(search&&![q.question,subject,q.topic].join(' ').toLowerCase().includes(search))continue
+   if(total++>=offset&&rows.length<12)rows.push({id:q.id,seen:q.seen,subject,letter,activity:q.activity})
+  }
+  return {rows,work,total,search,filter,page:offset/12}
+ }
  function view(query){
   const unread=query.unread==='1'
   const before=Number(query.before),stamp=Number(query.stamp)
@@ -120,7 +147,7 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   res.redirect(303,'/admin/questions?open='+q.id+'#q-'+q.id)
  })
  return {
-  view,
+  view,overview,mailState:()=>mailbox.status.state,
   count:()=>db.prepare('SELECT count(*) AS n FROM questions WHERE seen=0').get().n,
   published:()=>db.prepare('SELECT * FROM questions WHERE live=1 ORDER BY id DESC').all().map(unpack)
    .filter(q=>q.visibility==='public'&&q.draft?.stage==='published'&&q.draft.reviewer)

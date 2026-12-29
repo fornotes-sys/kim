@@ -1,5 +1,5 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Календарь редакции · КиМ</title><link rel="stylesheet" href="/admin/series.css"></head>
-<body><a href="/admin/articles">← Материалы</a>　<a href="/admin/articles/series">Все серии</a>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Календарь редакции · КиМ</title><link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="studio series-page"><%- include("rail") %><main><a href="/admin/articles">← Материалы</a>　<a href="/admin/articles/series">Все серии</a>
 <% if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles') %>
 <p><%=r.id%> · <%=r.series%> · <%=r.format%></p><h1><%=r.title%></h1>
 <details><summary>Задача и проверка выпуска</summary>
@@ -41,4 +41,4 @@
 <select name="f" aria-label="Что осталось"><option value="">Все этапы</option><%for(const f of ['текст','согласование','запись','ракурс и подпись','текст готов','готово']){%><option <%=q.f===f?'selected':''%>><%=f%></option><%}%></select><button>Показать</button></form>
 <p>В выборке <%=visible.length%> · план аудио <%=visible.reduce((a,r)=>a+r.minutes,0)%> мин</p>
 <%for(const r of visible){%><article><time><%=r.date.split('-').reverse().join('.')%></time><div><small><%=r.series%> · <%=r.id%></small><br><a href="?id=<%=r.id%>"><%=r.title%></a></div><small><%=r.todo.length?'Ждём · '+r.todo.join(', '):'Готово'%></small></article><%}%>
-<%}%><footer>Внутренний план. Отметки ставятся вручную. Файлы не загружаются. Публикация выполняется отдельно.</footer></body></html>
+<%}%><footer>Внутренний план. Отметки ставятся вручную. Файлы не загружаются. Публикация выполняется отдельно.</footer></main></body></html>

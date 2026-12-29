@@ -17,6 +17,7 @@
 <% if(u.email){ %><details><summary>Отозвать доступ</summary><button name="action" value="remove">Удалить пользователя и убрать из уведомлений</button></details><% } %></form></details>
 <% } %>
 <% }else if(section==='routes'){ %>
+<% if(ownerView){ %><div class="q-tools"><a class="btn" href="/admin/mailbox#smtp">Исходящая почта</a><a class="btn" href="/admin/mailbox#imap">Входящая почта</a><a class="btn" href="#max">MAX</a></div><% } %>
 <% if(alerts){ %><%- include('priest-alerts') %><% } %>
 <p>Все события попадают в журнал. Для отправки по почте укажите адреса через запятую. Пустое поле отключает письма. Тексты записок и адреса подписчиков в уведомления не входят.</p>
 <p><%=enabled?'Почта настроена':'Для отправки писем настройте SMTP'%></p>

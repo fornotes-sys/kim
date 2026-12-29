@@ -31,7 +31,7 @@ if(printButton){
 const dateField=document.querySelector('input[name=day][type=date]')
 function syncDate(){
  const changed=dateField.value!==dateField.defaultValue
- for(const button of document.querySelectorAll('form[method=post] button'))button.disabled=changed
+ for(const button of document.querySelectorAll('main form[method=post] button'))button.disabled=changed
  if(printButton)printButton.disabled=changed||!document.querySelector('.pick:checked')
  document.querySelector('#dateHint').hidden=!changed
 }

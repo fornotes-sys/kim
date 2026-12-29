@@ -52,7 +52,7 @@ export function team({app,admin,db,file,mail,check,encrypt,decrypt,token,origin,
  const can=(u,k)=>u.role==='admin'||u.permissions.includes(k)
  const allowed=u=>Object.fromEntries(Object.entries(names).filter(([k])=>can(u,k)))
  const current=u=>u.primary||member(u.email)?.version===u.version
- const home=u=>'/admin/'+Object.keys(allowed(u))[0]
+ const home=u=>can(u,'questions')||writable(u,'notes','worship')||can(u,'routes')?'/admin/today':'/admin/'+Object.keys(allowed(u))[0]
  function writable(u,s,action){
   if(s==='users')return u.role==='admin'
   if(!Object.hasOwn(edits,s)||!can(u,s))return false

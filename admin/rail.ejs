@@ -1,0 +1,26 @@
+<%
+const icon=n=>include('icons',{n})
+const menu={today:'Сегодня',...names}
+if(names.questions)menu.questions='Входящие'
+if(printAllowed)menu['notes/worship']='Печать записок'
+if(names.routes)menu.routes='Связь'
+const groups=[
+ ['Рабочий стол',['today','questions','notes','notes/worship']],
+ ['Портал',['articles','events','build','merch','contacts','visibility']],
+ ['Управление',['routes','users','bank','metrics','backups','log']]]
+const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5,visibility:6,routes:7,mailbox:1,users:14,log:13}
+%>
+<script defer src="/admin/studio.js"></script>
+<div class="top mobile"><img src="/assets/img/emblem-small.webp" alt="">Кирилл и Мефодий<button type="button" class="toggle" aria-label="Меню" aria-controls="rail" aria-expanded="false"><%-icon(11)%></button></div>
+<aside id="rail"><section><img src="/assets/img/emblem-small.webp" alt=""><span>Кирилл и Мефодий<small>Пулковские высоты</small></span></section>
+<nav aria-label="Разделы панели">
+<% for(const [label,keys] of groups){if(!keys.some(k=>menu[k]))continue %>
+<label><%=label%></label>
+<% for(const key of keys){if(!menu[key])continue %>
+<a href="/admin/<%=key%>" aria-current="<%=(section===key||key==='routes'&&section==='mailbox')?'page':'false'%>"><%-icon(symbols[key]??8)%><%=menu[key]%><% if(key==='questions'&&unreadCount){ %><b class="q-count"><%=unreadCount%></b><% } %></a>
+<% }} %></nav>
+<form method="post" action="/admin/exit"><input type="hidden" name="csrf" value="<%=csrf%>"><small><%=account%></small><button class="exit">Выйти</button></form></aside>
+<div class="mobile bottom">
+<% for(const [key,title] of [['today','Сегодня'],['questions','Входящие'],['notes/worship','Печать'],['routes','Связь']]){if(menu[key]){ %>
+<a href="/admin/<%=key%>" aria-current="<%=(section===key||key==='routes'&&section==='mailbox')?'page':'false'%>"><%-icon(symbols[key])%><%=title%></a>
+<% }} %><button class="toggle" type="button" aria-controls="rail" aria-expanded="false"><%-icon(11)%>Ещё</button></div>
