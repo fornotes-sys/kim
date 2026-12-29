@@ -1,0 +1,23 @@
+# Manual adoption of the existing Frankfurt service only. Secrets stay in Render.
+services:
+  - type: web
+    name: kim-prihod-editor
+    runtime: node
+    repo: https://github.com/fornotes-sys/kim
+    branch: kim/render-persistent-156
+    region: frankfurt
+    plan: 0.5c-512mb
+    numInstances: 1
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --prefix admin --omit=dev --ignore-scripts --no-audit --no-fund
+    startCommand: node admin/render-editorial.mjs
+    healthCheckPath: /healthz
+    disk:
+      name: kim-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: KIM_RENDER_MODE
+        value: persistent
+      - key: KIM_SAMPLE_NOTES
+        value: "1"

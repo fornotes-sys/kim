@@ -1,4 +1,4 @@
-// Only for the disposable preview database. Sample names match docs/admin/demo.js.
+// Sample data for preview and the initial opt-in Render setup. Sample names match docs/admin/demo.js.
 const samples=[
  ['DEMO-001','health','forty','Марии Сергия Иоанна Елены Павла Анны Ольги'],
  ['DEMO-002','health','once','Александра Николая Софии Татианы Андрея Ирины Евгения'],

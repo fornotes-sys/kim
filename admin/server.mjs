@@ -39,8 +39,9 @@ import {docs,seed,names,states,renderDocument} from './site.mjs'
 const env=process.env, port=Number(env.PORT||3010)
 const renderMode=env.KIM_RENDER_MODE
 const fullPreview=renderMode==='preview'
-// Only the bootstrap can create a preview, after preparing a fresh temporary database.
-if(fullPreview&&!new URL(import.meta.url).searchParams.has('preview'))throw Error('Для просмотра запустите render-editorial.mjs.')
+const durable=renderMode==='persistent'
+// The bootstrap validates the storage and credentials before opening these modes.
+if((fullPreview||durable)&&!new URL(import.meta.url).searchParams.has(renderMode))throw Error('На Render запустите render-editorial.mjs.')
 const viewingOnly=renderMode==='review'||fullPreview
 const previewDay=fullPreview?today():null
 const previewSections=['articles','notes','questions','events','build','merch','contacts','visibility','routes','users','bank','metrics','backups','log']
@@ -69,6 +70,11 @@ function encrypt(value){
  return Buffer.concat([iv,c.update(value,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
 }
 const decrypt=value=>decryptStored(key,value)
+if(durable){
+ const proof=get('render-key-v1').data
+ if(!proof)save('render-key-v1',{data:encrypt('kim-persistent-v1')})
+ else if(decrypt(proof)!=='kim-persistent-v1')throw Error('Проверьте ключ постоянного хранилища.')
+}
 const hash=v=>createHash('sha256').update(v).digest('hex')
 const app=express(),sessions=new Map()
 app.disable('x-powered-by')
@@ -77,9 +83,10 @@ if(env.KIM_TRUST_LOCAL_PROXY==='1')app.set('trust proxy',(address,hop)=>hop===0&
 const maintenance=fullPreview||env.KIM_MAINTENANCE==='1'
 const policy=indexing({origin,get,maintenance})
 if(renderMode){
- if(policy.configured())throw Error('На временном сервере индексация должна быть выключена.')
+ if(policy.configured())throw Error('На Render индексация должна быть выключена.')
  app.locals.viewingOnly=viewingOnly
  app.locals.fullPreview=fullPreview
+ app.locals.durable=durable
  const resources=new Set(['/admin/panel.css','/admin/studio.css','/admin/studio.js','/admin/article-form.js','/assets/img/emblem-small.webp','/assets/fonts/OldStandard-Regular.woff2'])
  if(fullPreview){
   for(const path of ['today','notes/worship','home.css','worship.js','photos.css','photos.js',...previewSections])resources.add('/admin/'+path)
@@ -88,6 +95,7 @@ if(renderMode){
   res.set({'X-Robots-Tag':'noindex, nofollow','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
   const read=['GET','HEAD'].includes(req.method)
   if(req.path==='/healthz'&&read)return res.status(app.locals.editorialReady?200:503).type('text').send(app.locals.editorialReady?'ok':'starting')
+  if(durable&&!read&&!req.path.startsWith('/admin/'))return res.status(503).send('Приём временно закрыт.')
   if(!viewingOnly)return next()
   if(read&&['/','/admin','/admin/'].includes(req.path))return res.redirect(303,fullPreview?'/admin/today':'/admin/articles')
   if(fullPreview){
@@ -131,8 +139,18 @@ const mailEnv=fullPreview?{KIM_PASSWORD:env.KIM_PASSWORD}:env
 const connections=mailSettings({env:mailEnv,get,save,encrypt,decrypt,admin:mailRouter,sessions})
 const mail=setup({connections,record:k=>staff.record(k),env:mailEnv,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
 if(fullPreview)transaction(()=>seedPreviewNotes({db,encrypt,day:previewDay}))
+if(durable&&env.KIM_SAMPLE_NOTES==='1'&&!get('sample-notes-v1').initialized){
+ transaction(()=>{
+  // Never mix sample and imported notes, even when upgrading an existing deployment.
+  const day=today()
+  const empty=!db.prepare('SELECT 1 FROM notes LIMIT 1').get()
+  if(empty)seedPreviewNotes({db,encrypt,day})
+  save('sample-notes-v1',{initialized:true,day:empty?day:null})
+ })
+}
+if(durable)app.locals.sampleDay=get('sample-notes-v1').day||null
 const staff=team({app,admin,db,file:join(home,'subscriptions.sqlite'),mail,check,encrypt,decrypt,token,origin,hash,get,save})
-const local=localBackups({db,copies,key,record:staff.record})
+const local=localBackups({db,copies,key,record:staff.record,keepHourly:durable?24:undefined})
 let lastCPU=process.cpuUsage(),lastTime=performance.now(),lastNotice=0
 setInterval(()=>{
  const now=performance.now(),diff=process.cpuUsage(lastCPU)
@@ -144,25 +162,25 @@ setInterval(()=>{
   staff.record('overload','Сервер · '+Math.round(pct)+' % одного ядра за 5 минут')
  }
 },300000).unref()
-admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',notes:fullPreview&&req.query.section==='notes',recovery:mail.recovery,error:false}))
+admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',notes:(fullPreview||durable)&&req.query.section==='notes',recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
  let user=staff.login(req.body?.email??'',req.body?.password)
  if(viewingOnly&&user)user=user.primary?{role:'staff',email:'Просмотр',permissions:fullPreview?[...previewSections,'worship']:['articles'],review:true}:null
- if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',notes:fullPreview&&req.body?.section==='notes',recovery:mail.recovery,error:true})
+ if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',notes:(fullPreview||durable)&&req.body?.section==='notes',recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
  staff.record('access',user.email)
  sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
  const allowed=staff.allowed(user)
  let target=staff.home(user)
- if(fullPreview&&req.body?.section==='notes'&&allowed.notes)target='/admin/notes'
+ if((fullPreview||durable)&&req.body?.section==='notes'&&allowed.notes)target='/admin/notes'
  if(req.body?.section==='articles'&&allowed.articles)target='/admin/articles'
  if(/^[1-9]\d{0,14}$/.test(req.body?.question)&&allowed.questions)target='/admin/questions?open='+req.body.question+'#q-'+req.body.question
  res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,target)
 })
 admin.use((req,res,next)=>{
  if(req.user&&(viewingOnly?req.user.review===true:staff.current(req.user)))return next()
- if(fullPreview&&['/notes','/notes/worship'].includes(req.path)&&req.method==='GET')return res.redirect(303,'/admin/login?section=notes')
+ if((fullPreview||durable)&&['/notes','/notes/worship'].includes(req.path)&&req.method==='GET')return res.redirect(303,'/admin/login?section=notes')
  if(req.path==='/articles'&&req.method==='GET')return res.redirect(303,'/admin/login?section=articles')
  if(req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open))return res.redirect(303,'/admin/login?question='+req.query.open)
  res.redirect(303,'/admin/login')

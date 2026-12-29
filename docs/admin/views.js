@@ -1278,7 +1278,11 @@ function encode_char(c) {
     ; __append(escapeFn(storage.estimate))
     ; __append("</dd></div>\n<div><dt>Сколько ещё поместится</dt><dd>")
     ; __append(escapeFn(storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')))
-    ; __append("</dd></div>\n</dl>\n<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>\n<p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>\n")
+    ; __append("</dd></div>\n</dl>\n<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>\n")
+    ;  if(locals.durable){
+    ; __append("<p>Сервер сохраняет 24 последние проверенные почасовые копии. Ручные копии остаются на том же диске. Для защиты от потери диска храните резервный комплект отдельно.</p>")
+    ;  }
+    ; __append("\n<p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>\n")
     ;  if(write){
     ; __append("<button>Создать и проверить копию</button>")
     ;  }
@@ -4105,6 +4109,12 @@ const mailState={sent:'Отправлено',pending:'В очереди',failed:
     ; __append("</summary>\n")
     ;  if(locals.fullPreview){
     ; __append("<p class=\"nd-help\">Имена вымышлены. Можно назначить записку, распечатать список и отметить поминовение. Приём с сайта и отправка писем выключены.</p>\n")
+    ;  }else if(locals.sampleDay&&service){
+    ; __append("<p class=\"nd-help\">Учебные записки · <a href=\"?day=")
+    ; __append(escapeFn(sampleDay))
+    ; __append("\">Служба ")
+    ; __append(escapeFn(shortDate(sampleDay)))
+    ; __append("</a>. Отметки сохраняются после перезапуска. Приём записок с сайта выключен.</p>\n")
     ;  }else if(!ready){
     ; __append("<p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p>")
     ;  }
@@ -4423,7 +4433,9 @@ function encode_char(c) {
     ; __append("</strong> · ")
     ; __append(escapeFn(indexing.origin))
     ; __append("</p>\n<p>Настройка действует на весь портал. Черновики, поиск и личные страницы остаются закрытыми. Запрет индексации не заменяет пароль для стенда.</p>\n")
-    ;  if(indexing.configured||indexing.https&&!indexing.maintenance){
+    ;  if(locals.durable){
+    ; __append("<p>На Render индексация заблокирована. Публикация статьи не меняет этот запрет.</p>\n")
+    ;  }else if(indexing.configured||indexing.https&&!indexing.maintenance){
     ; __append("\n<form method=\"post\" action=\"/admin/visibility/indexing\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n")
@@ -5105,6 +5117,26 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("<span>Записки и поминовения<small>10 учебных записок · Можно проверить отметки</small></span>")
     ; __append(icon(10))
     ; __append("</a>\n</div>\n")
+    ;  }else if(locals.durable&&(names.articles||names.notes)){
+    ; __append("\n<div class=\"preview-links\">\n")
+    ;  if(names.articles){
+    ; __append("<a href=\"/admin/articles\">")
+    ; __append(icon(4))
+    ; __append("<span>Материалы<small>Открыть список статей</small></span>")
+    ; __append(icon(10))
+    ; __append("</a>")
+    ;  }
+    ; __append("\n")
+    ;  if(names.notes){
+    ; __append("<a href=\"/admin/notes\">")
+    ; __append(icon(2))
+    ; __append("<span>Записки и поминовения<small>")
+    ; __append(escapeFn(locals.sampleDay?'Учебные записки · Отметки сохраняются':'Открыть записки'))
+    ; __append("</small></span>")
+    ; __append(icon(10))
+    ; __append("</a>")
+    ;  }
+    ; __append("\n</div>\n")
     ;  }
     ; __append("\n")
     ;  if(primary&&backupWarning){

@@ -13,6 +13,11 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
 <a href="/admin/articles"><%-icon(4)%><span>Материалы<small>200 черновиков · Только просмотр</small></span><%-icon(10)%></a>
 <a href="/admin/notes"><%-icon(2)%><span>Записки и поминовения<small>10 учебных записок · Можно проверить отметки</small></span><%-icon(10)%></a>
 </div>
+<% }else if(locals.durable&&(names.articles||names.notes)){ %>
+<div class="preview-links">
+<% if(names.articles){ %><a href="/admin/articles"><%-icon(4)%><span>Материалы<small>Открыть список статей</small></span><%-icon(10)%></a><% } %>
+<% if(names.notes){ %><a href="/admin/notes"><%-icon(2)%><span>Записки и поминовения<small><%=locals.sampleDay?'Учебные записки · Отметки сохраняются':'Открыть записки'%></small></span><%-icon(10)%></a><% } %>
+</div>
 <% } %>
 <% if(primary&&backupWarning){ %><a class="backup-warning" role="alert" href="/admin/backups"><%=backupWarning%> <b>Проверить копии →</b></a><% } %>
 <div class="grid <%=!inbox||(!printAllowed&&!names.routes)?'single':''%>">
