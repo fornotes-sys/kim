@@ -3,6 +3,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {existsSync,lstatSync,mkdirSync,readFileSync,realpathSync} from 'node:fs'
 import {dirname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {randomUUID} from 'node:crypto'
+import {addIssues,packetName,readIssues,receipt} from './series-data.mjs'
 import {articles} from './articles.mjs'
 import {draftBatches,privateProposals,packetLimit} from './article-proposals.mjs'
 
@@ -17,7 +18,7 @@ function outside(path,root){
 function privateDir(dir,create=false){
  check(dir&&isAbsolute(dir),'Укажите абсолютный путь к закрытому каталогу.')
  const root=create?repo:join(repo,'docs')
- const warning='Храните базу вне проекта и обе подборки вне открытой части сайта.'
+ const warning='Храните базу вне проекта и подборки вне открытой части сайта.'
  check(outside(resolve(dir),root),warning)
  if(create)mkdirSync(dir,{recursive:true,mode:0o700})
  const real=realpathSync(dir)
@@ -61,7 +62,12 @@ function prepare(){
    check(existsSync(path)&&lstatSync(path).isFile()&&lstatSync(path).size<=packetLimit,'Нужен исходный файл '+batch.name)
    packets.push(privateProposals(readFileSync(path),batch))
   }
-  const backup=!!(existing&&tables.size&&(pending.length||packets.length))
+  let issues
+  if(!get(receipt).done){
+   const path=join(env.KIM_DRAFTS_DIR||home,packetName)
+   if(existsSync(path))issues=readIssues(join(privateDir(env.KIM_DRAFTS_DIR||home),packetName))
+  }
+  const backup=!!(existing&&tables.size&&(pending.length||packets.length||issues))
   if(backup)snapshot(file,home)
   const editor=articles(db,check)
   const {missing,additional}=editor.view({})
@@ -77,8 +83,9 @@ function prepare(){
   check(ids.every(id=>JSON.parse(latest.get(id)?.doc||'{}').id===id))
   check(ids.every(id=>rows.get(id)?.title?.trim()&&rows.get(id)?.body?.trim()))
   check(pending.every(id=>rows.get(id).rev===1&&rows.get(id).stage==='draft'&&!rows.get(id).online&&!rows.get(id).scheduled))
+  const series=issues?addIssues(db,issues):undefined
   db.exec('COMMIT')
-  return {total:ids.length,added:pending.length,indexing:false,backup}
+  return {total:ids.length,series,added:pending.length,indexing:false,backup}
  }catch(error){
   if(db.isTransaction)db.exec('ROLLBACK')
   throw error

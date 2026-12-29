@@ -156,3 +156,46 @@ if(packets.length===draftBatches.length){
   })
  })
 }
+
+if(packets.length===draftBatches.length&&process.env.KIM_TEST_SERIES){
+ test('Календарь · импорт после обновления с 200 статьями, откат ошибки и запуск без файлов',t=>{
+  const {run,input,inspect,data}=fixture(t)
+  assert.equal(run(0).added,200)
+  const file=join(input,'KiM-Series-158.json')
+  writeFileSync(file,'{}')
+  assert.match(run(1),/изменён/)
+  copyFileSync(process.env.KIM_TEST_SERIES,file)
+  inspect(db=>{
+   db.exec(`CREATE TABLE series_work(id TEXT PRIMARY KEY,date TEXT,body TEXT,checked INTEGER DEFAULT 0,
+    reviewer TEXT DEFAULT '',audio TEXT DEFAULT '',image INTEGER DEFAULT 0,rev INTEGER DEFAULT 0);
+    INSERT INTO series_work(id,date,body,rev) VALUES('V05','2027-01-29','Правка',1);
+    CREATE TRIGGER reject_update BEFORE UPDATE ON series_work WHEN NEW.id='W13' BEGIN SELECT RAISE(ABORT,'rollback_series'); END`)
+  })
+  assert.match(run(1),/rollback_series/)
+  inspect(db=>{
+   assert.equal(db.prepare('SELECT count(*) n FROM series_work').get().n,1)
+   assert.equal(db.prepare('SELECT count(*) n FROM article_versions').get().n,200)
+   db.exec('DROP TRIGGER reject_update')
+  })
+  const updated=run(0)
+  assert.equal(updated.added,0)
+  assert.equal(updated.backup,true)
+  assert.equal(updated.series.added,32)
+  assert.equal(updated.series.kept,1)
+  const copies=readdirSync(data).filter(name=>name.startsWith('before-editorial-'))
+  assert.equal(copies.length,2)
+  inspect(db=>{
+   assert.equal(db.prepare('SELECT count(*) n FROM series_work').get().n,1)
+  },copies[0])
+  rmSync(input,{recursive:true})
+  const next=run(0)
+  assert.equal(next.series,undefined)
+  assert.equal(next.backup,false)
+  inspect(db=>{
+   assert.equal(db.prepare("SELECT count(*) n FROM series_work WHERE body<>'' AND reviewer='' AND checked=0").get().n,52)
+   assert.equal(db.prepare("SELECT body FROM series_work WHERE id='V05'").get().body,'Правка')
+   assert.equal(db.prepare('SELECT count(*) n FROM series_public').get().n,0)
+   assert.equal(db.prepare('SELECT count(*) n FROM series_sources').get().n,32)
+  })
+ })
+}

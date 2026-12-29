@@ -2,6 +2,9 @@
 KiM-Drafts-*.json
 KiM-Materials-*.html
 KiM-Editor-*.zip
+KiM-Series-*.json
+KiM-Series-*.html
+KiM-Admin-*.zip
 /private/
 local.key
 *.sqlite*

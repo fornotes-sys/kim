@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKETS = {
+    "KiM-Series-158.json": "87dba41c42cc8f50a2a46cbc7788a0b214b9b4622539451e36a7a10c38aa09f4",
     "KiM-Drafts-125-160.json": "cc2897558ac6eeca9fcead79a0abdb88ad68c2c6099b988bc52d74abb14a4e29",
     "KiM-Drafts-161-200.json": "7ba20cb7867fc548ab7017e6ae50eb83f568b06a8fe0fa9819bc6c1915044dfb",
 }
@@ -32,11 +33,11 @@ if not exist "admin\start-local.mjs" goto extract
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)" >nul 2>nul
 if errorlevel 1 goto missing
 cd admin
-if exist node_modules\.kim-157 goto ready
+if exist node_modules\.kim-158 goto ready
 echo При первом запуске нужен интернет для загрузки компонентов.
 call npm ci --no-audit --no-fund --omit=dev --ignore-scripts
 if errorlevel 1 goto fail
-echo ok>node_modules\.kim-157
+echo ok>node_modules\.kim-158
 :ready
 set "KIM_DRAFTS_DIR="
 node COMMAND

@@ -288,14 +288,21 @@ function changeArticle(v,op){
  Object.assign(doc,next,{created,comment,stage,rev:doc.rev+1,checked:signed?created:null,reviewer:signed?v.reviewer.trim():'',readers:signed?[{actor:'Отец Кирилл · демо',stamp:created}]:[]})
  return doc.id
 }
+const seriesPublished=r=>r.online!=null&&r.textReady&&r.date===r.releasedOn&&r.body===r.releasedBody
 function seriesStatus(card){
+ // Сохраняем учебный выпуск, если вкладка открыта ещё со старым календарём.
+ if(card.live)Object.assign(card,{online:card.rev,releasedOn:card.date,releasedBody:card.body})
+ delete card.live
+ card.sources=[]
+ card.condition??='только в демо'
+ if(card.id==='V01')card.minutes=1
  const todo=[]
  if(!card.checked)todo.push('текст')
  if(!card.reviewer)todo.push('согласование')
  if(card.minutes&&!card.audio)todo.push('запись')
  if(card.id==='L02'&&!card.image)todo.push('ракурс и подпись')
  card.todo=todo
- card.textReady=!!card.checked&&!!card.reviewer&&(card.id!=='L02'||!!card.image)
+ card.textReady=!!card.body.trim()&&!!card.checked&&!!card.reviewer&&(card.id!=='L02'||!!card.image)
  card.duration=card.body.trim()?Math.ceil(card.body.trim().split(/\s+/).length/150):0
  return card
 }
@@ -371,7 +378,12 @@ function draw(preview=null){
   model.notes=db.notes.slice().sort((a,b)=>Number(a.state==='sent')-Number(b.state==='sent')||b.created-a.created)
  }
  if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,delivery,overdue,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
- if(view==='series')Object.assign(model,{section:'articles',rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
+ if(view==='series')Object.assign(model,{
+  section:'articles',workstation:false,today,q:params,published:seriesPublished,
+  rights:{edit:true,review:true,combined:true,publish:true,media:true,withdraw:true},
+  rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),
+  feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))
+ })
  if(section==='backups'){
   model.storage={available:'12 ГиБ',estimate:'48 КиБ',count:262144}
   model.backups=db.backups.map((b,i)=>i===0||params.verify===b.name?b:{...b,health:''})
@@ -384,7 +396,7 @@ function draw(preview=null){
  const html=render(view,model).replaceAll('src="/assets/','src="../assets/').replaceAll('src="/data:image/','src="data:image/')
  const parsed=new DOMParser().parseFromString(html,'text/html')
  document.title='Демо · '+parsed.title
- document.querySelector('#theme').href=({series:'series',today:'home'})[view] ? view.replace('today','home')+'.css?v=66':'panel.css?v=66'
+ document.querySelector('#theme').href=view==='series'?'series.css?v=158':view==='today'?'home.css?v=66':'panel.css?v=66'
  document.body.className=parsed.body.className
  document.body.replaceChildren(...parsed.body.childNodes)
  if(section==='articles')initArticleDesk()
@@ -410,9 +422,15 @@ function draw(preview=null){
    }
   }
   if(h.startsWith('/admin/articles/pilot/'))h='/admin/articles?id='+h.split('/').pop()
+  if(section==='articles'&&h==='/admin/articles/series')a.textContent='Календарь выпусков · учебные примеры'
   if(h.startsWith('/admin/articles/series/preview/')||h.startsWith('/materials/?edition=')){
    const r=db.series.find(r=>h.endsWith(r.id))
-   if(r){a.href='#articles/series?id='+r.id;a.onclick=event=>{event.preventDefault();previewText(r.title,r.body)};continue}
+   if(r){
+    const released=h.startsWith('/materials/')
+    a.href='#articles/series?id='+r.id
+    a.onclick=event=>{event.preventDefault();previewText(r.title,released?r.releasedBody:r.body)}
+    continue
+   }
   }
   if(h.startsWith('/admin/contacts.csv')){a.dataset.export=h.split('=').pop();a.href='#contacts';continue}
   if(h.startsWith('/admin/notes/worship'))h=h.replace('/admin/notes/worship','/admin/notes')
@@ -425,7 +443,7 @@ function draw(preview=null){
   else if(h.startsWith('/'))a.href='..'+h
  }
  for(const input of document.querySelectorAll('input[type=password]')){input.disabled=true;input.placeholder='В демо пароль или токен не нужен'}
- const demoHint=section==='articles'&&view!=='series'?'Здесь только учебные примеры. Чтобы работать со статьями, войдите в закрытую панель прихода. Правки из демо на сайт не попадут.':'Только вымышленные данные. Отправка и платежи отключены.'
+ const demoHint=view==='series'?'По одному учебному примеру в каждой серии. Правки и публикации видны только в этой вкладке.':section==='articles'?'Здесь только учебные примеры. Чтобы работать со статьями, войдите в закрытую панель прихода. Правки из демо на сайт не попадут.':'Только вымышленные данные. Отправка и платежи отключены.'
  document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="demo-bar"><span><b>Демо</b> · '+demoHint+'</span><button type="button" data-reset>Сбросить</button></div>')
  if(section==='routes'){
   const pair=document.querySelector('button[value=pair]')
@@ -835,21 +853,33 @@ document.addEventListener('submit',async e=>{
   }
  }else if(section==='backups'){db.backups.unshift(backup(Date.now()));kind='backup'}
  else if(section==='articles/series'){
-  const card=db.series.find(d=>d.id===v.id)
-  if(!card||String(card.rev)!==v.rev)return message('Обновите карточку выпуска.')
-  if(op==='publish'){
-   if(!card.textReady||v.confirm!=='yes'||card.date>today)return message('Проверьте согласование и плановую дату. Публикация доступна с этой даты по Москве.')
-   card.live=true
-  }else if(op==='withdraw')card.live=false
-  else if(op==='check')Object.assign(card,{checked:true,checkedBy:'Редактор',checkedAt:today})
-  else if(op==='approve'&&card.checked)card.reviewer='Демо'
-  else if(op==='audio')card.audio=v.audio.trim()
-  else if(op==='image')card.image=!card.image
-  else if(op==='return'||op==='save'){
-   if(op==='return'||card.date!==v.date||card.body!==v.body)Object.assign(card,{checked:false,checkedAt:'',checkedBy:'',reviewer:'',audio:'',image:false})
-   if(op==='save')Object.assign(card,{date:v.date,body:v.body})
-  }else return message('Проверьте действие в карточке.')
-  card.rev++;seriesStatus(card);kind='content';path+='?id='+card.id
+  const saved=db.series.find(d=>d.id===v.id)
+  if(!saved||String(saved.rev)!==v.rev)return message('Обновите карточку выпуска.')
+  const card={...saved}
+  const resetChecks=()=>Object.assign(card,{checked:false,checkedAt:'',checkedBy:'',reviewer:'',audio:'',image:false})
+  const check=()=>Object.assign(card,{checked:true,checkedBy:'Редактор · демо',checkedAt:today})
+  if(op==='save'||op==='approvePublish'){
+   if(!form.elements.date.reportValidity()||typeof v.body!=='string'||v.body.length>30000)return message('Проверьте дату и длину текста.')
+   if(card.date!==v.date||card.body!==v.body){
+    resetChecks()
+    Object.assign(card,{date:v.date,body:v.body})
+   }else if(op==='save')return message('Правок нет.')
+   if(op==='approvePublish'){check();card.reviewer='Отец Кирилл · демо'}
+  }else if(op==='check'&&card.body.trim()&&!card.checked)check()
+  else if(op==='approve'&&card.checked&&!card.reviewer)card.reviewer='Отец Кирилл · демо'
+  else if(op==='return'&&card.checked)resetChecks()
+  else if(op==='audio'&&card.minutes&&card.reviewer&&typeof v.audio==='string'&&v.audio.length<=200)card.audio=v.audio.trim()
+  else if(op==='image'&&card.id==='L02')card.image=!card.image
+  else if(op==='withdraw'&&card.online!=null&&v.confirm==='yes')Object.assign(card,{online:null,releasedOn:null,releasedBody:null})
+  else if(op!=='publish')return message('Проверьте действие в карточке.')
+  seriesStatus(card)
+  if(op==='publish'||op==='approvePublish'){
+   if(!card.textReady||v.confirm!=='yes'||card.date>today||seriesPublished(card))return message('Проверьте текст, согласование и дату. Публикация доступна с плановой даты по Москве.')
+   Object.assign(card,{online:card.rev+1,releasedOn:card.date,releasedBody:card.body})
+   result='Выпуск опубликован в демо. На сайте ничего не изменилось.'
+  }
+  Object.assign(saved,card,{rev:card.rev+1})
+  kind='content';path+='?id='+card.id
  }else if(section==='visibility'){
   const filters=new URLSearchParams(params)
   if(url.endsWith('/webmasters')){

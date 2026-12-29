@@ -45,10 +45,11 @@ async function start(){
    const result=spawnSync(process.execPath,[join(import.meta.dirname,'prepare-editorial.mjs')],{
     env:{KIM_DATA:stage,KIM_DRAFTS_DIR:source},encoding:'utf8'
    })
-   if(result.status!==0)throw Error('Не удалось подготовить базу. Проверьте обе подборки, каталог данных и резервную копию.')
-   const {total,added}=JSON.parse(result.stdout)
+   if(result.status!==0)throw Error('Не удалось подготовить базу. Проверьте подборки, каталог данных и резервную копию.')
+   const {total,added,series}=JSON.parse(result.stdout)
    if(total!==200||before.initialized&&added!==0)throw Error('Не удалось проверить все 200 статей.')
    console.log('Статей в редакции — '+total+'. Добавлено — '+added+'.')
+   if(series)console.log('Выпусков добавлено — '+series.added+'. Сохранено своих версий — '+series.kept+'.')
    password=before.hasLogin?randomBytes(32).toString('hex'):await newPassword()
    if(fresh){
     writeFileSync(join(stage,'local.key'),key,{flag:'wx',mode:0o600})

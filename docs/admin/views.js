@@ -2509,7 +2509,7 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ;  if(!locals.viewingOnly){
-    ; __append("<details class=\"ar-extra\"><summary>План и календарь</summary>\n<p><a href=\"/admin/articles/series\">Календарь шести серий · 90 дней</a></p>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
+    ; __append("\n<p><a href=\"/admin/articles/series\">Календарь выпусков · 52 выпуска на 90 дней</a></p>\n<details class=\"ar-extra\"><summary>План и календарь</summary>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
     ;  for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){
     ; __append("\n<p><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(a.id))
@@ -5363,10 +5363,14 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Календарь редакции · КиМ</title><link rel=\"stylesheet\" href=\"/admin/series.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio series-page\">")
+    ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Календарь редакции · КиМ</title><link rel=\"stylesheet\" href=\"/admin/series.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio series-page\">")
     ; __append( include("rail") )
-    ; __append("<main><a href=\"/admin/articles\">← Материалы</a>　<a href=\"/admin/articles/series\">Все серии</a>\n")
-    ;  if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles')
+    ; __append("<main><a href=\"/admin/articles\">← Материалы</a>　<a href=\"/admin/articles/series\">Календарь выпусков</a>\n")
+    ;  if(workstation){
+    ; __append("<p class=\"series-local\">Редакция на этом компьютере. Выпущенные здесь тексты видны только на нём. Сайт на Render не изменится.</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(card){const r=card,{edit,review,combined,publish,media,withdraw}=rights,current=published(r),due=r.date<=today
     ; __append("\n<p>")
     ; __append(escapeFn(r.id))
     ; __append(" · ")
@@ -5393,7 +5397,21 @@ function encode_char(c) {
     ; __append(escapeFn(r.brief))
     ; __append(" ")
     ; __append(escapeFn(r.reading))
-    ; __append("</p><details><summary>Шаблон рубрики</summary><p>")
+    ; __append("</p>\n")
+    ; if(r.sources.length){
+    ; __append("<details><summary>Источники для сверки · ")
+    ; __append(escapeFn(r.sources.length))
+    ; __append("</summary>\n<ol>")
+    ; for(const url of r.sources){
+    ; __append("<li><a href=\"")
+    ; __append(escapeFn(url))
+    ; __append("\" target=\"_blank\" rel=\"noopener noreferrer\" referrerpolicy=\"no-referrer\">")
+    ; __append(escapeFn(decodeURI(url)))
+    ; __append("</a></li>")
+    ; }
+    ; __append("</ol></details>")
+    ; }
+    ; __append("<details><summary>Шаблон рубрики</summary><p>")
     ; __append(escapeFn(styles[r.id[0]]))
     ; __append("</p></details>\n<p>Связанный материал · <a href=\"?id=")
     ; __append(escapeFn(r.link.split(' ')[0]))
@@ -5418,26 +5436,22 @@ function encode_char(c) {
     ; __append("\">Прочитать и распечатать для проверки</a></p>")
     ;  }
     ; __append("\n")
-    ;  if(published(r)){
-    ; __append("<a href=\"/materials/?edition=")
+    ;  if(r.online!=null){
+    ; __append("\n<p class=\"series-notice\"><a href=\"/materials/?edition=")
     ; __append(escapeFn(r.id))
-    ; __append("\">Выпуск на сайте</a>\n")
-    ;  if(can('withdrawArticles')){
-    ; __append("<form method=\"post\">")
-    ; hidden()
-    ; __append("<button name=\"action\" value=\"withdraw\">Снять с сайта для правок</button></form>")
+    ; __append("\">Открыть опубликованный выпуск</a>\n")
+    ; __append(escapeFn(current?'Эта версия уже опубликована.':'Для читателей пока доступна прежняя версия.'))
+    ; __append(" Правки останутся в редакции до нового выпуска.</p>\n")
     ;  }
     ; __append("\n")
-    ;  }else{
-    ; __append("\n")
-    ;  if(can('publishArticles')&&r.textReady){
-    ; __append("<details><summary>Выпуск текста</summary>\n<form method=\"post\">")
-    ; hidden()
-    ; __append("<label><input required type=\"checkbox\" value=\"yes\" name=\"confirm\"> Проверены даты, источники и ссылки. Разрешаю опубликовать текст без аудио.</label>\n<button name=\"action\" value=\"publish\">Опубликовать на сайте</button><p>Доступно с плановой даты по Москве.</p></form></details>")
+    ;  function confirm(){
+    ; __append("<label class=\"series-confirm\"><input required type=\"checkbox\" value=\"yes\" name=\"confirm\"> Проверены даты, источники и ссылки. Разрешаю выпустить текст")
+    ; __append(escapeFn(r.minutes?' без аудио':''))
+    ; __append(".</label>")
     ;  }
-    ; __append("\n<form method=\"post\">")
+    ; __append("\n<form method=\"post\" class=\"series-editor\">")
     ; hidden()
-    ; __append("\n<label>Плановая дата по Москве <input type=\"date\" name=\"date\" required value=\"")
+    ; __append("\n<label>Плановая дата по Москве <input type=\"date\" name=\"date\" required min=\"1901-01-01\" max=\"2099-12-31\" value=\"")
     ; __append(escapeFn(r.date))
     ; __append("\" ")
     ; __append(escapeFn(edit?'':'disabled'))
@@ -5449,9 +5463,29 @@ function encode_char(c) {
     ; __append(escapeFn(r.body))
     ; __append("</textarea></label>\n")
     ; if(edit){
-    ; __append("<button name=\"action\" value=\"save\">Сохранить</button> Изменения текста или даты сбросят проверки.")
+    ; __append("<button name=\"action\" value=\"save\" formnovalidate>Сохранить правки</button> Изменения текста или даты сбросят проверки.")
     ; }
-    ; __append("</form>\n<h2>")
+    ; __append("\n")
+    ; if(!current&&combined&&due&&(r.id!=='L02'||r.image)){
+    ; confirm()
+    ; __append("\n<button name=\"action\" value=\"approvePublish\">")
+    ; __append(escapeFn(r.online!=null?'Согласовать и обновить выпуск':'Согласовать и опубликовать'))
+    ; __append("</button>\n")
+    ; }
+    ; __append("</form>\n")
+    ; if(!due){
+    ; __append("<p>Публикация доступна с ")
+    ; __append(escapeFn(r.date.split('-').reverse().join('.')))
+    ; __append(" по Москве. В этот день потребуется подтверждение.</p>")
+    ; }
+    ; __append("\n")
+    ; if(!current&&!combined&&publish&&r.textReady&&due){
+    ; __append("<form method=\"post\">")
+    ; hidden()
+    ; confirm()
+    ; __append("\n<button name=\"action\" value=\"publish\">Опубликовать согласованную версию</button></form>")
+    ; }
+    ; __append("\n<h2>")
     ; __append(escapeFn(r.todo.length?'Осталось проверить · '+r.todo.join(', '):'Готово к передаче в редакцию'))
     ; __append("</h2>\n<p>")
     ; if(r.textReady){
@@ -5476,7 +5510,7 @@ function encode_char(c) {
     ; __append("\n<button name=\"action\" value=\"return\">Вернуть в работу</button>")
     ; }
     ; __append("\n")
-    ; if(edit&&r.id==='L02'){
+    ; if(media&&r.id==='L02'){
     ; __append("<button name=\"action\" value=\"image\">")
     ; __append(escapeFn(r.image?'Снять отметку о ракурсе':'Ракурс и подпись проверены'))
     ; __append("</button>")
@@ -5488,7 +5522,7 @@ function encode_char(c) {
     ; __append(" мин · ")
     ; __append(escapeFn(r.audio||'ожидается'))
     ; __append("</p>\n")
-    ; if(edit&&r.reviewer){
+    ; if(media&&r.reviewer){
     ; __append("<form method=\"post\">")
     ; hidden()
     ; __append("<label>Имя проверенного файла (очистите для отмены отметки) <input name=\"audio\" maxlength=\"200\" value=\"")
@@ -5497,9 +5531,30 @@ function encode_char(c) {
     ; }
     ; }
     ; __append("\n")
+    ;  if(r.online!=null&&withdraw){
+    ; __append("<details><summary>Снять выпуск с сайта</summary>\n<form method=\"post\">")
+    ; hidden()
+    ; __append("<label><input required type=\"checkbox\" value=\"yes\" name=\"confirm\"> Страница перестанет открываться по прежней ссылке. Подтверждаю снятие.</label>\n<button name=\"action\" value=\"withdraw\">Снять с сайта</button></form></details>")
     ;  }
-    ; }else{const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!q.f||(q.f==='текст готов'?r.textReady:q.f==='готово'?!r.todo.length:r.todo.includes(q.f))))
-    ; __append("\n<h1>Календарь редакции</h1>\n<details><summary>Отзывы взрослых за 28 и 90 дней</summary>\n<p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>\n")
+    ; __append("\n")
+    ; }else{
+ const phases=[
+  ['ожидает','На согласовании',r=>r.body.trim()&&!r.reviewer],
+  ['согласовано','Согласовано',r=>r.reviewer],
+  ['опубликовано','Опубликовано',r=>r.online!=null],
+  ['правки','Правки после выпуска',r=>r.online!=null&&!published(r)],
+  ['пусто','Без текста',r=>!r.body.trim()],
+  ['текст','Проверить текст',r=>!r.checked],
+  ['согласование','Нужно согласование',r=>!r.reviewer],
+  ['запись','Нужна запись',r=>r.minutes&&!r.audio],
+  ['ракурс и подпись','Ракурс и подпись',r=>r.id==='L02'&&!r.image],
+  ['текст готов','Текст готов',r=>r.textReady],
+  ['готово','Все проверки пройдены',r=>!r.todo.length]]
+ const filter=phases.find(([key])=>key===q.f)?.[2]
+ const search=typeof q.find==='string'?q.find.trim().slice(0,120):''
+ const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!filter||filter(r))&&(r.id+' '+r.title+' '+r.series).toLowerCase().includes(search.toLowerCase()))
+
+    ; __append("\n<h1>Календарь выпусков</h1>\n<p>Шесть серий на 90 дней. Они считаются отдельно от статей.</p>\n<details><summary>Отзывы взрослых за 28 и 90 дней</summary>\n<p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>\n")
     ;  if(!feedback.length){
     ; __append("<p>Отзывов пока нет.</p>")
     ;  }
@@ -5521,11 +5576,15 @@ function encode_char(c) {
     ; __append(escapeFn(rows.filter(r=>r.body.trim()).length))
     ; __append(" · согласовано ")
     ; __append(escapeFn(rows.filter(r=>r.reviewer).length))
+    ; __append(" · опубликовано ")
+    ; __append(escapeFn(rows.filter(r=>r.online!=null).length))
     ; __append(" · записано ")
     ; __append(escapeFn(rows.filter(r=>r.audio).length))
     ; __append(" из ")
     ; __append(escapeFn(rows.filter(r=>r.minutes).length))
-    ; __append("</p>\n<form><select name=\"s\" aria-label=\"Серия\"><option value=\"\">Все серии</option>")
+    ; __append("</p>\n<form class=\"series-filters\"><input type=\"search\" name=\"find\" aria-label=\"Заголовок или номер\" placeholder=\"Заголовок или номер\" maxlength=\"120\" value=\"")
+    ; __append(escapeFn(search))
+    ; __append("\"><select name=\"s\" aria-label=\"Серия\"><option value=\"\">Все серии</option>")
     ; for(const k of Object.keys(styles)){
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
@@ -5536,14 +5595,16 @@ function encode_char(c) {
     ; __append("</option>")
     ; }
     ; __append("</select>\n<select name=\"f\" aria-label=\"Что осталось\"><option value=\"\">Все этапы</option>")
-    ; for(const f of ['текст','согласование','запись','ракурс и подпись','текст готов','готово']){
-    ; __append("<option ")
-    ; __append(escapeFn(q.f===f?'selected':''))
+    ; for(const [key,label] of phases){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(key))
+    ; __append("\" ")
+    ; __append(escapeFn(q.f===key?'selected':''))
     ; __append(">")
-    ; __append(escapeFn(f))
+    ; __append(escapeFn(label))
     ; __append("</option>")
     ; }
-    ; __append("</select><button>Показать</button></form>\n<p>В выборке ")
+    ; __append("</select><button>Показать</button> <a href=\"/admin/articles/series\">Сбросить</a></form>\n<p>В выборке ")
     ; __append(escapeFn(visible.length))
     ; __append(" · план аудио ")
     ; __append(escapeFn(visible.reduce((a,r)=>a+r.minutes,0)))
@@ -5559,13 +5620,19 @@ function encode_char(c) {
     ; __append(escapeFn(r.id))
     ; __append("\">")
     ; __append(escapeFn(r.title))
-    ; __append("</a></div><small>")
-    ; __append(escapeFn(r.todo.length?'Ждём · '+r.todo.join(', '):'Готово'))
+    ; __append("</a></div><small><b>")
+    ; __append(escapeFn(published(r)?'Опубликовано':r.online!=null?'Правки после выпуска':!r.body.trim()?'Без текста':r.reviewer?'Согласовано':'На согласовании'))
+    ; __append("</b>\n")
+    ; if(r.minutes&&!r.audio){
+    ; __append("<br>Нужна запись · ")
+    ; __append(escapeFn(r.minutes))
+    ; __append(" мин")
+    ; }
     ; __append("</small></article>")
     ; }
     ; __append("\n")
     ; }
-    ; __append("<footer>Внутренний план. Отметки ставятся вручную. Файлы не загружаются. Публикация выполняется отдельно.</footer></main></body></html>\n")
+    ; __append("<footer>Внутренний план. Отметки ставятся вручную. Здесь можно отметить готовность аудио. Сам файл не загружается. Автоматической публикации нет.</footer></main></body></html>\n")
   }
   return __output;
 

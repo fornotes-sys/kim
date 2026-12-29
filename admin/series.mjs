@@ -1,43 +1,45 @@
 import {formats} from './formats.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
-import {moscow,step} from './readings.mjs'
+import {moscow,step,validDay} from './readings.mjs'
 import {fileURLToPath} from 'node:url'
-import {readFileSync} from 'node:fs'
-const read=name=>readFileSync(new URL('../project/adults-90/'+name,import.meta.url),'utf8')
-const {drafts,styles}=JSON.parse(read('month.json'))
-const plan=read('releases.tsv').trim().split(/\r?\n/).slice(1).map(line=>{
- const [id,,date,,series,title,format,brief,,reading,link,condition,reviewers,,minutes]=line.split('\t')
- return {id,date:date.split('.').reverse().join('-'),series,title,format,brief,reading,link,condition,reviewers,minutes:+minutes}
-})
+import {styles,plan,prepareSeries} from './series-data.mjs'
+
 const root='/articles/series'
-export function series({shell,app,admin,staff,db,mail,origin,maintenance}){
- db.exec(`CREATE TABLE IF NOT EXISTS series_work(
- id TEXT PRIMARY KEY,date TEXT,body TEXT,checked INTEGER DEFAULT 0,
- reviewer TEXT DEFAULT '',audio TEXT DEFAULT '',image INTEGER DEFAULT 0,rev INTEGER DEFAULT 0)`)
- const columns=db.prepare('PRAGMA table_info(series_work)').all()
- if(!columns.some(c=>c.name==='checkedBy'))db.exec("ALTER TABLE series_work ADD COLUMN checkedBy TEXT DEFAULT ''")
- if(!columns.some(c=>c.name==='checkedAt'))db.exec("ALTER TABLE series_work ADD COLUMN checkedAt TEXT DEFAULT ''")
- const init=db.prepare('INSERT OR IGNORE INTO series_work(id,date,body) VALUES(?,?,?)')
- for(const p of plan)init.run(p.id,p.date,drafts[p.id]||'')
- const find=db.prepare('SELECT * FROM series_work WHERE id=?')
+function rights(user,can){
+ const priest=can('priestArticles')
+ const edit=priest||can('editArticles'),review=priest||can('reviewArticles'),publish=priest||can('publishArticles')
+ return {edit,review,publish,combined:edit&&review&&publish,withdraw:user.role==='admin',media:can('editArticles')}
+}
+
+export function series({shell,app,admin,staff,db,mail,origin,maintenance,workstation,transaction}){
+ transaction(()=>prepareSeries(db))
+ const find=db.prepare(`SELECT w.*,s.links,p.rev AS online,p.date AS releasedOn,p.body AS releasedBody
+  FROM series_work w LEFT JOIN series_sources s USING(id)
+  LEFT JOIN series_public p ON p.id=w.id AND p.body IS NOT NULL WHERE w.id=?`)
  function item(p){
   const row={...p,...find.get(p.id)}
+  row.sources=JSON.parse(row.links||'[]')
+  if(row.id==='L05'&&row.links)row.title='Как проверить объявление о встрече'
   const [need,context,alternative]=formats[p.id[0]]
   Object.assign(row,{need,context,alternative,duration:row.body.trim()?Math.ceil(row.body.trim().split(/\s+/).length/150):0})
   row.todo=[]
   if(!row.checked)row.todo.push('текст')
   if(!row.reviewer)row.todo.push('согласование')
   if(p.minutes&&!row.audio)row.todo.push('запись')
-  row.textReady=!!row.checked&&!!row.reviewer&&(p.id!=='L02'||!!row.image)
+  row.textReady=!!row.body.trim()&&!!row.checked&&!!row.reviewer&&(p.id!=='L02'||!!row.image)
   if(p.id==='L02'&&!row.image)row.todo.push('ракурс и подпись')
   return row
  }
- db.exec(`CREATE TABLE IF NOT EXISTS series_public(id TEXT PRIMARY KEY,rev INTEGER,stamp INTEGER);
- CREATE TABLE IF NOT EXISTS format_feedback(day TEXT,kind TEXT,answer TEXT,n INTEGER,PRIMARY KEY(day,kind,answer))`)
- const released=db.prepare('SELECT rev FROM series_public WHERE id=?')
- const published=r=>r.textReady&&r.date<=moscow()&&released.get(r.id)?.rev===r.rev
- const live=()=>plan.map(item).filter(published).sort((a,b)=>b.date.localeCompare(a.date))
+ const published=r=>r.online!=null&&r.textReady&&r.date===r.releasedOn&&r.body===r.releasedBody
+ // The public list, navigation and issue page all use the same frozen text.
+ const released=db.prepare("SELECT id,title,body,date,rev FROM series_public WHERE body IS NOT NULL AND date<=? ORDER BY date DESC,id")
+ function live(){
+  return released.all(moscow()).flatMap(row=>{
+   const p=plan.find(p=>p.id===row.id)
+   return p&&row.body.trim()?[{...p,...row}]:[]
+  })
+ }
  function page(res,r,preview,thanks=false){
   const parts=r.body.trim().split(/\n\s*\n/).map(text=>({text,heading:text.length<90&&
    (/^(Пн|Вт|Ср|Чт|Пт|Сб|Вс),/.test(text)||!/[.!?…»]$/.test(text)&&!text.includes('\n'))}))
@@ -72,41 +74,59 @@ export function series({shell,app,admin,staff,db,mail,origin,maintenance}){
   const card=rows.find(p=>p.id===req.query.id)
   if(req.query.id&&!card)return res.sendStatus(404)
   const feedback=db.prepare('SELECT kind,answer,sum(n) n90,sum(CASE WHEN day>=? THEN n ELSE 0 END) n28 FROM format_feedback WHERE day BETWEEN ? AND ? GROUP BY kind,answer').all(step(moscow(),-27),step(moscow(),-89),moscow())
-  res.render('series',{...shell(req.user),section:'articles',feedback,published,rows,card,styles,can,csrf:req.user.csrf,q:req.query})
+  res.render('series',{...shell(req.user),section:'articles',feedback,published,rows,card,styles,can,workstation,
+   rights:rights(req.user,can),today:moscow(),csrf:req.user.csrf,q:req.query})
  })
+ const update=db.prepare(`UPDATE series_work SET checkedBy=?,checkedAt=?,date=?,body=?,checked=?,reviewer=?,audio=?,image=?,rev=rev+1
+  WHERE id=? AND rev=?`)
+ const release=db.prepare('INSERT OR REPLACE INTO series_public(id,rev,stamp,body,date,title) VALUES(?,?,?,?,?,?)')
+ const remove=db.prepare('DELETE FROM series_public WHERE id=?')
+ function change(r,b,actor){
+  if(String(r.rev)!==b.rev)return 409
+  const action=b.action,now=moscow()
+  const reset=()=>Object.assign(r,{checked:0,checkedBy:'',checkedAt:'',reviewer:'',audio:'',image:0})
+  const check=()=>Object.assign(r,{checked:1,checkedBy:actor,checkedAt:now})
+  if(action==='save'||action==='approvePublish'){
+   if(typeof b.body!=='string'||b.body.length>30000||!validDay(b.date))return 400
+   const body=b.body.replace(/\r\n?/g,'\n')
+   if(body!==r.body||b.date!==r.date){
+    reset()
+    Object.assign(r,{body,date:b.date})
+   }else if(action==='save')return 303
+   if(action==='approvePublish'){
+    if(!r.body.trim()||r.id==='L02'&&!r.image)return 400
+    check()
+    r.reviewer=actor
+    r.textReady=true
+   }
+  }else if(action==='check'&&r.body.trim()&&!r.checked)check()
+  else if(action==='approve'&&r.checked&&!r.reviewer)r.reviewer=actor
+  else if(action==='return'&&r.checked)reset()
+  else if(action==='image'&&r.id==='L02')r.image=1-r.image
+  else if(action==='audio'&&r.minutes&&r.reviewer&&typeof b.audio==='string'&&b.audio.length<=200)r.audio=b.audio.trim()
+  else if(!['publish','withdraw'].includes(action))return 400
+  const publishing=action==='publish'||action==='approvePublish'
+  if(publishing&&(!r.textReady||r.date>now||b.confirm!=='yes'||published(r)))return 400
+  if(action==='withdraw'&&(r.online==null||b.confirm!=='yes'))return 400
+  if(!update.run(r.checkedBy,r.checkedAt,r.date,r.body,r.checked,r.reviewer,r.audio,r.image,r.id,r.rev).changes)return 409
+  if(publishing)release.run(r.id,r.rev+1,Date.now(),r.body,r.date,r.title)
+  if(action==='withdraw')remove.run(r.id)
+  return 303
+ }
  admin.post(root,(req,res)=>{
   const {can}=staff.view('articles',req.user),b=req.body||{}
-  if(!can('articles')||b.csrf!==req.user.csrf||!can(['publish','withdraw'].includes(b.action)?'publishArticles':['approve','return'].includes(b.action)?'reviewArticles':'editArticles'))return res.sendStatus(403)
-  if(b.action==='withdraw'&&req.user.role!=='admin')return res.sendStatus(403)
+  const a=rights(req.user,can)
+  const actions=new Map([['save',a.edit],['check',a.edit],['approve',a.review],['return',a.review],
+   ['image',a.media],['audio',a.media],['publish',a.publish],['withdraw',a.withdraw],['approvePublish',a.combined]])
+  if(!can('articles')||b.csrf!==req.user.csrf||!actions.get(b.action))return res.sendStatus(403)
   const p=plan.find(p=>p.id===b.id)
   if(!p)return res.sendStatus(404)
-  const r=item(p)
-  if(String(r.rev)!==b.rev)return res.status(409).send('Версия изменилась. Откройте карточку заново.')
-  if(b.action==='publish'||b.action==='withdraw'){
-   if(b.action==='withdraw'&&!published(r))return res.sendStatus(400)
-   if(b.action==='publish'&&(!r.textReady||r.date>moscow()||b.confirm!=='yes'||published(r)))return res.sendStatus(400)
-   const result=db.prepare('UPDATE series_work SET rev=rev+1 WHERE id=? AND rev=?').run(r.id,r.rev)
-   if(!result.changes)return res.sendStatus(409)
-   if(b.action==='publish')db.prepare('INSERT OR REPLACE INTO series_public VALUES(?,?,?)').run(r.id,r.rev+1,Date.now())
-   else db.prepare('DELETE FROM series_public WHERE id=?').run(r.id)
-   staff.record('content',req.user.email)
-   return res.redirect(303,'/admin'+root+'?id='+r.id)
-  }
-  if(published(r))return res.status(409).send('Сначала снимите выпуск с сайта.')
-  if(b.action==='save'){
-   if(typeof b.body!=='string'||b.body.length>30000||typeof b.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.date)||!Number.isFinite(Date.parse(b.date))||new Date(b.date).toISOString().slice(0,10)!==b.date)return res.sendStatus(400)
-   if(b.body!==r.body||b.date!==r.date)Object.assign(r,{body:b.body,date:b.date,checked:0,reviewer:'',audio:'',image:0})
-  }else if(b.action==='check'&&r.body.trim())r.checked=1
-  else if(b.action==='approve'&&r.checked)r.reviewer=req.user.email||'Администратор'
-  else if(b.action==='return')Object.assign(r,{checked:0,reviewer:'',audio:'',image:0})
-  else if(b.action==='image'&&r.id==='L02')r.image=1-r.image
-  else if(b.action==='audio'&&r.minutes&&r.reviewer&&typeof b.audio==='string'&&b.audio.length<=200)r.audio=b.audio.trim()
-  else return res.sendStatus(400)
-  if(b.action==='check'){r.checkedBy=req.user.email||'Администратор';r.checkedAt=moscow()}
-  if(!r.checked){r.checkedBy='';r.checkedAt=''}
-  const result=db.prepare('UPDATE series_work SET checkedBy=?,checkedAt=?,date=?,body=?,checked=?,reviewer=?,audio=?,image=?,rev=rev+1 WHERE id=? AND rev=?').run(r.checkedBy,r.checkedAt,r.date,r.body,r.checked,r.reviewer,r.audio,r.image,r.id,r.rev)
-  if(!result.changes)return res.sendStatus(409)
-  res.redirect(303,'/admin'+root+'?id='+r.id)
+  let result
+  transaction(()=>{result=change(item(p),b,req.user.email||'Администратор')})
+  if(result===409)return res.status(409).send('Версия изменилась. Откройте карточку заново.')
+  if(result!==303)return res.status(result).send('Проверьте текст, дату и подтверждения. Изменения не сохранены.')
+  if(['publish','withdraw','approvePublish'].includes(b.action))staff.record('content',req.user.email)
+  res.redirect(303,'/admin'+root+'?id='+p.id)
  })
  return ()=>live().map(({id,series,title,body,format})=>({id,title,body,format,series,answer:series+' '+format}))
 }
