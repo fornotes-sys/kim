@@ -269,3 +269,5 @@
   .help-toc.is-collapsed { max-height:none; mask-image:none; -webkit-mask-image:none; }
 }
 .play-link__icon svg { width:18px; height:18px; margin:0; }
+
+@media (max-width: 600px) { .q-form .q-form__row { grid-template-columns: minmax(0, 1fr); } }

@@ -7,3 +7,19 @@
 .km-track{display:block;font:15px/1.5 var(--font-body);margin:18px 0}
 .km-track audio{display:block;width:100%;margin-top:6px}
 @media print{.km-track{display:none}}
+
+.km-print{display:none}
+.km-edition{margin:12px 0;border-bottom:1px solid #aa874966}
+.km-edition summary{padding:14px 0;cursor:pointer;color:#674918}
+@media print{
+ @page{size:A4;margin:16mm}
+ body.km-printing> :not(.km-print),body.km-printing::after,body.km-printing::before{display:none!important}
+ body.km-printing{display:block!important;overflow:visible!important;background:white!important;color:black!important}
+ body.km-printing .km-print{display:block;overflow-wrap:anywhere;white-space:normal;font:12pt/1.35 Georgia,serif}
+ body.km-printing .km-print [data-narration]{font:inherit;white-space:normal}
+ body.km-printing .km-print [data-narration].km-large{font-size:16pt}
+ body.km-printing .km-print h1{font-size:21pt;line-height:1.15;margin:0 0 4mm}
+ body.km-printing .km-print :is(h2,h3){font-size:14pt;break-after:avoid;margin:3mm 0 1mm}
+ body.km-printing .km-print p{white-space:pre-line;orphans:2;widows:2;margin:0 0 2mm}
+ body.km-printing .km-print a{color:inherit}
+}

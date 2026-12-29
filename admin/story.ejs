@@ -1,25 +1,29 @@
 <article class="km-story" id="material-<%=a.id%>">
 <div class="km-kicker">Кирилл и Мефодий · Пулковские высоты</div>
 <% if(primary){ %><h1><%=a.title%></h1><% }else{ %><h2><%=a.title%></h2><% } %>
-<div class="km-by"><%=a.author%> · Проверка — <%=a.reviewer%>, <%=date(a.checked)%> · Опубликовано <%=date(a.due)%></div>
+<% if(typeof preview!=="undefined"&&preview){ %><p class="km-by">Редакционный просмотр · <%=a.rev?"Версия "+a.rev:"Исходный текст"%></p><% }else{ %><div class="km-by"><%=a.author%> · Проверка — <%=a.reviewer%>, <%=date(a.checked)%> · Опубликовано <%=date(a.due)%></div>
 <nav class="km-tools" aria-label="Навигация по материалам">
 <a href="/materials/">Все материалы и поиск</a>
-<% for(const group of groups){ %><a href="/materials/?topic=<%=group.key%>"><%=group.title%></a><% } %>
+<% for(const group of groups){ %><a href="/materials/topic/<%=group.key%>/"><%=group.title%></a><% } %>
 <a hidden data-saved-link href="/materials/#saved">Избранное</a>
 <button type="button" hidden data-save="<%=a.id%>">В избранное</button>
 </nav>
+<% } %>
 <div class="km-grid">
-<div class="km-answer" id="answer-<%=a.id%>"><p><%=a.answer%></p>
-<small><a href="<%=permalink.split('#')[0]%>#answer-<%=a.id%>">Ссылка на ответ</a><% if(toc.length){ %> · <a href="#<%=toc[0].id%>"><%=toc[0].title%></a><% } %></small></div>
+<% if(a.answer){ %><div class="km-answer" id="short-answer-<%=a.id%>"><p><%=a.answer%></p>
+<% if(typeof preview==='undefined'||!preview){ %><small><a href="<%=publicPath(a).split('#')[0]%>#short-answer-<%=a.id%>">Ссылка на ответ</a><% if(toc.length){ %> · <a href="#<%=toc[0].id%>"><%=toc[0].title%></a><% } %></small><% } %></div><% } %>
 <div class="km-rail"><nav aria-label="В материале">
 <% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
 <a class="km-action" href="<%=action[0]%>"><%=action[1]%> →</a>
+<% if(+a.id>=81&&+a.id<=90){ %><a href="/calendar.html#schedule">Расписание прихода</a>
+<% }else if(+a.id>=51&&+a.id<=93){ %><a href="/molitvy/">Молитвослов</a>
+<% }else if(a.id==='12'){ %><a href="/calendar.html#schedule">Ближайший молебен</a><% } %>
 </nav></div>
 <div class="km-text">
-<% if(a.id==='08'){ %><div class="km-answer"><label>Дата смерти <input type="date" id="km-date" autocomplete="off"></label>
-<output aria-live="polite" id="km-days"></output><small>Расчёт на этом устройстве. Время панихиды уточните в храме.</small></div><% } %>
+<% if(a.id==='08'){ %><div class="km-answer"><label>Дата смерти <input type="date" id="km-date" disabled aria-describedby="km-days" autocomplete="off"></label>
+<output aria-live="polite" id="km-days"></output><button type="button" id="km-clear" hidden>Очистить дату</button><noscript>Для расчёта без JavaScript прибавьте к дате смерти 8 и 39 дней.</noscript><small>Расчёт на этом устройстве. Время панихиды уточните в храме.</small></div><% } %>
 <%- audio %><div data-narration><%- html %></div>
-<% if(!['32','33'].includes(a.id)){ %><div class="km-end">
+<% if(action[0].startsWith('/prayer.html')){ %><div class="km-end">
 <p>Записку можно подготовить без пожертвования.</p>
 <a href="/prayer.html?kind=health#note">О здравии</a> · <a href="/prayer.html?kind=repose#note">Об упокоении</a>
 <details><summary>Поддержать приход</summary>

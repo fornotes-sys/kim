@@ -19,6 +19,40 @@
    font.textContent=body.classList.contains('km-large')?'Обычный размер':'Крупнее'
   })
   font.setAttribute('aria-pressed','false')
+  const sheet=body.closest('.issue,.km-story,.rg-note')
+  if(sheet){
+   const heading=sheet.querySelector('h1,h2,h3')?.textContent?.trim()||document.title
+   button('Распечатать',bar,()=>{
+    const page=document.createElement('section')
+    page.className='km-print'
+    const title=document.createElement('h1')
+    title.textContent=heading
+    page.append(title)
+    for(const node of sheet.querySelectorAll('.stamp,.km-by,.km-answer:not(:has(input)),[data-narration],.paper,footer')){
+     const copy=node.cloneNode(true)
+     for(const el of copy.querySelectorAll('button,form,input,script,iframe,audio'))el.remove()
+     page.append(copy)
+    }
+    const source=document.createElement('p')
+    source.textContent='Приход святых Кирилла и Мефодия на Пулковских высотах'
+    if(!sheet.querySelector('footer'))page.append(source)
+    document.body.append(page)
+    document.body.classList.add('km-printing')
+    const clear=()=>{page.remove();document.body.classList.remove('km-printing')}
+    window.addEventListener('afterprint',clear,{once:true})
+    try{window.print()}finally{if(!window.matchMedia('print').matches)clear()}
+   })
+   button('Скачать текст',bar,()=>{
+    const parts=[sheet.querySelector('.stamp')?.textContent,heading,sheet.querySelector('.km-answer:not(:has(input))')?.innerText,body.innerText,
+     'Приход святых Кирилла и Мефодия на Пулковских высотах']
+    const url=URL.createObjectURL(new Blob(['\uFEFF',parts.filter(Boolean).join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}))
+    const a=document.createElement('a')
+    a.href=url
+    a.download='КиМ-'+heading.replace(/[^а-яёa-z0-9 -]/gi,'').slice(0,68)+'.txt'
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+   })
+  }
   if(!synth||!window.SpeechSynthesisUtterance)continue
   const files=[...body.parentElement.querySelectorAll('.km-track audio')]
   if(files.some(el=>el.getAttribute('src').includes('-text-')))continue

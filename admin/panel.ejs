@@ -1,15 +1,14 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css"></head>
-<body><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
-<aside><div class="brand"><img src="/assets/img/emblem-small.webp" width="56" alt=""><span>Кирилл и Мефодий<em>Пулковские высоты</em></span></div>
-<nav><% Object.entries(names).forEach(([key,name],i)=>{ %><% if(i===0||key==='bank'){ %><small><%=i?'Настройки':'Разделы'%></small><% } %>
-<a href="/admin/<%=key%>" aria-current="<%=key===s?'page':'false'%>"><%=name%></a><% }) %></nav>
-<form method="post" action="/admin/exit"><input type="hidden" name="csrf" value="<%=csrf%>"><button class="exit">Выйти</button></form></aside>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="studio"><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
+<%- include('rail') %>
 <main><header><span>Управление приходом</span><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a></header>
-<div class="line"><h1><%=names[s]%></h1>
+<div class="line"><h1><%=s==="routes"?"Связь":names[s]%></h1>
 <% if(content&&!form&&write){ %><a class="btn" href="?edit=new">＋ <%=({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]%></a><% } %></div>
 <% if(notice){ %><p role="status"><%=notice%></p><% } %>
-<% if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
-<% }else if(s==='articles'){ %><%- include('articles',editor) %>
+<% if(visits&&!form){ %><%- include('visit') %><% } %>
+<% if(s==='mailbox'){ %><%- include('mailbox') %>
+<% }else if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
+<% }else if(s==='articles'){ %><p><a class="btn" href="/admin/articles/series">Календарь шести серий · 90 дней</a></p><%- include('articles',editor) %>
 <% }else if(content&&form){ %>
 <form method="post" enctype="multipart/form-data" action="<%=url%>" class="box">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>">
@@ -20,6 +19,11 @@
 <% if(s==='merch'){ %><label>Цена, ₽ · необязательно<input name="price" type="number" min="1" value="<%=r.price%>"></label>
 <% }else{ %><label>Дата<input type="date" name="date" value="<%=r.date%>"></label><% } %></div>
 <% if(s==='build'){ %><label>Состояние этапа<select name="status"><option value="">Не указывать</option><% states.forEach(t=>{ %><option <%=t===r.status?'selected':''%>><%=t%></option><% }) %></select></label><% } %>
+<% if(s==='events'){ %>
+<label>Место проведения<input name="venue" maxlength="160" value="<%=r.venue||''%>"></label>
+<label>Адрес<input name="address" maxlength="300" value="<%=r.address||''%>"></label>
+<label><input type="checkbox" name="eventConfirmed" value="yes" <%=r.eventConfirmed?'checked':''%>> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>
+<% } %>
 <% if(r.image){ %><img class="preview" src="<%=photo(r)%>" alt="<%=r.alt%>"><% } %>
 <label><%=r.image?'Заменить фотографию':'Фотография'%><input type="file" name="photo" accept="image/png,image/webp,image/jpeg" <%=!r.image&&s!=='build'?'required':''%>></label><p>JPEG, PNG или WebP до 8 МБ. Для замены выберите новый файл.</p>
 <label>Описание изображения<input name="alt" maxlength="250" value="<%=r.alt%>"></label>
@@ -28,21 +32,25 @@
 </form>
 <% }else if(content){ %>
 <p>На сайте · <%=items.filter(i=>i.published).length%>　 Черновики · <%=items.filter(i=>!i.published).length%></p>
-<% if(s==='build'){ %><details class="box"><summary>Цель и сумма сбора</summary><fieldset <%=can("fund")?"":"disabled"%>><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><div class="fields"><label>Цель, ₽<input type="number" name="goal" min="1" value="<%=fund.goal%>"></label><label>Собрано, ₽<input type="number" name="raised" min="0" value="<%=fund.raised%>"></label></div><p>Укажите проверенные суммы вручную. Очистите оба поля, чтобы скрыть цифры.</p><button name="action" value="fund">Сохранить</button></form></fieldset></details><% } %>
+<% if(s==='build'&&ownerView){ %><%- include('giving') %><% } %>
+<% if(s==='build'&&!ownerView){ %><details class="box"><summary>Цель и сумма сбора</summary><fieldset <%=can("fund")?"":"disabled"%>><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><div class="fields"><label>Цель, ₽<input type="number" name="goal" min="1" value="<%=fund.goal%>"></label><label>Собрано, ₽<input type="number" name="raised" min="0" value="<%=fund.raised%>"></label></div><p>Укажите проверенные суммы вручную. Очистите оба поля, чтобы скрыть цифры.</p><button name="action" value="fund">Сохранить</button></form></fieldset></details><% } %>
 <% if(s==='merch'){ %><p>На главной показан шопер. Указанная цена не включает онлайн-продажи.</p><% } %>
 <% if(s==='events'){ %><p>Первые четыре опубликованных фотографии попадают на главную.</p><% } %>
 <div class="list"><% for(const i of items){ %><a class="row" <% if(write){ %>href="?edit=<%=i.id%>"<% } %>>
 <% if(i.image){ %><img src="<%=photo(i)%>" alt="" loading="lazy"><% }else{ %><strong><%=i.position%></strong><% } %>
 <div><h3><%=i.title%></h3><p><%=[i.status,i.date,i.price?i.price+' ₽':'',i.body].filter(Boolean).join(' · ')%></p></div>
 <span class="<%=i.published?'ok':'draft'%>"><%=i.published?'На сайте':'Черновик'%></span><% if(write){ %><b>›</b><% } %></a><% } %></div>
+<% }else if(s==='questions'){ %>
+<%- include('questions') %>
 <% }else if(s==='notes'){ %>
+<% if(delivery){ %><%- include('delivery') %><% } %>
 <% if(can('worship')){ %><a class="btn" href="/admin/notes/worship">Подготовка к богослужению →</a><% } %>
 <p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
 <% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
 <% for(const n of notes){ %>
-<article class="box"><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
-<h2><%=n.title%></h2><p><%=n.body%></p>
-<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></article>
+<article class="box note-item"><details><summary><%=n.title%> · <%=new Date(n.created).toLocaleDateString('ru-RU')%> · <%=n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'%> · № <%=n.id.slice(0,8)%></summary><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
+<h2><%=n.title%></h2><p>Принята сайтом<% if(n.state==='sent'){ %> · Передана в приход по почте<% } %><% if(n.confirmed){ %> · Поминовение подтверждено вручную, чтений — <%=n.confirmed%><% } %></p><p><%=n.body%></p>
+<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></details></article>
 <% } %>
 <% }else if(s==='visibility'){ %><%- include('visibility',report) %>
 <% }else if(s==='metrics'){ %><fieldset <%=write?"":"disabled"%>>
@@ -51,7 +59,7 @@
 <label>Номер Яндекс Метрики<input inputmode="numeric" name="ya" value="<%=metrics.ya%>" placeholder="12345678"></label>
 <label>Google Analytics 4<input name="ga" value="<%=metrics.ga%>" placeholder="G-XXXXXXXXXX"></label>
 <label><input name="active" type="checkbox" <%=metrics.active?'checked':''%>> Включить указанные счётчики</label><button>Сохранить</button></form></fieldset>
-<% }else if(s==='bank'){ %><fieldset <%=write?"":"disabled"%>>
+<% }else if(s==='bank'){ %><% if(payments){ %><%- include('giving') %><% } %><fieldset <%=write?"":"disabled"%>>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
 <h2>Интернет-эквайринг</h2><p>Приём оплаты закрыт. Здесь можно сохранить параметры терминала и запросить статус уже существующего платежа. Режим обозначает тип выданных банком данных.</p>
 <label>Терминал<select name="mode"><option value="test">Тестовый</option><option value="live" <%=bank.mode==='live'?'selected':''%>>Боевой</option></select></label>
@@ -62,7 +70,7 @@
 <details class="box"><summary>Отключить терминал</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name="action" value="clear">Удалить настройки терминала</button></form></details><% } %>
 <% }else{ %>
 <form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><h2><%=stale?'Нужна свежая копия':'Последняя копия'%></h2>
-<p><%=backups[0]?.health%></p><p>Раз в сутки сохраняются материалы, загруженные фото и настройки на этом сервере. Исходные файлы сайта и ключ шифрования хранятся отдельно. Время московское.</p>
+<p><%=backups[0]?.health%></p><p>Ежечасно сохраняются и проверяются материалы, загруженные фото и настройки на этом сервере. Исходники, реестр подписок и ключ шифрования в эту копию не входят. Время московское.</p>
 <% if(write){ %><button>Создать и проверить копию</button><% } %></form>
 <% for(const f of backups){ %><div class="line file"><span><%=f.time%> · <%=Math.ceil(f.size/1024)%> КБ</span><span><%=f.health%></span><a href="?verify=<%=f.name%>">Проверить</a></div><% } %>
 <% } %></main></body></html>

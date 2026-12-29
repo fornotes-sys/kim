@@ -1,8 +1,10 @@
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {library,groups} from './library.mjs'
 import {topicsFor,publicPath} from './topics.mjs'
-import {drafts,supply} from './readings.mjs'
+import {seasonPlan} from './seasons.mjs'
+import {validDay,drafts,moscow,readings,dayDraft,preparation} from './readings.mjs'
 import {releases} from './releases.mjs'
 import MarkdownIt from 'markdown-it'
 const md=new MarkdownIt({html:false}).disable(['image'])
@@ -10,25 +12,58 @@ const stages={draft:'Черновик',editing:'Редактура',review:'На
 const actions={save:['editArticles','draft'],edit:['editArticles','editing'],submit:['editArticles','review'],approve:['reviewArticles','approved'],return:['reviewArticles','editing'],restore:['editArticles','draft'],archive:['editArticles','archive']}
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
-const batch=id=>id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
+const rules=['rule-short','rule-morning','rule-evening','rule-thanks']
+const fullRules=['full-morning','full-evening','full-communion','full-thanks']
+const bodyLimit=id=>fullRules.includes(id)?40000:30000
+const bookIds=['prayerbook',...rules,...fullRules]
+const batch=id=>fullRules.includes(id)?'full':rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
- return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,51).flatMap(line=>{
+ return readFileSync(plan,'utf8').trim().split(/\r?\n/).slice(1,101).flatMap(line=>{
   const [num,,title,path,type,next,,ws,query,volume]=line.split('\t')
   const id=num.padStart(2,'0'),file=join(folder,'pilot',id+'.md')
   if(!existsSync(file))return []
   const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
   if(heading!=='## '+title)return []
-  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:lines.join('\n').trim(),author:'',answer:suggestions.get(id)?.answer||'',seo:suggestions.get(id)?.seo||title}]
+  const text=lines.join('\n').trim(),hint=suggestions.get(id)
+  // 51–100 already include the lead in Markdown. Keep it exactly once.
+  const lead=Number(id)>50?text.split('\n\n')[0]:''
+  const answer=lead||hint?.answer||''
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:text.slice(lead.length).trim(),author:'',answer,seo:hint?.seo||title}]
  })
+}
+function prayerbook(){
+ return bookIds.flatMap(id=>{
+  const file=join(folder,'pilot',id+'.md')
+  if(!existsSync(file))return []
+  const [heading,answer,...parts]=readFileSync(file,'utf8').trim().split(/\r?\n\r?\n/)
+  const title=heading.slice(3)
+  return [{id,title,answer,body:parts.join('\n\n'),path:id==='prayerbook'?'/molitvy/':'/molitvy/'+id+'/',type:'Молитвослов',next:id==='prayerbook'?'55':'prayerbook',ws:'—',query:'Сборник по нескольким темам',volume:'',author:'',seo:title}]
+ })
+}
+function preview(doc,list){
+ if(!bookIds.includes(doc.id))return {html:md.render(doc.body),chapters:[],books:[]}
+ const tokens=md.parse(doc.body,{})
+ const chapters=[]
+ tokens.forEach((token,i)=>{
+  if(token.type!=='heading_open'||token.tag!=='h3')return
+  const anchor='prayer-'+(chapters.length+1)
+  token.attrSet('id',anchor)
+  chapters.push({anchor,title:tokens[i+1].content})
+ })
+ const books=bookIds.map(key=>list.find(x=>x.id===key)).filter(x=>x&&x.id!==doc.id&&x.stage!=='archive')
+ return {html:md.renderer.render(tokens,md.options,{}),chapters,books}
 }
 export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
+ const shelf=library(db)
  const release=releases(db,check)
- const sources=[...pilot(),...drafts()]
+ const cyclesFile=join(folder,'pilot','cycles.json')
+ const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
+ const sources=[...pilot(),...prayerbook(),...drafts()]
  const all=()=>db.prepare('SELECT id, max(rev) rev, stage,doc FROM article_versions GROUP BY id ORDER BY id').all().map(row=>({...JSON.parse(row.doc),rev:row.rev,stage:row.stage}))
  const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:JSON.parse(v.doc)}))
  function add(doc,rev,stage,actor,comment=''){
@@ -37,21 +72,37 @@ export function articles(db,check){
  function view({id,version,q='',status=''}){
   check(typeof q==='string'&&q.length<=200&&(!status||Object.hasOwn(stages,status)))
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
-  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
+  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.seo,a.query,a.answer,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
-  const result={topicsFor,publicPath,batch,reserve:supply(release.live()),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+  const day=moscow(),{fortnight,reserve}=preparation(overview,day)
+  const planned=list.map(a=>({...a,...overview(a.id)}))
+  const result={library:shelf.dashboard([...planned,...missing],reserve,day),firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
+   fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,suggestion:suggestions.get(id),...release.status(id),current,shown,versions,doc:shown.doc,html:md.render(shown.doc.body),next:list.find(x=>x.id===shown.doc.next)}
+  const source=sources.find(x=>x.id===id),hint=suggestions.get(id)
+  const suggestion=source&&hint?{...hint,body:source.body,answer:source.answer,
+   links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
+  return {...result,suggestion,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
+  if(['submit','approve','schedule','publish'].includes(op)){
+   check(typeof b.id==='string'&&!['fourth','book','rules','full'].includes(batch(b.id)),'Эта подборка пока доступна только в черновиках')
+  }
   if(['publish','schedule','cancel','withdraw'].includes(op)){
    check(can('publishArticles'),'Нет права выпуска')
    return release.update(b,actor)
+  }
+  if(op==='newDay'){
+   check(can('editArticles')&&readings.has(b.day),'Нет проверенного чтения')
+   const doc=dayDraft(readings.get(b.day))
+   check(!history(doc.id).length,'Беседа уже добавлена. Обновите список.')
+   add(doc,1,'draft',actor,'Из календаря')
+   return doc.id
   }
   if(op==='import'){
    check(can('editArticles'))
@@ -78,7 +129,12 @@ export function articles(db,check){
    doc=old.doc
    comment='Восстановлена версия '+old.rev
   }else if(op==='save'){
-   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',30000,true),seo:field('seo',200)}
+   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
+   if(Number(doc.id)>0){
+    const sourceNote=field('sourceNote',400),reviewDate=field('reviewDate',10)
+    check(!reviewDate||validDay(reviewDate),'Проверьте дату анализа')
+    doc={...doc,sourceNote,sourceBy:sourceNote&&b.verified==='yes'?actor:'',linksOK:b.linksOK==='yes',reviewDate}
+   }
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
    if(op==='approve')doc={...doc,reviewer:field('reviewer',120,true),checked:Date.now()}
@@ -90,5 +146,5 @@ export function articles(db,check){
   add(doc,v.rev+1,stage,actor,comment)
   return doc.id
  }
- return {view,change,live:release.live,render:text=>md.render(text)}
+ return {requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }
