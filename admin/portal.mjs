@@ -1,7 +1,8 @@
+import {terms} from './search-terms.mjs'
 import {suggestions} from './search.mjs'
 import {support} from './reports.mjs'
 import {registerMaps,statusPage} from './seo.mjs'
-import {directory} from './navigation.mjs'
+import {searchDirectory} from './navigation.mjs'
 import {renderDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
@@ -155,7 +156,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   crumbs.append($('<span aria-current="page">').text(title))
   $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,faq:q&&!topic?search(fixedAnswers(source),q):[],topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
    replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
-   groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+   groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(searchDirectory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(pageItems.length>1)$('main article.km-story').first().find('.km-by').before(questionLinks(pageItems))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
   metadata($,origin,path,a?.seo||title,a?.answer||topic?.hint||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
@@ -221,21 +222,6 @@ function metadata($,origin,path,title,desc,items,standalone){
  $('head').append('<script type="application/ld+json">'+json+'</script>')
 }
 
-const families=['крещен','венчан','исповед','причаст','священник','строительств','пожертвован','отпеван','годовщин','радониц','записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
-function terms(s=""){
- return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что','перед','мне','ли','можно','где','подать','заказать','написать','й'].includes(x)).map(x=>{
-  if(/^(помол|молюсь|молиться)/.test(x))return 'молитва'
-  if(/^(упок|поко|усопш|умерш|покойн)/.test(x))return 'упокой'
-  if(/^(здоров|здрав)/.test(x))return 'здравие'
-  if(/^(дет|ребен|сын|доч)/.test(x))return 'дети'
-  if(/^мол(ит|ят|юсь|иться)/.test(x))return 'молитва'
-  if(/^(боле|боля|больн|забол)/.test(x))return 'болезнь'
-  if(/^(учеб|учен|учит)/.test(x))return 'учеба'
-  if(/^(сороков|40$)/.test(x))return '40'
-  if(/^(девят|9$)/.test(x))return '9'
-  return families.find(k=>x.startsWith(k))||x
- })||[]
-}
 const phrase=s=>(s||'').toLowerCase().replaceAll('ё','е').replaceAll('́','').replace(/[^а-яa-z0-9]+/g,' ').trim()
 export function search(list,q){
  if(!q)return list

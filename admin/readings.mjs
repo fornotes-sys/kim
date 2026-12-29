@@ -72,6 +72,10 @@ export function renderDay(original,requested,editorial,origin,now=new Date(),pla
  $('#kc-picker').attr('value',day)
  $('#kc-link').attr('href','https://azbyka.ru/days/'+day)
  $('.kc-calendar').attr('data-server-day',day)
- $('#schedule').before(card({seasonal:selections(live,day),publicPath,day,label,clock,r,published,prev:step(day,-1),next:step(day,1)}))
+ // Keep the prepared dates reachable even when today is outside the collection.
+ const dates=r?[]:[...readings.keys()]
+ const edge=day<dates[0]?dates[0]:dates.at(-1)
+ const nearest=edge?{day:edge,label:new Date(edge).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'UTC'})}:null
+ $('#schedule').before(card({nearest,seasonal:selections(live,day),publicPath,day,label,clock,r,published,prev:step(day,-1),next:step(day,1)}))
  return $.html()
 }

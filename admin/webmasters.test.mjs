@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {step} from './readings.mjs'
-import {visibility} from './visibility.mjs'
+import {visibility,visibilityPath} from './visibility.mjs'
 import {monthly} from './monthly.mjs'
 import {indexing} from './seo.mjs'
 import {registerWebmasters,webmasters} from './webmasters.mjs'
@@ -119,6 +119,40 @@ test('Оба API · первая загрузка, 180 дней, нормали�
  assert.doesNotMatch(stored,/secret|private|other.invalid|\?date=|test-client/)
  assert.equal(indexing(options).open(),false)
  assert.deepEqual(options.get('seo'),{})
+})
+
+test('Оба адреса календаря учитываются один раз, включая прежние ручные строки',async t=>{
+ const {api,db,stats,report,status,pages,data}=setup(t)
+ const alias='/kalendar/evangelie/',page='/calendar.html'
+ data.google=[gRow(alias,30,1)]
+ api.configure(enable('google'))
+ await api.tick()
+ const raw=day+';Google;'+alias+';20;2'
+ assert.throws(()=>stats.parse(raw+'\n'+day+';Google;'+page+';3;0'),/Дублируется/)
+ const legacy=db.prepare("INSERT OR REPLACE INTO visibility VALUES(?,?,'Google',?,'search',?,?)")
+ legacy.run(origin,day,page,40,4)
+ legacy.run(origin,day,alias,20,2)
+ legacy.run('https://other.invalid',day,page,50,5)
+ const verify=(n,k)=>{
+  const result=report()
+  assert.deepEqual(result.summary[0].current,{n,k})
+  assert.deepEqual(result.items.map(r=>r.page),[page])
+  assert.deepEqual(result.byTopic[0].current,{n,k})
+  assert.equal(status()[1].current.manual,1)
+  const {periods}=monthly(db,assert.ok,origin).view({month:'2025-03',feast:day,prior:'2024-03-19'})
+  for(const period of periods.slice(0,2))assert.deepEqual([period.shows,period.clicks,period.days],[n,k,1])
+ }
+ verify(20,2)
+ stats.apply(stats.parse(day+';Google;'+page+';15;1'))
+ verify(15,1)
+ stats.apply(stats.parse(raw))
+ verify(20,2)
+ assert.equal(pages()[0].n,30)
+})
+
+test('Возврат после импорта сохраняет выбранные даты и открытый отчёт поиска',()=>{
+ assert.equal(visibilityPath({period:'7',end:day,web:'1',raw:'private'}),'/admin/visibility?period=7&end='+day+'&web=1#web')
+ assert.equal(visibilityPath({period:'0',end:'2025-02-31',web:['1']}),'/admin/visibility')
 })
 
 test('Повтор обновляет полученные строки, не стирает пропуски и не удваивает показы',async t=>{

@@ -15,6 +15,7 @@
 <%- include("formats") %>
 <p>Показы и клики поступают из Яндекс Вебмастера, Google Search Console и таблиц. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>
 <form class="filter">
+<% if(showWeb){ %><input type="hidden" name="web" value="1"><% } %>
 <label>Дней<select name="period"><% for(const n of ['7','28','90']){ %><option <%=n===period?'selected':''%>><%=n%></option><% } %></select></label>
 <label>По дату включительно<input type="date" name="end" value="<%=end%>" required></label>
 <button>Показать</button></form>
@@ -39,6 +40,6 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
 <p>Только числа и путь без параметров. Не добавляйте тексты вопросов и имена. Если день, источник и адрес совпадают, в отчёт попадёт последняя строка из таблицы. Данные API сохранятся отдельно.</p>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>">
 <textarea aria-label="Строки отчёта" name="raw" rows="6" required <%=preview?'readonly':''%> placeholder="ГГГГ-ММ-ДД;Google;/materials/;показы;клики"><%=raw%></textarea>
-<% if(preview){ %><p>Проверено строк — <%=preview.length%>. Данные ещё не записаны.</p><button name="op" value="import">Подтвердить замену</button> <a href="/admin/visibility">Отменить</a>
+<% if(preview){ %><p>Проверено строк — <%=preview.length%>. Данные ещё не записаны.</p><button name="op" value="import">Подтвердить замену</button> <a href="/admin/visibility?period=<%=period%>&amp;end=<%=end%><%=showWeb?'&web=1#web':''%>">Отменить</a>
 <% }else{ %><button name="op" value="preview">Проверить строки</button><% } %></form></details><% } %>
 </section>

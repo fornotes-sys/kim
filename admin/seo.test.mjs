@@ -7,7 +7,7 @@ import {load} from 'cheerio'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
 import {portal} from './portal.mjs'
 import {renderPage,docs} from './site.mjs'
-import {readings} from './readings.mjs'
+import {readings,step} from './readings.mjs'
 
 const origin='https://parish.invalid'
 const row={id:'01',title:'Помощь близким',body:'Текст',author:'Автор',reviewer:'Рецензент',checked:1,due:1000,answer:'Ответ',path:'/molitvy/o-zdravii/'}
@@ -176,4 +176,16 @@ test('Шапка, календарная полоса, меню и подвал 
   }
  }
  assert.ok(!readFileSync(docs+'/assets/js/reading-preview.js','utf8').includes('"note":'))
+})
+
+test('Календарь · за границей подготовленных дат есть путь к чтениям, сама дата закрыта',async t=>{
+ const {read}=await fixture(t,{approved:true})
+ const days=[...readings.keys()]
+ for(const [edge,offset] of [[days[0],-10],[days.at(-1),10]]){
+  const res=await read('/calendar.html?date='+step(edge,offset))
+  assert.equal(res.headers.get('x-robots-tag'),'noindex')
+  const $=load(await res.text())
+  assert.equal($('#gospel a[href="/calendar.html?date='+edge+'#gospel"]').length,1)
+  assert.equal($('link[rel=canonical]').attr('href'),origin+'/calendar.html')
+ }
 })

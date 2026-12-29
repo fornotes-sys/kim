@@ -1,7 +1,8 @@
 // Run from admin/. Only public directory entries and Scripture references belong on Pages.
 import {load} from 'cheerio'
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs'
-import {directory} from './navigation.mjs'
+import {terms} from './search-terms.mjs'
+import {searchDirectory} from './navigation.mjs'
 import {readings} from './readings.mjs'
 import {prayerView} from './prayerbook.mjs'
 import {render} from 'ejs'
@@ -14,18 +15,24 @@ for(const section of ['materials','molitvy']){
  const name=search?'Материалы и поиск':'Молитвослов'
  $('title').text(name+' · Приход на Пулковских высотах')
  $('meta[property="og:title"]').attr('content',name)
- $('meta[name=description],meta[property="og:description"]').remove()
+ const description=search?'Поиск по разделам прихода. Здесь можно найти расписание, чтения дня и ответы на вопросы.':'Молитвы готовятся к публикации. Пока можно задать вопрос священнику.'
+ $('meta[name=description],meta[property="og:description"]').attr('content',description)
+ $('meta[property="og:image"]').attr('content','../assets/img/hero.webp')
  $('[aria-current]').removeAttr('aria-current')
- $('main').html(search?render(read('catalog.ejs'),{topic:null,choices:[],q:'',rows:[],guides:directory}):render(read('prayerbook.ejs'),prayerView([],null,()=>'')))
+ const catalog={topic:null,choices:[],q:'',rows:[],guides:searchDirectory,faq:[],replies:[],editions:[],groups:[],thanks:false}
+ $('main').html(search?render(read('catalog.ejs'),catalog):render(read('prayerbook.ejs'),prayerView([],null,()=>'')))
  $('head').append('<style>'+read(search?'portal.css':'prayerbook.css')+'</style>')
  if(search){
+  $('main').prepend('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a><span aria-current="page">Материалы прихода</span></nav>')
+  // Pages searches the public directory only, without article counters or favourites.
+  $('[data-count],[data-saved-link],#saved').remove()
+  $('main a[href="/prayer.html#note"]').attr('href','/prayer.html#prayer-kind')
   $('.km-find').attr('action','./').after('<p role="status" id="matches"></p>')
   $('.km-find input').attr('placeholder','Например, записки или календарь')
   $('body').append('<script src="filter.js"></script>')
-  writeFileSync(docs+'materials/filter.js','const descriptions='+JSON.stringify(directory.map(a=>a.answer))+';\n'+read('preview-filter.js'))
+  writeFileSync(docs+'materials/filter.js',terms.toString()+'\nconst descriptions='+JSON.stringify(searchDirectory.map(a=>a.answer))+';\n'+read('preview-filter.js'))
  }
  if(search)$('.nav__list a[href="materials/"]').attr('aria-current','page')
- $('main a[href="/questions.html"]').attr('href','/#questions')
  for(const key of ['href','src'])$('['+key+']').each((_,el)=>{
   let v=$(el).attr(key)
   if(/^(?:https?:|tel:|mailto:|#|filter.js)/.test(v))return

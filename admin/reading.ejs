@@ -7,7 +7,8 @@
 <% if(r.commentary){ %><a href="<%=r.commentary%>">Толкование блаженного Феофилакта Болгарского</a><% } %></div>
 <% if(published){ %><div class="rg-note"><h3>О прочитанном</h3><%- published.audio %><div data-narration><%- published.html %></div><small><%=published.author%> · Проверка — <%=published.reviewer%></small></div><% } %>
 <p>Здесь выбран один отрывок. <a href="<%=r.source%>">Все чтения и святые дня на «Азбуке веры»</a></p>
-<% }else{ %><h2 id="gospel-title">Чтения на выбранную дату</h2><p>Откройте <a href="https://azbyka.ru/days/<%=day%>">церковный календарь на «Азбуке веры»</a>. Приходская подборка на этот день пока не готова.</p><% } %>
+<% }else{ %><h2 id="gospel-title">Чтения на выбранную дату</h2><p>Откройте <a href="https://azbyka.ru/days/<%=day%>">церковный календарь на «Азбуке веры»</a>. Приходская подборка на этот день пока не готова.</p>
+<% if(nearest){ %><p><a href="/calendar.html?date=<%=nearest.day%>#gospel">Ближайшая готовая подборка на <%=nearest.label%></a></p><% } } %>
 <% for(const group of seasonal){ %><nav class="rg-season" aria-label="<%=group.title%>"><h3><%=group.title%></h3>
 <% for(const a of group.items){ %><a href="<%=publicPath(a)%>"><%=a.title%> →</a><% } %></nav><% } %>
 <nav class="rg-links" aria-label="Выбор дня">
