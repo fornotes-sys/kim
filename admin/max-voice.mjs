@@ -2,6 +2,8 @@ import {spawn} from 'node:child_process'
 
 const limit=10*1024*1024
 const samples=180*16000*2
+// Whisper can return a non-empty control token for a recording without speech.
+const noSpeech=/^(?:(?:\[(?:BLANK_AUDIO|NO_SPEECH|SILENCE)\]|<\|nospeech\|>)[\s.,!?]*)+$/i
 // A hint for the local recognizer only. Never rewrite a dictated name or term.
 const vocabulary='Божественная литургия, исповедь, Причастие, молебен, панихида, сорокоуст, проскомидия, огласительные беседы, храм святых равноапостольных Кирилла и Мефодия на Пулковских высотах.'
 export function voicePort(){
@@ -62,6 +64,13 @@ export function wav(data){
  })
 }
 
+export function transcriptText(text){
+ if(typeof text!=='string')throw Error('text')
+ const transcript=text.trim()
+ if(!transcript||transcript.length>3600||noSpeech.test(transcript)||transcript.includes(vocabulary)||!/[\p{L}\p{N}]/u.test(transcript))throw Error('text')
+ return transcript
+}
+
 export async function transcribe(value,allowed=()=>true){
  const port=voicePort()
  if(!port)throw Error('disabled')
@@ -77,6 +86,5 @@ export async function transcribe(value,allowed=()=>true){
   method:'POST',body:form,redirect:'error',signal:AbortSignal.timeout(120000)})
  if(!result.ok)throw Error('speech')
  const {text}=await result.json()
- if(typeof text!=='string'||!text.trim()||text.trim().length>3600||text.includes(vocabulary)||!/[\p{L}\p{N}]/u.test(text))throw Error('text')
- return text.trim()
+ return transcriptText(text)
 }

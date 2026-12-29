@@ -9,7 +9,7 @@ import {checkOrigin} from './check-origin.mjs'
 import {revision} from './privacy.mjs'
 import {sourceReview} from './source-review.mjs'
 import {once} from 'node:events'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
 import {DatabaseSync,backup} from 'node:sqlite'
 import {createServer} from 'node:net'
@@ -217,6 +217,10 @@ try{
  assert.throws(()=>verify(damaged,current.files['subscriptions.sqlite'].sha256),/Bad file digest/)
  assert.throws(()=>verify(damaged,sha(damaged)))
  await stop(original.child)
+ const drill=JSON.parse(execFileSync(process.execPath,['recovery-set.mjs','drill',archive,latest,root],{cwd:admin,env:{KIM_KEY:key},encoding:'utf8'}))
+ assert.equal(drill.ok,true)
+ assert.equal(drill.keyCheck,'verified')
+ assert.ok(!fs.readdirSync(root).some(n=>n.startsWith('kim-drill-')))
  const start=performance.now()
  const restored=await restoreSet(archive,latest,target)
  assert.equal(restored.release,first.release)
@@ -246,7 +250,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)

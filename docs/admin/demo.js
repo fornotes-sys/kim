@@ -330,7 +330,7 @@ function draw(preview=null){
   report.showAI=params.ai==='1'||!!params.aiMonth
   if(preview){report.preview=preview.rows;report.raw=preview.raw}
  }
- const model={...db,visits:section==='events'?db.visits:null,primary:true,ownerView:true,account:'Отец Кирилл · демо',printAllowed:true,section,items,edit,form:!!edit||params.edit==='new',enabled:true,ready:true,can:()=>true,write:true,stale:false,csrf:'',notice:'',probe:{ready:db.connections.every(c=>c.connected),...db.probe},mailNotice:null,testNotice:null,
+ const model={...db,visits:section==='events'?db.visits:null,primary:true,ownerView:true,account:'Отец Кирилл · демо',printAllowed:true,section,items,edit,form:!!edit||params.edit==='new',enabled:true,ready:true,can:()=>true,write:true,demoPayment:null,backupWarning:'',csrf:'',notice:'',probe:{ready:db.connections.every(c=>c.connected),...db.probe},mailNotice:null,testNotice:null,
  unreadCount:mail.filter(q=>!q.seen).length,questions:{...db.questions,open:Number(params.open),rows:mail.filter(q=>!unread||!q.seen),unread,more:false},
  report,editor:editor(),service:section==='notes'?service:null,album:section==='events'&&(edit?.kind==='album'||params.kind==='album')}
  if(section==='notes'){
@@ -340,6 +340,7 @@ function draw(preview=null){
  if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,delivery,overdue,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
  if(view==='series')Object.assign(model,{section:'articles',rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
  if(section==='backups'){
+  model.storage={available:'12 ГиБ',estimate:'48 КиБ',count:262144}
   model.backups=db.backups.map((b,i)=>i===0||params.verify===b.name?b:{...b,health:''})
   if(params.verify){
    const b=db.backups.find(row=>row.name===params.verify)

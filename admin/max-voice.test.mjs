@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {setImmediate as tick} from 'node:timers/promises'
 import {renderFile} from 'ejs'
 import {fileURLToPath} from 'node:url'
-import {audioURL,transcribe,wav} from './max-voice.mjs'
+import {audioURL,transcribe,transcriptText,wav} from './max-voice.mjs'
 import {priestAlerts} from './priest-alerts.mjs'
 import {questionDesk} from './questions.mjs'
 
@@ -24,6 +24,13 @@ function environment(t){
  process.env.KIM_WHISPER_PORT='18765'
  process.env.KIM_MAX_MEDIA_HOSTS='cdn.example.test'
 }
+
+test('MAX · маркеры тишины не подменяют диктовку, содержательный текст сохраняется дословно',()=>{
+ for(const value of [' [BLANK_AUDIO]\n[BLANK_AUDIO]. ','<|nospeech|>','[SILENCE] [NO_SPEECH]'])
+  assert.throws(()=>transcriptText(value),/text/)
+ for(const value of ['Ирина, литургия 12 января в 9:00.\nПриходите к началу.','Что означает [BLANK_AUDIO]?'])
+  assert.equal(transcriptText(value),value)
+})
 
 test('MAX · диктовка ограничена адресом, объёмом, длительностью и проверкой прав',async t=>{
  environment(t)

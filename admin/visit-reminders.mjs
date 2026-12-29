@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {revision} from './privacy.mjs'
 
 const day=86400000
+const retryDelay=15*60000
 const address=v=>typeof v==='string'&&v.length<=254&&!/[\x00-\x1f\x7f]/.test(v)&&/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(v)
 
 // Kept outside the content database so a site restore cannot undo an unsubscribe.
@@ -44,8 +45,9 @@ export function visitReminders({app,file,current,start,summary,mail,origin,encry
   const changed=run(`INSERT INTO visit_reminders(visit,person,contact,requested,code,stop,revision,starts)
    VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(visit,person) DO UPDATE SET
    contact=excluded.contact,requested=excluded.requested,code=excluded.code,stop=excluded.stop,
-   revision=excluded.revision,starts=excluded.starts WHERE confirmed IS NULL AND requested<?`,
-   r.id,person,encrypt(JSON.stringify({to,stop,revision})),now,hash(code),hash(stop),r.rev,start(r),now-900000).changes
+   revision=excluded.revision,starts=excluded.starts
+   WHERE confirmed IS NULL AND (revision<>excluded.revision OR requested<=?)`,
+   r.id,person,encrypt(JSON.stringify({to,stop,revision})),now,hash(code),hash(stop),r.rev,start(r),now-retryDelay).changes
   if(changed)try{
    await mail.notify(to,'Подтвердите напоминание о богослужении',[
     summary(r),
@@ -54,6 +56,7 @@ export function visitReminders({app,file,current,start,summary,mail,origin,encry
     'Отказаться от писем об этой встрече',stopURL(stop)].join('\n'))
   }catch{
    run('DELETE FROM visit_reminders WHERE code=?',hash(code))
+   record('mailingError')
    return reply(res,'Не удалось отправить письмо. Попробуйте позже.')
   }
   reply(res,'Проверьте почту. Ссылка действует сутки. Если вы уже подтвердили напоминание, повторно делать это не нужно.')
@@ -81,20 +84,29 @@ export function visitReminders({app,file,current,start,summary,mail,origin,encry
   busy=true
   try{
    run('DELETE FROM visit_reminders WHERE confirmed IS NULL AND requested<=?',Date.now()-day)
+   // During a restore the calendar may be older than subscriptions.sqlite.
+   if(maintenance)return
    const rows=new Map(current().map(r=>[r.id,r]))
    for(const {visit} of db.prepare('SELECT DISTINCT visit FROM visit_reminders').all()){
     const r=rows.get(visit)
     if(!r)run('DELETE FROM visit_reminders WHERE visit=?',visit)
     else run('DELETE FROM visit_reminders WHERE visit=? AND confirmed IS NULL AND revision<>?',visit,r.rev)
    }
-   if(maintenance||!formsEnabled||!mail.enabled)return
+   if(!formsEnabled||!mail.enabled)return
    const pending=db.prepare('SELECT stop,visit,revision,due FROM visit_reminders WHERE confirmed IS NOT NULL AND retry<=?').all(Date.now())
    for(const item of pending){
     const row=rows.get(item.visit)
     if(!row||row.rev===item.revision&&(!item.due||item.due>Date.now()))continue
     // Recheck the meeting and consent after any earlier asynchronous delivery.
-    const r=event(item.visit),p=one('SELECT * FROM visit_reminders WHERE stop=? AND confirmed IS NOT NULL',item.stop)
-    if(!p||!r||!mail.enabled)continue
+    const r=event(item.visit)
+    if(!r||!mail.enabled)continue
+    // Reserve the attempt before waiting on SMTP. A second worker may have
+    // delivered it since the scan. A stopped worker leaves a bounded retry.
+    const now=Date.now()
+    const p=one(`UPDATE visit_reminders SET retry=?
+     WHERE stop=? AND confirmed IS NOT NULL AND retry<=? AND (revision<>? OR due<=?)
+     RETURNING *`,now+retryDelay,item.stop,now,r.rev,now)
+    if(!p)continue
     const changed=r.rev!==p.revision
     const moved=start(r)!==p.starts
     const subject=r.cancelled?'Богослужение отменено':moved?'Богослужение перенесли':changed?'Изменилось объявление о богослужении':'Напоминание о богослужении'
@@ -110,7 +122,7 @@ export function visitReminders({app,file,current,start,summary,mail,origin,encry
      if(r.cancelled)drop(p.stop)
      else run('UPDATE visit_reminders SET revision=?,starts=?,due=?,retry=0 WHERE stop=?',r.rev,start(r),due>Date.now()?due:null,p.stop)
     }catch{
-     run('UPDATE visit_reminders SET retry=? WHERE stop=?',Date.now()+900000,p.stop)
+     run('UPDATE visit_reminders SET retry=? WHERE stop=?',Date.now()+retryDelay,p.stop)
      record('mailingError')
     }
    }

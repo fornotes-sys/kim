@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
+import {createHash,randomBytes,createCipheriv} from 'node:crypto'
+import {spawnSync} from 'node:child_process'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import fs from 'node:fs'
 import {tmpdir} from 'node:os'
-import {createSet,verifySet,restoreSet} from './recovery-set.mjs'
+import {createSet,verifySet,restoreSet,drillSet} from './recovery-set.mjs'
 
 const release='c'.repeat(40)
 function setup(t){
@@ -14,7 +15,7 @@ function setup(t){
  fs.mkdirSync(data)
  const db=new DatabaseSync(join(data,'kim.sqlite')),subs=new DatabaseSync(join(data,'subscriptions.sqlite'))
  t.after(()=>{db.close();subs.close();fs.rmSync(root,{recursive:true,force:true})})
- db.exec('PRAGMA journal_mode=WAL;CREATE TABLE settings(v);CREATE TABLE items(id TEXT PRIMARY KEY,doc TEXT NOT NULL);CREATE TABLE media(id TEXT PRIMARY KEY,data BLOB NOT NULL);INSERT INTO settings VALUES (7)')
+ db.exec("PRAGMA journal_mode=WAL;CREATE TABLE settings(k TEXT PRIMARY KEY,v);CREATE TABLE items(id TEXT PRIMARY KEY,doc TEXT NOT NULL);CREATE TABLE media(id TEXT PRIMARY KEY,data BLOB NOT NULL);INSERT INTO settings VALUES ('test',7)")
  subs.exec('CREATE TABLE optins(v);CREATE TABLE receipt(v);CREATE TABLE delivery(v)')
  fs.writeFileSync(join(data,'.env'),'exclude')
  fs.writeFileSync(join(data,'outbox'),'exclude')
@@ -113,4 +114,68 @@ test('Данные альбома · проверяются все снимки 
   assert.deepEqual(JSON.parse(restored.prepare('SELECT doc FROM items').get().doc),album)
   assert.ok(bytes.equals(restored.prepare('SELECT data FROM media WHERE id=?').get(id).data))
  }finally{restored.close()}
+})
+
+test('Восстановление сбрасывает старое разрешение поиска только в новой копии и сверяет итоговый файл',async t=>{
+ const {db,data,set,out}=setup(t)
+ const old={approvedOrigin:'https://example.invalid',unrelated:42}
+ db.prepare("INSERT INTO settings VALUES ('seo',?)").run(JSON.stringify(old))
+ const source=await createSet(data,set,release)
+ const restored=await restoreSet(set,set,out)
+ const seo=conn=>JSON.parse(conn.prepare("SELECT v FROM settings WHERE k='seo'").get().v)
+ assert.equal(restored.indexPermissionCleared,true)
+ assert.deepEqual(seo(db),old)
+ const dest=new DatabaseSync(join(out,'kim.sqlite'),{readOnly:true})
+ try{assert.deepEqual(seo(dest),{...old,approvedOrigin:null})}finally{dest.close()}
+ assert.deepEqual(await verifySet(set),source)
+ const digest=createHash('sha256').update(fs.readFileSync(join(out,'kim.sqlite'))).digest('hex')
+ assert.equal(digest,restored.files['kim.sqlite'].sha256)
+ assert.notEqual(digest,source.files['kim.sqlite'].sha256)
+})
+
+test('У разных реестров с одинаковой отметкой времени нельзя выбрать более свежий',async t=>{
+ const {db,data,set,subs,out}=setup(t)
+ const first=await createSet(data,set,release)
+ subs.exec('INSERT INTO delivery VALUES(1)')
+ const next=set+'-2'
+ await createSet(data,next,release)
+ const path=join(next,'manifest.json')
+ const updated=JSON.parse(fs.readFileSync(path,'utf8'))
+ updated.started=updated.ledgerAt=first.ledgerAt
+ fs.writeFileSync(path,JSON.stringify(updated))
+ await assert.rejects(restoreSet(set,next,out),/Ambiguous/)
+ assert.ok(!fs.existsSync(out))
+ assert.ok(db.isOpen)
+})
+
+test('Учебное восстановление проверяет настройки без сети, скрывает данные и убирает только свою копию',async t=>{
+ const {db,data,set,out}=setup(t)
+ const key=randomBytes(32)
+ const wrap=value=>{
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
+  return Buffer.concat([iv,cipher.update(value),cipher.final(),cipher.getAuthTag()]).toString('base64')
+ }
+ const marker='private-marker'
+ const insert=db.prepare('INSERT INTO settings VALUES (?,?)')
+ insert.run('bank',JSON.stringify({secret:wrap(marker)}))
+ insert.run('delivery',JSON.stringify({build:wrap(JSON.stringify({name:marker}))}))
+ for(const k of ['mail-smtp','mail-imap','priestMax'])insert.run(k,JSON.stringify({data:wrap(JSON.stringify({name:marker}))}))
+ const original=await createSet(data,set,release)
+ fs.mkdirSync(out)
+ fs.writeFileSync(join(out,'keep'),'keep')
+ const run=env=>spawnSync(process.execPath,['recovery-set.mjs','drill',set,set,out],{cwd:import.meta.dirname,env,encoding:'utf8'})
+ const pass=run({KIM_KEY:key.toString('hex')})
+ assert.equal(pass.status,0,pass.stderr)
+ assert.equal(JSON.parse(pass.stdout).keyCheck,'verified')
+ assert.ok(!pass.stdout.includes(marker))
+ assert.deepEqual(fs.readdirSync(out),['keep'])
+ const missing=run({})
+ assert.equal(JSON.parse(missing.stdout).keyCheck,'not-provided')
+ const wrong=run({KIM_KEY:randomBytes(32).toString('hex')})
+ assert.equal(wrong.status,1)
+ assert.equal(wrong.stdout,'')
+ assert.ok(!wrong.stderr.includes(marker))
+ assert.deepEqual(fs.readdirSync(out),['keep'])
+ assert.deepEqual(await verifySet(set),original)
+ await assert.rejects(drillSet(set,set,set),/outside/)
 })

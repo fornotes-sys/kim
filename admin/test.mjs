@@ -206,7 +206,11 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('bank',{terminal:'example',mode:'test',secret})).status,303)
  assert.ok(!(await read('/admin/bank')).includes(secret))
  await post('backups',{})
- assert.match(await read('/admin/backups'),/Исправна/)
+ const copiesView=load(await read('/admin/backups'))
+ assert.match(copiesView('body').text(),/Исправна/)
+ assert.equal(copiesView('.backup-figures dd').length,3)
+ assert.doesNotMatch(copiesView('.backup-figures').text(),/Нет данных/)
+ assert.ok(!copiesView('body').text().includes(dir))
  const path=dir+'/backups/'+fs.readdirSync(dir+'/backups').filter(x=>x.endsWith('.sqlite')).sort().at(-1)
  assert.ok(!fs.readFileSync(path).includes(secret))
  // E0. Boot the snapshot on a separate loopback port with no outbound services.
@@ -232,7 +236,11 @@ test('Панель, публикация и проверка копии',async t
   if(replica.kill())await once(replica,'exit')
  }
  fs.appendFileSync(path,'!')
+ assert.match(await read('/admin/today'),/Файл последней копии изменился/)
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
+ assert.match(load(await read('/admin/today'))('.backup-warning').text(),/не прошла проверку/)
+ assert.equal((await post('backups',{})).status,303)
+ assert.equal(load(await read('/admin/today'))('.backup-warning').length,0)
  assert.match(await read('/'),/Подать записку/)
  const front=load(await read('/'))
  for(const place of ['.vis-strip','#mobile-menu','.prayer__copy','.colophon__nav']){

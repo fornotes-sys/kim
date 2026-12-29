@@ -11,12 +11,16 @@
 <p>Неизвестные суммы оставьте пустыми. Указывайте общие итоги по учёту прихода. Тестовые операции в них не входят.</p>
 <button>Опубликовать отчёт</button></form></details>
 <% }}else{ %>
-<details class="box"><summary>Проверка пожертвований · только DEMO</summary>
+<details class="box" <%=demoPayment?'open':''%>><summary>Проверка пожертвований · только DEMO</summary>
 <p>Эти операции не меняют сбор на сайте. Сверяйте результат после возвращения из банка.</p>
-<% if(payments.ready){ %><form method="post" action="/admin/giving/init">
+<% if(demoPayment){ %>
+<p>Тестовый заказ создан. <%=goals[demoPayment.goal]%> · <%=demoPayment.amount%> ₽.</p>
+<p><a class="btn" href="<%=demoPayment.url%>" target="_blank" rel="noopener noreferrer">Открыть тестовую форму банка</a></p>
+<p>После обновления страницы ссылка исчезнет. Чтобы проверить платёж, нажмите «Сверить» у нужного заказа.</p>
+<% }else if(payments.ready){ %><form method="post" action="/admin/giving/init">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=payments.key%>">
 <label>Назначение<select required name="goal"><option value="">Выберите цель</option><% for(const [key,label] of Object.entries(goals)){ %><option value="<%=key%>"><%=label%></option><% } %></select></label>
-<label>Сумма, ₽<input required type="number" name="amount" min="1" max="9999999"></label><button>Открыть тестовую форму банка</button></form>
+<label>Сумма, ₽<input required type="number" name="amount" min="1" max="9999999"></label><button>Создать тестовый заказ</button></form>
 <% }else{ %><p>Для проверки нужен HTTPS и тестовый терминал DEMO.</p><% } %>
 <% for(const x of payments.totals){ %><p><%=goals[x.goal]%> · подтверждено в тесте <%=x.total/100%> ₽</p><% } %>
 <% for(const x of payments.rows){ %><details><summary><%=goals[x.goal]%> · <%=x.amount/100%> ₽ · <%=x.state%> <%=x.issue%></summary>

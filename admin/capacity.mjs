@@ -17,7 +17,7 @@ const seconds=process.argv.includes('--short')?5:process.argv.includes('--compar
 const limit=process.execArgv.filter(x=>/^--max-old-space-size=(4096|8192)$/.test(x))
 const secret=()=>randomBytes(32).toString('hex')
 const paths=['/','/calendar.html','/materials/','/questions.html','/build.html']
-const tls=process.argv.includes('--https'),cookies=process.argv.includes('--cookies')
+const tls=process.argv.includes('--https'),cookies=process.argv.includes('--cookies'),catalog=process.argv.includes('--catalog')
 const rateFlag=process.argv.slice(2).find(arg=>arg.startsWith('--rate='))
 if(rateFlag&&!/^--rate=(10|30|100)$/.test(rateFlag))throw Error('Use --rate=10, --rate=30 or --rate=100')
 const rates=rateFlag?[Number(rateFlag.slice(7))]:cookies?[10]:[10,30,100]
@@ -74,11 +74,37 @@ async function startEdge(dir,backend){
  }
  return {origin,request,close(){agent.destroy();upstreamPool.destroy();edge.close();edge.closeAllConnections()}}
 }
+// Keep only the route, ID and approximate size of each article. No manuscript,
+// private database or release command is used as the server's test content.
+const marker='Учебная карточка '
+async function sampleCatalog(dir){
+ const {articles}=await import('./articles.mjs')
+ const db=new DatabaseSync(join(dir,'kim.sqlite'))
+ try{
+  const catalog=articles(db,ok=>{if(!ok)throw Error('Invalid sample catalog')})
+  const seeds=catalog.view({}).missing.filter(a=>Number(a.id)>0)
+  if(seeds.length!==100)throw Error('Expected 100 routes')
+  const insert=db.prepare('INSERT INTO article_versions VALUES(?,1,?,?,1,?,?)')
+  const release=db.prepare('INSERT INTO article_releases VALUES(?,?,1,1,?,NULL)')
+  const repeat=n=>'Нагрузочная проверка раздела. '.repeat(Math.ceil(n/24)).slice(0,n)
+  db.exec('BEGIN')
+  for(const a of seeds){
+   const title=marker+a.id
+   const doc={id:a.id,path:a.path,type:a.type,next:a.next,title,seo:title,body:repeat(a.body.length),
+    answer:repeat(a.answer.length),author:'Тест',reviewer:'Тест',checked:1}
+   insert.run(a.id,'approved','fixture',JSON.stringify(doc),'')
+   release.run('test-'+a.id,a.id,'fixture')
+  }
+  db.exec('COMMIT')
+  if(catalog.live().length!==100)throw Error('Incomplete sample catalog')
+ }finally{db.close()}
+}
 async function measure(rate,form=false){
  const dir=mkdtempSync(join(tmpdir(),'kim-load-'))
- const port=(tls?39100:38500)+rate,key=secret()
+ const port=(catalog?39300:tls?39100:38500)+rate,key=secret()
  let edge,child,done
  try{
+  if(catalog&&!form)await sampleCatalog(dir)
   edge=tls?await startEdge(dir,port):null
   const origin=edge?.origin||'http://'+local+':'+port
   child=spawn(process.execPath,[...limit,'--import','./mock-mail.mjs','server.mjs'],{cwd:import.meta.dirname,stdio:['ignore','pipe','inherit'],
@@ -106,6 +132,7 @@ async function measure(rate,form=false){
     if(res.status!==(form?201:200))fail(path,'HTTP '+res.status)
     else if(res.headers.get('x-robots-tag')!=='noindex')fail(path,'indexing')
     else if(!body.includes(form?'"received":true':'<h1'))fail(path,'body')
+    else if(catalog&&path==='/materials/'&&!body.includes(marker))fail(path,'catalog')
    }catch(error){fail(path,error.cause?.code||error.code||error.name)}
    times.push(performance.now()-at)
   }
@@ -133,6 +160,6 @@ async function measure(rate,form=false){
   rmSync(dir,{recursive:true,force:true})
  }
 }
-console.log(JSON.stringify({version:process.version,platform:process.platform,cpu:cpus()[0].model,logical:cpus().length,available:availableParallelism(),limit,seconds,tls,cookies,rates,paths}))
+console.log(JSON.stringify({version:process.version,platform:process.platform,cpu:cpus()[0].model,logical:cpus().length,available:availableParallelism(),limit,seconds,tls,cookies,catalogSize:catalog?100:0,rates,paths}))
 await Promise.all(rates.map(n=>measure(n)))
 for(const n of [1,5])await measure(n,true)
