@@ -197,7 +197,12 @@ function metadata($,origin,path,title,desc,items,standalone){
  for(const a of items){
   const href=origin+publicPath(a)
   const sources=new Set()
-  $('#material-'+a.id+' [data-narration] a[href^="https://"]').each((_,el)=>sources.add($(el).attr('href')))
+  $('#material-'+a.id+' [data-narration] a[href^="https://"]').each((_,el)=>{
+   const href=$(el).attr('href'),ref=URL.parse(href)
+   // A street search opens directions and does not substantiate the article.
+   if(!ref||(ref.hostname==='yandex.ru'&&ref.pathname.startsWith('/maps/')&&ref.searchParams.has('text')))return
+   sources.add(href)
+  })
   graph.push({'@type':'Article','@id':href,url:href,headline:a.title,description:a.answer,isPartOf:site,publisher:org,
    author:{'@type':'Person',name:a.author},creditText:'Проверка — '+a.reviewer,
    datePublished:new Date(a.due).toISOString(),dateModified:new Date(a.due).toISOString(),...(sources.size?{citation:[...sources]}:{}),mainEntityOfPage:url,articleSection:topicsFor(a.id).map(t=>t.title),inLanguage:'ru'})

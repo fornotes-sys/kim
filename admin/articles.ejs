@@ -31,6 +31,19 @@
 <div class="comparison"><div><b>Версия <%=shown.rev%></b><pre><%=doc[k]%></pre></div><div><b>Сейчас</b><pre><%=current.doc[k]%></pre></div></div>
 <% } %></details>
 <% } %>
+<% if(evidence&&(can('editArticles')||can('reviewArticles'))){ %>
+<details class="box" data-source-review <%=evidence.matches?'':'open'%>>
+<summary>Источники и вопросы к выпуску · <%=evidence.date%></summary>
+<% if(evidence.matches){ %><p>Текст и заголовки совпадают со сверенной редакцией плана.</p>
+<% }else{ %><p role="alert">Эта версия отличается от сверенной. Заново проверьте изменённые места. Ниже приведены сведения о редакции из плана.</p><% } %>
+<p><%=evidence.finding%></p>
+<p><strong><%=evidence.basis%></strong></p>
+<ol><% for(const ref of evidence.references){ %>
+<li><% if(ref.href){ %><a href="<%=ref.href%>" target="_blank" rel="noopener noreferrer"><%=ref.label%></a><% }else{ %><code><%=ref.label%></code><% } %></li>
+<% } %></ol>
+<p><b>Перед выпуском</b></p><p><%=evidence.question%></p>
+<p>Авторство, сверку источников и богословское согласование редакция подтверждает отдельно.</p>
+</details><% } %>
 <% if(latest&&can('editArticles')){ %>
 <% if(suggestion){ %>
 <details class="box"><summary>Поиск и краткий ответ · рекомендации редактору</summary>

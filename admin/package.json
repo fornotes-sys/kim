@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test.mjs seo.test.mjs giving.test.mjs"
+    "test": "node --test test.mjs seo.test.mjs giving.test.mjs ai-monitor.test.mjs ai-match.test.mjs ai-search.test.mjs ai-chat.test.mjs"
   },
   "dependencies": {
     "cheerio": "1.1",

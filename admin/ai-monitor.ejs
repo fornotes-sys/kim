@@ -1,0 +1,71 @@
+<details class="box ai-report" id="ai" <%=showAI||ai.show?'open':''%>>
+<summary>Автоматическая проверка цитирования · <%=ai.active?'включено систем — '+ai.active:'выключена'%><%=ai.stalled?' · требуют внимания — '+ai.stalled:''%></summary>
+<p>По 10 запросов о жизненных ситуациях, действиях и приходе. Для каждой системы один обход в месяц с 09:00 первого числа по Москве. После включения начнётся проверка за текущий месяц. Для обновления результатов перезагрузите страницу.</p>
+<p>Яндекс, OpenAI и Perplexity проверяем через API. Ответы в приложениях могут отличаться. Для Google учитываем только обзор ИИ, полученный через SerpApi. Условия поиска указаны в результатах.</p>
+<% if(ai.blocked){ %><p role="status"><strong><%=ai.blocked%></strong></p><% } %>
+<% if(ai.changed){ %><p>Адрес сайта или набор вопросов изменился. Для нового запуска подтвердите настройки заново.</p><% } %>
+<details><summary>Контрольные запросы · <%=ai.controls.length%></summary>
+<% for(const [code,title] of Object.entries(ai.groups)){ %><h3><%=title%></h3>
+<% for(const q of ai.controls.filter(q=>q.code.startsWith(code))){ %><p><b><%=q.code%></b> · <%=q.query%></p><% }} %></details>
+<% if(ownerView){ %>
+<details class="ai-options"><summary>Подключение и расходы</summary>
+<p>Проверяем ссылки на <strong><%=ai.origin%></strong> и его зеркало www. Ключи задаются на сервере. Индексация управляется независимо.</p>
+<p>Каждой включённой системе передаются только запросы из списка. Ежемесячно до 30 запросов на систему, у Google до 60 из-за загрузки обзоров. Тарифы и повторные запросы оплачиваются отдельно.</p>
+<% for(const r of ai.reports){ %>
+<form method="post" action="/admin/visibility/ai" class="ai-setting">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="op" value="configure"><input type="hidden" name="provider" value="<%=r.provider%>">
+<b><%=r.label%></b>
+<p><%=r.ready?'Параметры на сервере заданы. Доступ подтверждает первый ответ.':'Нет параметров подключения на сервере.'%></p>
+<% if(r.active){ %><button name="mode" value="off">Остановить проверки</button>
+<% }else if(!ai.blocked&&r.ready){ %><label><input type="checkbox" name="accept" value="yes" required> Подтверждаю ежемесячные расходы по тарифу сервиса</label><button name="mode" value="on">Включить проверки</button><% } %>
+</form>
+<% } %></details><% } %>
+<h3>Сравнение за <%=period%> дней</h3>
+<p>Доля цитирования — число ответов со ссылкой на приход среди ответов с доступными источниками. Один ответ учитывается один раз. Прочерк означает, что данных нет.</p>
+<% const ratio=m=>m.known?m.share+' ('+m.cited+' из '+m.known+')':'—' %>
+<% for(const r of ai.reports){ %>
+<div class="v-line"><b><%=r.label%></b><span>Сейчас · <%=ratio(r.recent)%></span><span>Ранее · <%=ratio(r.prior)%></span></div>
+<% } %>
+<h3>Проверки по запросам</h3>
+<form class="filter" method="get" action="/admin/visibility#ai">
+<input type="hidden" name="period" value="<%=period%>"><input type="hidden" name="end" value="<%=end%>">
+<label>Месяц<input type="month" name="aiMonth" value="<%=ai.month%>" max="<%=ai.current%>" required></label>
+<button>Показать результаты</button></form>
+<p>Проверки с ошибкой не входят в доли. При недоступных источниках упоминание отмечаем отдельно. Достоверность сведений оценивает человек.</p>
+<% for(const r of ai.reports){ const m=r.month %>
+<details class="ai-provider" <%=r.details.some(d=>d.status==='error')?'open':''%>>
+<summary><b><%=r.label%></b> · <%=m.complete||m.failures?m.complete+' из 30 · сбоев '+m.failures:'нет завершённых проверок'%></summary>
+<p>Сейчас · <%=!r.active?'выключено':!r.ready||ai.blocked?'приостановлено':r.details.some(d=>d.status==='error')&&ai.month===ai.current?'остановлено после сбоя':'включено'%></p>
+<% if(r.details.length){ %>
+<p>Доля ответов · <%=m.complete?m.coverage+' ('+m.answers+' из '+m.complete+')':'—'%>. Без ответа · <%=m.absent%>. Источники недоступны · <%=m.unknown%>.</p>
+<p>Доля цитирования · <%=ratio(m)%>. Упоминаний без ссылки · <%=m.mention%>.</p>
+<p><%=m.checked?'Проверено вручную — '+m.checked+'. Подтверждено — '+m.correct+'. Критических ошибок — '+m.critical+'.':'Ручных оценок пока нет.'%></p>
+<% for(const g of r.groups){ %>
+<details><summary><%=g.title%> · завершено <%=g.complete%> из 10 · цитирование <%=ratio(g)%></summary>
+<% for(const d of r.details.filter(d=>d.code.startsWith(g.code))){ %>
+<div class="ai-row"><b><%=d.code%> · <%=d.query%></b>
+<p><%=d.day%> · <%=d.label%><%=d.reason?' · '+d.reason:''%><%=d.status==='unknown'&&d.mentioned?' · название найдено в тексте':''%></p>
+<% if(d.model){ %><p><%=d.model%> · <%=d.region%></p><% } %>
+<% if(d.page){ %><p>Ссылка на приход · <a target="_blank" rel="noopener noreferrer" href="<%=ai.origin+d.page%>"><%=d.page%></a></p><% } %>
+<% if(d.reviewable){ %><p><%=ai.facts[d.fact]%></p>
+<% if(can('importVisibility')){ %>
+<details><summary>Отметить ручную сверку</summary>
+<p>Текст ответа здесь не сохраняется. Если вы его не видели, оставьте «Не сверено». Ссылка сама по себе не подтверждает факты.</p>
+<form method="post" action="/admin/visibility/ai">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="op" value="review"><input type="hidden" name="id" value="<%=d.id%>">
+<input type="hidden" name="aiMonth" value="<%=ai.month%>"><input type="hidden" name="previous" value="<%=d.fact%>">
+<label>Сверьте факты с первоисточником<select name="fact"><% for(const [key,label] of Object.entries(ai.facts)){ %><option value="<%=key%>" <%=key===d.fact?'selected':''%>><%=label%></option><% } %></select></label>
+<button>Сохранить оценку</button>
+</form></details><% }} %>
+</div><% } %></details>
+<% } %>
+<% for(const d of r.details.filter(d=>d.status==='error'&&ai.month===ai.current)){ %>
+<p role="alert">Проверки приостановлены · <%=d.code%> · <%=d.reason%>. Уже полученные ответы сохранятся.</p>
+<% if(ownerView){ %><form method="post" action="/admin/visibility/ai" class="actions">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="op" value="recover"><input type="hidden" name="id" value="<%=d.id%>"><input type="hidden" name="attempt" value="<%=d.attempt%>">
+<% if(d.attempt===1&&r.active&&r.ready&&!ai.blocked){ %><button name="mode" value="retry">Повторить один раз по тарифу</button><% } %>
+<button name="mode" value="skip">Пропустить и продолжить</button>
+</form><% }} %>
+<% } %></details>
+<% } %>
+</details>
