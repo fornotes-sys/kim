@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import {randomUUID} from 'node:crypto'
+import {createHmac,randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {snapshotDigest,verifyMedia,BackupMediaError} from './backup-media.mjs'
@@ -30,10 +30,10 @@ function verify(path,key,expected){
  }finally{copy?.close()}
 }
 
-export function localBackups({db,copies,key,record,clock=Date.now}){
+export function localBackups({db,copies,key,record,clock=Date.now,keepHourly=0}){
  const names=()=>fs.readdirSync(copies).filter(n=>/^\d{13}\.sqlite$/.test(n)).sort().reverse()
  const alarms=new Map()
- let last,failure='',logWarning=''
+ let last,failure='',logWarning='',rotationWarning=''
  function alarm(kind='copy'){
   const previous=alarms.get(kind)
   if(previous&&clock()>=previous&&clock()-previous<hour)return
@@ -64,14 +64,14 @@ export function localBackups({db,copies,key,record,clock=Date.now}){
   if(failure)return failure
   try{
    if(last&&changed(last))return 'Файл последней копии изменился. Проверьте его.'
-   return backupProblem(last,diskReport(copies,db,last?.size),clock())||logWarning
+   return backupProblem(last,diskReport(copies,db,last?.size),clock())||rotationWarning||logWarning
   }catch{return 'Не удалось прочитать последнюю копию.'}
  }
  function view(selected){
   const backups=names().map((name,i)=>read(name,!i||selected===name))
   last=backups[0]
   const space=storage()
-  return {backups,storage:space,backupWarning:failure||backupProblem(last,space,clock())||logWarning}
+  return {backups,storage:space,backupWarning:failure||backupProblem(last,space,clock())||rotationWarning||logWarning}
  }
  function create(actor='Сервер'){
   const name=clock()+'.sqlite',file=join(copies,name),temp=file+'.'+randomUUID()+'.tmp'
@@ -103,6 +103,42 @@ export function localBackups({db,copies,key,record,clock=Date.now}){
    throw error
   }finally{fs.rmSync(temp,{force:true})}
  }
+ // Only tick marks its own verified snapshots. The name and checksum are bound
+ // to this installation, so manual copies and pre-existing history stay outside.
+ function rotate(){
+  if(!Number.isSafeInteger(keepHourly)||keepHourly<1)return
+  const tag=(name,sum)=>createHmac('sha256',key).update('kim-hourly-v1:'+name+':'+sum).digest('hex')
+  const regular=path=>{
+   const stat=fs.lstatSync(path,{throwIfNoEntry:false})
+   return stat?.isFile()&&stat.nlink===1&&stat
+  }
+  try{
+   const current=join(copies,last.name)
+   if(changed(last)||!healthy(last.health)||snapshotDigest(current)!==last.sum)throw Error('Snapshot changed')
+   fs.writeFileSync(current+'.hourly',tag(last.name,last.sum),{flag:'wx',mode:0o600})
+   let kept=1
+   for(const name of names()){
+    if(name>=last.name)continue
+    const path=join(copies,name),marker=path+'.hourly'
+    if(regular(marker)?.size!==64||!regular(path)||!regular(path+'.sha256'))continue
+    const sum=digest(path)
+    if(!sum||fs.readFileSync(marker,'utf8')!==tag(name,sum))continue
+    if(kept<keepHourly){
+     if(snapshotDigest(path)===sum)kept++
+     continue
+    }
+    if(!healthy(verify(path,key,sum)))continue
+    fs.unlinkSync(marker)
+    fs.unlinkSync(path)
+    fs.unlinkSync(path+'.sha256')
+   }
+   rotationWarning=''
+  }catch{
+   // A cleanup error must not trigger more snapshots on every five-minute tick.
+   rotationWarning='Не удалось завершить ротацию почасовых копий. Проверьте диск.'
+   alarm()
+  }
+ }
  function tick(){
   try{
    const now=clock(),files=names()
@@ -111,6 +147,7 @@ export function localBackups({db,copies,key,record,clock=Date.now}){
    if(latest&&(last?.name!==latest||changed(last)))last=read(latest,true)
    if(!latest||!healthy(last.health)||!remaining(last.stamp,now)||failure){
     create()
+    rotate()
    }else storage()
    return Math.min(interval,Math.max(1000,remaining(last.stamp,clock())))
   }catch{
