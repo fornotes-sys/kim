@@ -52,6 +52,37 @@ test('Выпуски · переносим только совпавшую ве�
  assert.deepEqual(get.get(),page)
 })
 
+test('Выпуски · при переходе с 1.58 старая публикация и правка остаются разными версиями',t=>{
+ const db=fixture(t)
+ db.exec(`DROP TABLE series_reads;
+ DROP TABLE series_versions;
+ ALTER TABLE series_public DROP COLUMN version;
+ UPDATE series_work SET rev=7,date='2020-06-02',body='Правка' WHERE id='V01';
+ INSERT INTO series_public VALUES ('V01',6,100,'Текст для читателя','2020-06-01','Выпуск')`)
+ prepareSeries(db)
+ prepareSeries(db)
+ const rows=db.prepare("SELECT version,date,body,editor,editedAt FROM series_versions WHERE id='V01' ORDER BY version").all()
+ assert.deepEqual(rows.map(r=>({...r})),[
+  {version:1,date:'2020-06-01',body:'Текст для читателя',editor:'',editedAt:null},
+  {version:2,date:'2020-06-02',body:'Правка',editor:'',editedAt:null}
+ ])
+ assert.equal(db.prepare("SELECT version FROM series_public WHERE id='V01'").get().version,1)
+ assert.equal(db.prepare('SELECT count(*) n FROM series_reads').get().n,0)
+})
+
+test('Выпуски · при первом заполнении календаря ровно одна версия на каждый текст',t=>{
+ const db=fixture(t)
+ const empty=db.prepare("SELECT id,date FROM series_work WHERE body=''").all()
+ assert.equal(empty.length,33)
+ addIssues(db,empty.map(r=>({...r,body:'Учебный выпуск '+r.id,links:[]})))
+ prepareSeries(db)
+ const rows=db.prepare('SELECT id,version,body FROM series_versions').all()
+ assert.equal(rows.length,52)
+ assert.equal(new Set(rows.map(r=>r.id)).size,52)
+ assert.ok(rows.every(r=>r.version===1&&r.body.trim()))
+ assert.equal(db.prepare('SELECT count(*) n FROM series_reads').get().n,0)
+})
+
 test('Выпуски · подмена файла отклоняется',t=>{
  const dir=mkdtempSync(join(tmpdir(),'kim-series-'))
  t.after(()=>rmSync(dir,{recursive:true,force:true}))

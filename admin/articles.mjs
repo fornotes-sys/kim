@@ -96,6 +96,10 @@ export function articles(db,check){
   }
   return pending.length
  }
+ function progress(actor){
+  const overview=release.overview()
+  return articleQueue(tasks.decorate(all().map(a=>({...a,...overview(a.id)}))),{},actor,moscow(),topicsFor).rows
+ }
  function view(query,actor=''){
   const {id,version,q='',status=''}=query
   for(const key of ['q','status','topic','sort','filter','page'])check(query[key]===undefined||typeof query[key]==='string'&&query[key].length<=200)
@@ -248,5 +252,5 @@ export function articles(db,check){
   }
   return doc.id
  }
- return {importBatch,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
+ return {progress,importBatch,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

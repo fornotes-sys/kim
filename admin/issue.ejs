@@ -9,7 +9,7 @@
 <main>
 <nav><a href="<%=preview?'/admin/articles/series?id='+r.id:'/materials/'%>">← <%=preview?'Вернуться к редактуре':'Материалы прихода'%></a></nav>
 <article class="issue issue-<%=r.id[0]%>">
-<% if(preview){ %><strong class="stamp">Для проверки · <%=r.id%> · версия <%=r.rev+1%></strong><% } %>
+<% if(preview){ %><strong class="stamp">Для проверки · <%=r.id%> · версия <%=r.version%></strong><% } %>
 <header><p><%=r.series%> · <%=r.format%></p><h1><%=r.title%></h1>
 <% if(r.reading){ %><p><%=r.reading%></p><% } %></header>
 <div data-narration>
@@ -20,7 +20,16 @@
 <% if(r.id.startsWith('G')){ %><div class="paper">Место для рисунка</div><% } %>
 <footer>Приход святых Кирилла и Мефодия на Пулковских высотах</footer>
 </article>
-<% if(!preview){ %>
+<% if(preview){ %>
+<nav aria-label="Проверка выпуска">
+<% if(!r.read){%><form method="post" action="/admin/articles/series">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>">
+<input type="hidden" name="rev" value="<%=r.rev%>">
+<button name="action" value="read">Я прочитал</button>
+<small>Текст останется на том же этапе согласования.</small></form>
+<% }else{ %><p>Вы прочитали эту версию.</p><% } %>
+<a href="/admin/articles/series?id=<%=r.id%>">Вернуться к выпуску</a></nav>
+<% }else{ %>
 <nav><% if(next){ %><a href="/materials/?edition=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
 <a href="/#questions">Задать вопрос священнику</a>
 <% if(news){ %><a href="/#newsletter">Выбрать письма прихода</a><% } %></nav>

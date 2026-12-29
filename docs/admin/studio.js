@@ -26,6 +26,30 @@ window.KimStudio=(()=>{
   },{signal})
   toggles.forEach(t=>t.onclick=()=>toggle(!rail.classList.contains('visible')))
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.classList.contains('visible'))toggle(false)},{signal})
+  const editor=document.querySelector('.series-editor')
+  if(editor&&!editor.elements.body.readOnly){
+   const {body,date}=editor.elements
+   const other=document.querySelectorAll('main form:not(.series-editor) button[name=action]')
+   const dirty=()=>body.value!==body.defaultValue||date.value!==date.defaultValue
+   const changed=()=>{
+    const active=dirty()
+    editor.querySelector('.series-unsaved').hidden=!active
+    for(const button of other)button.disabled=active
+   }
+   editor.addEventListener('input',changed,{signal})
+   editor.addEventListener('change',changed,{signal})
+   window.addEventListener('pageshow',changed,{signal})
+   changed()
+   // Only the server editor navigates away on save. Keep the demo tab self-contained.
+   if(location.pathname.startsWith('/admin/articles/')){
+    let leaving=false
+    editor.addEventListener('submit',()=>{leaving=true},{signal})
+    window.addEventListener('pageshow',()=>{leaving=false},{signal})
+    window.addEventListener('beforeunload',event=>{
+     if(!leaving&&dirty()){event.preventDefault();event.returnValue=true}
+    },{signal})
+   }
+  }
   const day=document.querySelector('#service-day')
   if(day){if(day.showPicker)day.form.classList.add('localized');day.onchange=()=>{if(day.value)day.form.requestSubmit()}}
  }

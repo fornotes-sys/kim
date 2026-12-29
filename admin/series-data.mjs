@@ -34,6 +34,12 @@ export function prepareSeries(db){
  reviewer TEXT DEFAULT '',audio TEXT DEFAULT '',image INTEGER DEFAULT 0,rev INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS series_public(id TEXT PRIMARY KEY,rev INTEGER,stamp INTEGER);
  CREATE TABLE IF NOT EXISTS series_sources(id TEXT PRIMARY KEY,links TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS series_versions(
+ id TEXT NOT NULL,version INTEGER NOT NULL,date TEXT NOT NULL,body TEXT NOT NULL,
+ editor TEXT NOT NULL DEFAULT '',editedAt INTEGER,PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS series_reads(
+ id TEXT NOT NULL,version INTEGER NOT NULL,actor TEXT NOT NULL,stamp INTEGER NOT NULL,
+ PRIMARY KEY(id,version,actor),FOREIGN KEY(id,version) REFERENCES series_versions(id,version));
  CREATE TABLE IF NOT EXISTS format_feedback(day TEXT,kind TEXT,answer TEXT,n INTEGER,PRIMARY KEY(day,kind,answer))`)
  const columns=db.prepare('PRAGMA table_info(series_work)').all()
  for(const name of ['checkedBy','checkedAt']){
@@ -46,10 +52,31 @@ export function prepareSeries(db){
  for(const name of ['body','date','title']){
   if(!cols.some(c=>c.name===name))db.exec('ALTER TABLE series_public ADD COLUMN '+name+' TEXT')
  }
- const migrate=db.prepare(`UPDATE series_public AS s SET body=w.body,date=w.date,title=?
-  FROM series_work AS w WHERE s.id=? AND s.body IS NULL AND s.id=w.id AND s.rev=w.rev
-  AND w.checked=1 AND w.reviewer<>'' AND trim(w.body)<>'' AND (w.id<>'L02' OR w.image=1)`)
- for(const p of plan)migrate.run(p.title,p.id)
+ if(!cols.some(c=>c.name==='body')){
+  const migrate=db.prepare(`UPDATE series_public AS s SET body=w.body,date=w.date,title=?
+   FROM series_work AS w WHERE s.id=? AND s.body IS NULL AND s.id=w.id AND s.rev=w.rev
+   AND w.checked=1 AND w.reviewer<>'' AND trim(w.body)<>'' AND (w.id<>'L02' OR w.image=1)`)
+  for(const p of plan)migrate.run(p.title,p.id)
+ }
+ if(!cols.some(c=>c.name==='version'))db.exec('ALTER TABLE series_public ADD COLUMN version INTEGER')
+ // A release from 1.58 can be the only remaining copy of a previous text.
+ // Keep that copy first. A publication timestamp is not an edit or a read.
+ db.exec(`INSERT INTO series_versions(id,version,date,body)
+  SELECT p.id,1,p.date,p.body FROM series_public p WHERE p.body IS NOT NULL AND p.version IS NULL
+  AND NOT EXISTS(SELECT 1 FROM series_versions v WHERE v.id=p.id);
+  UPDATE series_public AS p SET version=(SELECT max(v.version) FROM series_versions v
+   WHERE v.id=p.id AND p.body=v.body AND p.date=v.date)
+  WHERE p.body IS NOT NULL AND p.version IS NULL`)
+ seedVersions(db)
+}
+
+function seedVersions(db){
+ // Untouched empty briefs have no text yet. Their first import or edit is version 1.
+ db.exec(`INSERT INTO series_versions(id,version,date,body)
+  SELECT w.id,coalesce(v.version,0)+1,w.date,w.body FROM series_work w
+  LEFT JOIN series_versions v ON v.id=w.id AND v.version=(SELECT max(version) FROM series_versions WHERE id=w.id)
+  WHERE (w.body<>'' OR w.rev<>0 OR v.version IS NOT NULL)
+  AND (v.version IS NULL OR w.body<>v.body OR w.date<>v.date)`)
 }
 
 // Called inside the same offline transaction and backup boundary as the 200 articles.
@@ -66,6 +93,7 @@ export function addIssues(db,issues){
   source.run(id,JSON.stringify(links))
   added++
  }
+ seedVersions(db)
  const result={done:true,added,kept:issues.length-added,at:Date.now()}
  db.prepare('INSERT INTO settings(k,v) VALUES(?,?)').run(receipt,JSON.stringify(result))
  return result

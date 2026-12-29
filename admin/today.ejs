@@ -19,6 +19,15 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
 <% if(names.notes){ %><a href="/admin/notes"><%-icon(2)%><span>Записки и поминовения<small><%=locals.sampleDay?'Учебные записки · Отметки сохраняются':'Открыть записки'%></small></span><%-icon(10)%></a><% } %>
 </div>
 <% } %>
+<% if(locals.review){const {link,totals}=review %>
+<div class="review-summary paper">
+<div class="review-caption"><a href="/admin/articles/desk">Что проверить <%-icon(10)%></a><small>По последней версии каждого текста</small></div>
+<%for(const [kind,title,main] of [['articles','Статьи','/admin/articles'],['series','Выпуски','/admin/articles/series']]){const n=totals[kind]%>
+<div class="review-group" data-kind="<%=kind%>"><a class="review-title" href="<%=main%>"><%=title%> · <%=n.all%></a>
+<%for(const [f,label] of [['late','Срок прошёл'],['today','На сегодня'],['unread','Я не читал'],['pending','Не согласованы']]){%>
+<a class="<%=f==='late'&&n[f]?'review-late':''%>" href="<%=link(f,kind)%>"><span><%=label%></span> <b><%=n[f]%></b></a>
+<%}%></div><%}%>
+</div><%}%>
 <% if(primary&&backupWarning){ %><a class="backup-warning" role="alert" href="/admin/backups"><%=backupWarning%> <b>Проверить копии →</b></a><% } %>
 <div class="grid <%=!inbox||(!printAllowed&&!names.routes)?'single':''%>">
 <% if(inbox){ %><div class="paper mail"><section><h2>Входящие</h2><em></em><details class="find" <%=inbox.search?'open':''%>><summary aria-label="Поиск по сообщениям"><%-icon(9)%></summary>
