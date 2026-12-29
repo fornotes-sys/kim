@@ -21,8 +21,8 @@ import {setup} from './mail.mjs'
 import {team} from './team.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
-import multer from 'multer'
-import sharp from 'sharp'
+import {PhotoError} from './photo-plan.mjs'
+import {photoUpload,photoPaths,preparePhotos} from './photos.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 import {resolve,join} from 'node:path'
@@ -80,9 +80,14 @@ function verify(name){
   if(bank.secret)decrypt(bank.secret)
   for(const entry of Object.values(JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='delivery'").get()?.v||'{}')))decrypt(entry)
   const rows=copy.prepare('SELECT doc FROM items').all()
+  const exists=copy.prepare('SELECT 1 FROM media WHERE id=?')
   for(const row of rows){
-   const image=JSON.parse(row.doc).image
-   if(image.startsWith('/media/')&&!copy.prepare('SELECT 1 FROM media WHERE id=?').get(image.slice(7)))return 'Нет фотографии'
+   const entry=JSON.parse(row.doc)
+   if(entry.kind==='album'&&(!entry.image||entry.photos?.[entry.cover]?.image!==entry.image))return 'Нет фотографии'
+   for(const image of photoPaths(entry)){
+    if(!image&&entry.kind==='album')return 'Нет фотографии'
+    if(image.startsWith('/media/')&&!exists.get(image.slice(7)))return 'Нет фотографии'
+   }
   }
   return 'Исправна · записей '+rows.length
  }catch{return 'Ошибка проверки файла или ключа'}finally{copy?.close()}
@@ -108,7 +113,6 @@ const formsEnabled=!maintenance&&env.KIM_FORMS_REVISION===revision
 if(!formsEnabled)app.post(['/api/questions','/notes','/subscribe','/confirm/:code'],(req,res)=>res.status(503).set('Cache-Control','no-store').send('Приём временно закрыт.'))
 app.set('views',import.meta.dirname)
 app.set('view engine','ejs')
-const upload=multer({limits:{files:1,fileSize:8*1024*1024,fields:18,fieldSize:20000}}).single('photo')
 class Invalid extends Error{}
 function check(condition,message='Проверьте заполнение полей'){if(!condition)throw new Invalid(message)}
 const token=()=>randomBytes(32).toString('hex')
@@ -117,7 +121,7 @@ const opts={httpOnly:true,sameSite:'strict',secure:origin.startsWith('https:'),p
 const admin=express.Router()
 app.use('/admin',admin)
 admin.use((req,res,next)=>{
- res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'})
+ res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'})
  if(req.method==='POST'&&req.get('origin')!==origin)return res.sendStatus(403)
  req.sid=req.headers.cookie?.match(/(?:^|; *)kim_session=([a-f0-9]{64})/)?.[1]
  const session=sessions.get(req.sid)
@@ -127,7 +131,7 @@ admin.use((req,res,next)=>{
 admin.use('/visibility',express.urlencoded({extended:false,limit:'512kb'}))
 admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
-for(const asset of ['studio.css','home.css','studio.js'])admin.get('/'+asset,(req,res)=>res.sendFile(join(import.meta.dirname,asset)))
+for(const asset of ['studio.css','home.css','studio.js','photos.css','photos.js'])admin.get('/'+asset,(req,res)=>res.sendFile(join(import.meta.dirname,asset)))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
@@ -225,16 +229,14 @@ function dashboard(req,res){
 }
 admin.get('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship'))return res.sendStatus(403)
- const {day=today(),from,to}=req.query
- res.render('worship',{...shell(req.user),section:'notes/worship',...services.view(day,from,to),notice:req.user.notice,csrf:req.user.csrf})
- delete req.user.notice
+ panel(req,res,{section:'notes'})
 })
 admin.post('/notes/worship',(req,res)=>{
  if(!staff.writable(req.user,'notes','worship')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  let message
  transaction(()=>{message=services.change(req.body)})
  req.user.notice=message
- res.redirect(303,'/admin/notes/worship?day='+req.body.day)
+ res.redirect(303,'/admin/notes?day='+req.body.day+'#lists')
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
@@ -301,7 +303,7 @@ admin.post('/visibility',(req,res)=>{
  const {op}=req.body
  const raw=typeof req.body.raw==='string'?req.body.raw.replaceAll('\r\n','\n'):''
  const rows=stats.parse(raw)
- if(op==='preview')return panel(req,res,rows,raw)
+ if(op==='preview')return panel(req,res,{section:'visibility',preview:rows,raw})
  check(op==='import'&&req.user.reportHash===hash(raw),'Сначала проверьте сводку')
  transaction(()=>stats.apply(rows))
  delete req.user.reportHash
@@ -309,9 +311,9 @@ admin.post('/visibility',(req,res)=>{
  res.redirect(303,visibilityPath(req.query))
 })
 admin.get('/:section',(req,res)=>panel(req,res))
-function panel(req,res,preview=null,raw=''){
+function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  if(preview)req.user.reportHash=hash(raw)
- const section=preview?'visibility':req.params.section,names=staff.allowed(req.user)
+ const names=staff.allowed(req.user)
  if(req.user.primary)names.mailbox='Почта'
  if(!Object.hasOwn(names,section))return res.sendStatus(404)
  if(req.query.edit!==undefined&&!staff.writable(req.user,section))return res.sendStatus(403)
@@ -320,15 +322,18 @@ function panel(req,res,preview=null,raw=''){
  const bank=get('bank')
  const files=section==='backups'?backupFiles():[]
  const search=section==='visibility'?stats.view(req.query):null
+ const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
+  services.view(req.query.day??today(),req.query.from,req.query.to):null
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
  res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
  delete req.user.notice
 }
-admin.post('/:section',upload,async(req,res)=>{
+admin.post('/:section',photoUpload,async(req,res)=>{
  const s=req.params.section,b=req.body
  if(!staff.current(req.user)||!staff.writable(req.user,s,b?.action)||b?.csrf!==req.user.csrf)return res.sendStatus(403)
  let message='Изменения сохранены'
@@ -370,32 +375,28 @@ admin.post('/:section',upload,async(req,res)=>{
   save('report-build',{...get('report-build'),target:f.goal??'',raised:f.raised??'',date:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})})
  }else{
   const id=field('id')||token()
-  let bytes
-  if(req.file){
-   try{
-    const img=sharp(req.file.buffer,{limitInputPixels:32000000,failOn:'error'})
-    check(['webp','jpeg','png'].includes((await img.metadata()).format))
-    bytes=await img.rotate().resize({width:2200,height:2200,fit:'inside',withoutEnlargement:true}).webp({quality:90}).toBuffer()
-   }catch{throw new Invalid('Нужна фотография JPEG, PNG или WebP до 32 мегапикселей')}
-  }
-  if(!staff.current(req.user))return res.sendStatus(403)
   const prev=list().find(r=>r.id===id)
-  check(!b.id||(prev?.section===s&&prev.rev===Number(b.rev)),'Запись изменилась. Откройте свежую версию.')
+  const stale='Запись изменилась. Откройте свежую версию.'
+  check(!b.id||(prev?.section===s&&prev.rev===Number(field('rev'))),stale)
   const title=field('title',120),position=Number(field('position')),date=field('date')
   check(title&&Number.isInteger(position)&&position>=0&&position<=9999)
   check(!date||/^\d{4}-\d{2}-\d{2}$/.test(date))
   const status=field('status')
   check(!status||states.includes(status))
-  const image=bytes?'/media/'+hash(bytes):prev?.image||''
-  check(image||s==='build','Добавьте фотографию')
   const eventConfirmed=s==='events'&&b.eventConfirmed==='yes'
   const venue=s==='events'?field('venue',160):'',address=s==='events'?field('address',300):''
   if(eventConfirmed)check(validDay(date)&&venue&&address,'Укажите точную дату, площадку и адрес мероприятия')
-  const item={id,section:s,title,eventConfirmed,venue,address,body:field('body',4000),alt:field('alt',250),image,position,date,status,
+  const item={id,section:s,title,eventConfirmed,venue,address,body:field('body',4000),position,date,status,
     wasPublic:!!(prev?.published||prev?.wasPublic),price:s==='merch'&&field('price')?amount('price'):'',published:b.action==='publish',rev:(prev?.rev||1)+1}
+  const {media,fields}=await preparePhotos({section:s,prev,b,files:req.files,hash})
+  if(sessions.get(req.sid)!==req.user||req.user.until<=Date.now()||!staff.current(req.user))return res.sendStatus(403)
   transaction(()=>{
-   if(bytes)db.prepare('INSERT OR IGNORE INTO media VALUES(?,?)').run(hash(bytes),bytes)
-   put(item)
+   // Another editor may have saved the same record while images were being decoded.
+   const current=db.prepare('SELECT doc FROM items WHERE id=?').get(id)
+   check(current?JSON.parse(current.doc).rev===prev?.rev:!prev,stale)
+   const insert=db.prepare('INSERT OR IGNORE INTO media VALUES(?,?)')
+   for(const [key,bytes] of media)insert.run(key,bytes)
+   put({...item,...fields})
   })
   message=item.published?'Опубликовано на серверной версии сайта':'Сохранено в черновиках. На сайте не отображается.'
  }
@@ -407,14 +408,14 @@ admin.post('/:section',upload,async(req,res)=>{
 })
 app.get('/media/:id',(req,res)=>{
  const path='/media/'+req.params.id
- if(!list().some(r=>r.image===path&&r.published))return res.sendStatus(404)
+ if(!list().some(r=>r.published&&photoPaths(r).includes(path)))return res.sendStatus(404)
  const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
  if(!row)return res.sendStatus(404)
- res.type('webp').send(Buffer.from(row.data))
+ res.set('Cache-Control','no-cache').type('webp').send(Buffer.from(row.data))
 })
 admin.get('/image/:id',(req,res)=>{
  const allowed=staff.allowed(req.user)
- if(!list().some(r=>allowed[r.section]&&r.image==='/media/'+req.params.id))return res.sendStatus(403)
+ if(!list().some(r=>allowed[r.section]&&photoPaths(r).includes('/media/'+req.params.id)))return res.sendStatus(403)
  const row=db.prepare('SELECT data FROM media WHERE id=?').get(req.params.id)
  if(!row)return res.sendStatus(404)
  res.type('webp').send(Buffer.from(row.data))
@@ -444,8 +445,8 @@ app.use((req,res)=>statusPage(res,404))
 app.use((err,req,res,next)=>{
  if(res.headersSent)return next(err)
  if(req.method==='GET'&&!req.path.startsWith('/admin/')&&!(err instanceof Invalid))return statusPage(res,500)
- const known=err instanceof Invalid||err instanceof multer.MulterError
- res.status(known?400:500).type('text').send(err instanceof Invalid?err.message:known?'Проверьте формат и размер файла. Максимум 8 МБ.':'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
+ const known=err instanceof Invalid||err instanceof PhotoError
+ res.status(known?400:500).type('text').send(known?err.message:'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
 })
 auto()
 setInterval(auto,3600000).unref()

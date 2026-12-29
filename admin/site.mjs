@@ -26,6 +26,22 @@ function fill($,el,r){
  el.find('p').first().text([r.date,r.venue,r.address,r.status,r.body].filter(Boolean).join(' · '))
  if(r.image)el.find('img').first().attr({src:r.image,alt:r.alt||r.title}).removeAttr('width height')
 }
+function albumPage($,card,r){
+ // One event card, one address. The same ordered photos work without a dialog or JS.
+ const id='album-'+r.id
+ card.attr({href:'#'+id,'data-album':id})
+ card.find('.ev-frame').append($('<span class="ev-badge">').text('Альбом · '+r.photos.length+' фото'))
+ const album=$('<section class="ev-album" tabindex="-1">').attr({id,'aria-labelledby':id+'-title'})
+ album.append($('<h2>').attr('id',id+'-title').text(r.title))
+ if(card.find('p').text())album.append(card.find('p').clone())
+ for(const [index,photo] of r.photos.entries()){
+  const image=$('<img loading="lazy">').attr({src:photo.image,alt:photo.alt||r.title+' · '+(index+1)})
+  const figure=$('<figure>').append($('<a>').attr('href',photo.image).append(image))
+  if(photo.alt)figure.append($('<figcaption>').text(photo.alt))
+  album.append(figure)
+ }
+ return album.append($('<a class="link-arrow">К галерее</a>').attr('href','#'+r.id))
+}
 import {questionState,noteConsent,analyticsChoice,privacyPage,consentLink} from './privacy.mjs'
 import {showVisit} from './visit.mjs'
 export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={},formsEnabled=false){
@@ -57,14 +73,22 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
   if(page==='events'){
    const sample=$('.ev-story').first().clone()
    $('.ev-pair').remove()
+   const albums=[]
    let pair
    rows.forEach((r,i)=>{
     if(i%2===0)pair=$('<div class="ev-pair">').appendTo('.ev')
     const card=sample.clone().attr({id:r.id,href:r.image})
     fill($,card,r)
+    if(i>0)card.find('img').removeAttr('fetchpriority').attr('loading','lazy')
+    if(r.kind==='album'&&r.photos?.length)albums.push(albumPage($,card,r))
     if(r.eventConfirmed&&r.date&&r.venue&&r.address)card.attr({'data-event-date':r.date,'data-venue':r.venue,'data-address':r.address})
     pair.append(card)
    })
+   if(albums.length){
+    $('.ev').append(...albums)
+    $('head').append('<link rel="stylesheet" href="assets/css/albums.css">')
+    $('script[src^="assets/js/events.js"]').attr('src','assets/js/events.js?v=7')
+   }
    if(!rows.length)$('.ev').append('<p>Фотографии готовятся к публикации.</p>')
   }else $('.event-tile').each((i,n)=>{
     const r=rows[i],el=$(n)

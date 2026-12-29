@@ -1,0 +1,63 @@
+/* A mixed gallery can contain any combination of portrait and landscape covers. */
+@media (min-width: 741px) {
+  .ev-pair, .ev-pair + .ev-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ev-story { scroll-margin-top: 110px; overflow-wrap: anywhere; }
+.ev-frame { position: relative; }
+.ev-frame img { aspect-ratio: 3/2; object-fit: cover; object-position: center 35%; }
+.ev-badge {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: #192b32dc;
+  color: var(--milk-light);
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ev-badge::before {
+  content: "";
+  width: 14px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  margin: -3px 0 0 3px;
+  box-shadow: -2px 2px #192b32, -3px 3px var(--milk-light);
+}
+.ev-stage { touch-action: pan-y pinch-zoom; }
+.ev-details { justify-content: center; }
+.ev-details > div {
+  min-width: 0;
+  flex: 1;
+  max-height: 28vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.ev-photo-label { display: block; color: var(--gold-light); font-weight: 500; margin-bottom: .35em; }
+@media (max-height: 500px) {
+  .ev-photo[open] { grid-template-rows: auto minmax(0,1fr) auto; }
+  .ev-details { display: flex; padding-block: 4px; }
+  .ev-details h2 { font-size: 1.125rem; }
+}
+
+/* Follow the cover link to the full album when native dialog or JS is unavailable. */
+.ev-album:not(:target) { display: none; }
+.ev-album {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 58rem;
+  margin: 3rem auto 0;
+  border-top: 1px solid var(--line);
+  padding-top: 2rem;
+  scroll-margin-top: 110px;
+  overflow-wrap: anywhere;
+}
+.ev-album h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); }
+.ev-album img { width: 100%; max-height: 75vh; object-fit: contain; border-radius: 12px; }
+.ev-album figcaption { margin-top: .5rem; color: var(--muted); text-align: center; }

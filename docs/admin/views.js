@@ -642,6 +642,40 @@ const sample={
     },
     {
       "section": "events",
+      "id": "temple-project",
+      "kind": "album",
+      "title": "Каким будет храм на Пулковских высотах",
+      "body": "На четырёх видах проекта можно рассмотреть колокольню, главный вход и купола будущего храма.",
+      "image": "assets/img/hero-temple-3-4.jpg",
+      "alt": "Фасад будущего храма с колокольней и двумя ярусами окон",
+      "cover": 1,
+      "photos": [
+        {
+          "image": "assets/img/hero-temple-photomontage.jpg",
+          "alt": "Место будущего храма среди жилых кварталов"
+        },
+        {
+          "image": "assets/img/hero-temple-3-4.jpg",
+          "alt": "Фасад будущего храма с колокольней и двумя ярусами окон"
+        },
+        {
+          "image": "assets/img/hero-temple-side.jpg",
+          "alt": "Вход в храм со стороны звонницы"
+        },
+        {
+          "image": "assets/img/temple-aerial.jpg",
+          "alt": "Купола и очертания кровли с высоты"
+        }
+      ],
+      "status": "",
+      "price": "",
+      "date": "",
+      "position": 5,
+      "published": true,
+      "rev": 1
+    },
+    {
+      "section": "events",
       "id": "parish",
       "title": "Встреча на месте будущего храма",
       "body": "Здесь, на Пулковских высотах, мы собираемся на молитву. На общем снимке самые маленькие прихожане стоят в первом ряду.",
@@ -946,20 +980,50 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
-    ; __append(escapeFn(names[section]))
-    ; __append(" · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css?v=37\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio\">")
+    ; __append(escapeFn(section==='notes'?'Записки и поминовения':names[section]))
+    ; __append(" · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css?v=37\"><link rel=\"stylesheet\" href=\"/admin/studio.css?v=photos1\">")
+    ;  if(['merch','events','build'].includes(section)){
+    ; __append("<link rel=\"stylesheet\" href=\"/admin/photos.css?v=1\">")
+    ;  }
+    ;  if(section==='notes'&&service){
+    ;  }
+    ; __append("</head>\n<body class=\"studio")
+    ; __append(escapeFn(section==='notes'&&service?' worship':''))
+    ; __append("\">")
     ;  const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith("data:image/")?i.image:i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image
     ; __append("\n")
     ; __append( include('rail') )
-    ; __append("\n<main><header><span>Управление приходом</span><a target=\"_blank\" rel=\"noopener\" href=\"")
+    ; __append("\n")
+    ;  const gallery=s==='events', isAlbum=gallery&&typeof album!=='undefined'&&album, editing=content&&form
+    ; __append("\n<main class=\"")
+    ; __append(escapeFn(editing||gallery?'photo-studio':s==='notes'?'notes-desk':''))
+    ; __append("\">\n<header>")
+    ;  if(editing){
+    ; __append("<a class=\"ph-back\" href=\"")
+    ; __append(escapeFn(url))
+    ; __append("\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 12H4m7-7-7 7 7 7\"/></svg>")
+    ; __append(escapeFn(names[s]))
+    ; __append("</a>")
+    ;  }else{
+    ; __append("<span>Управление приходом</span>")
+    ;  }
+    ; __append("<a target=\"_blank\" rel=\"noopener\" href=\"")
     ; __append(escapeFn(content?'/'+s+'.html':'/'))
     ; __append("\">Открыть сайт</a></header>\n<div class=\"line\"><h1>")
-    ; __append(escapeFn(s==="routes"?"Связь":names[s]))
+    ; __append(escapeFn(editing?(s==='build'?(edit?'Редактирование этапа':'Новый этап'):s==='merch'?(edit?'Редактирование товара':'Новый товар'):isAlbum?(r.kind==='album'?'Редактирование альбома':'Новый фотоальбом'):(edit?'Редактирование фото':'Новая фотография')):s==='notes'?'Записки и поминовения':s==="routes"?"Связь":names[s]))
     ; __append("</h1>\n")
-    ;  if(content&&!form&&write){
+    ;  if(gallery&&!form&&write){
+    ; __append("\n<div class=\"ph-new\">\n<a class=\"btn ph-muted\" href=\"?edit=new\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><circle cx=\"9\" cy=\"10\" r=\"1.5\"/><path d=\"m6 20 8-8 7 7\"/></svg>Добавить фото</a>\n<a class=\"btn\" href=\"?edit=new&amp;kind=album\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Создать альбом</a>\n</div>\n")
+    ;  }else if(content&&!form&&write){
     ; __append("<a class=\"btn\" href=\"?edit=new\">＋ ")
-    ; __append(escapeFn(({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]))
-    ; __append("</a>")
+    ; __append(escapeFn(s==='merch'?'Добавить товар':'Добавить этап'))
+    ; __append("</a>\n")
+    ;  }else if(editing&&edit){
+    ; __append("<span class=\"ph-state\" data-live=\"")
+    ; __append(escapeFn(!!r.published))
+    ; __append("\">")
+    ; __append(escapeFn(r.published?'На сайте':'Черновик'))
+    ; __append("</span>")
     ;  }
     ; __append("</div>\n")
     ;  if(notice){
@@ -967,11 +1031,7 @@ function encode_char(c) {
     ; __append(escapeFn(notice))
     ; __append("</p>")
     ;  }
-    ; __append("\n")
-    ;  if(visits&&!form){
-    ; __append( include('visit') )
-    ;  }
-    ; __append("\n")
+    ; __append("\n\n")
     ;  if(s==='mailbox'){
     ; __append( include('mailbox') )
     ; __append("\n")
@@ -983,75 +1043,17 @@ function encode_char(c) {
     ; __append( include('articles',editor) )
     ; __append("\n")
     ;  }else if(content&&form){
-    ; __append("\n<form method=\"post\" enctype=\"multipart/form-data\" action=\"")
-    ; __append(escapeFn(url))
-    ; __append("\" class=\"box\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(r.id))
-    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
-    ; __append(escapeFn(r.rev))
-    ; __append("\">\n<h2>")
-    ; __append(escapeFn(edit?'Редактирование':'Новая запись'))
-    ; __append("</h2>\n<label>Название<input name=\"title\" maxlength=\"120\" required value=\"")
-    ; __append(escapeFn(r.title))
-    ; __append("\"></label>\n<label>Описание<textarea name=\"body\" rows=\"5\" maxlength=\"4000\">")
-    ; __append(escapeFn(r.body))
-    ; __append("</textarea></label>\n<div class=\"fields\"><label>Порядок на странице<input type=\"number\" min=\"0\" max=\"9999\" name=\"position\" required value=\"")
-    ; __append(escapeFn(r.position??(items.length+1)*10))
-    ; __append("\"></label>\n")
-    ;  if(s==='merch'){
-    ; __append("<label>Цена, ₽ · необязательно<input name=\"price\" type=\"number\" min=\"1\" value=\"")
-    ; __append(escapeFn(r.price))
-    ; __append("\"></label>\n")
-    ;  }else{
-    ; __append("<label>Дата<input type=\"date\" name=\"date\" value=\"")
-    ; __append(escapeFn(r.date))
-    ; __append("\"></label>")
-    ;  }
-    ; __append("</div>\n")
-    ;  if(s==='build'){
-    ; __append("<label>Состояние этапа<select name=\"status\"><option value=\"\">Не указывать</option>")
-    ;  states.forEach(t=>{
-    ; __append("<option ")
-    ; __append(escapeFn(t===r.status?'selected':''))
-    ; __append(">")
-    ; __append(escapeFn(t))
-    ; __append("</option>")
-    ;  })
-    ; __append("</select></label>")
+    ; __append("\n")
+    ; __append( include('photo-editor',{s,r,url,photo,isAlbum}) )
+    ; __append("\n")
+    ;  }else if(gallery){
+    ; __append("\n")
+    ; __append( include('photo-gallery',{photo}) )
+    ; __append("\n")
+    ;  if(visits){
+    ; __append( include('visit') )
     ;  }
     ; __append("\n")
-    ;  if(s==='events'){
-    ; __append("\n<label>Место проведения<input name=\"venue\" maxlength=\"160\" value=\"")
-    ; __append(escapeFn(r.venue||''))
-    ; __append("\"></label>\n<label>Адрес<input name=\"address\" maxlength=\"300\" value=\"")
-    ; __append(escapeFn(r.address||''))
-    ; __append("\"></label>\n<label><input type=\"checkbox\" name=\"eventConfirmed\" value=\"yes\" ")
-    ; __append(escapeFn(r.eventConfirmed?'checked':''))
-    ; __append("> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>\n")
-    ;  }
-    ; __append("\n")
-    ;  if(r.image){
-    ; __append("<img class=\"preview\" src=\"")
-    ; __append(escapeFn(photo(r)))
-    ; __append("\" alt=\"")
-    ; __append(escapeFn(r.alt))
-    ; __append("\">")
-    ;  }
-    ; __append("\n<label>")
-    ; __append(escapeFn(r.image?'Заменить фотографию':'Фотография'))
-    ; __append("<input type=\"file\" name=\"photo\" accept=\"image/png,image/webp,image/jpeg\" ")
-    ; __append(escapeFn(!r.image&&s!=='build'?'required':''))
-    ; __append("></label><p>JPEG, PNG или WebP до 8 МБ. Для замены выберите новый файл.</p>\n<label>Описание изображения<input name=\"alt\" maxlength=\"250\" value=\"")
-    ; __append(escapeFn(r.alt))
-    ; __append("\"></label>\n<div class=\"actions\"><button name=\"action\" value=\"publish\">")
-    ; __append(escapeFn(r.published?'Обновить на сайте':'Опубликовать'))
-    ; __append("</button>\n<button class=\"sub\" name=\"action\" value=\"draft\">")
-    ; __append(escapeFn(r.published?'Снять с публикации':'В черновики'))
-    ; __append("</button><a href=\"")
-    ; __append(escapeFn(url))
-    ; __append("\">Отмена</a></div>\n</form>\n")
     ;  }else if(content){
     ; __append("\n<p>На сайте · ")
     ; __append(escapeFn(items.filter(i=>i.published).length))
@@ -1079,11 +1081,7 @@ function encode_char(c) {
     ;  if(s==='merch'){
     ; __append("<p>На главной показан шопер. Указанная цена не включает онлайн-продажи.</p>")
     ;  }
-    ; __append("\n")
-    ;  if(s==='events'){
-    ; __append("<p>Первые четыре опубликованных фотографии попадают на главную.</p>")
-    ;  }
-    ; __append("\n<div class=\"list\">")
+    ; __append("\n\n<div class=\"list\">")
     ;  for(const i of items){
     ; __append("<a class=\"row\" ")
     ;  if(write){
@@ -1122,56 +1120,14 @@ function encode_char(c) {
     ; __append("\n")
     ;  }else if(s==='notes'){
     ; __append("\n")
+    ;  if(service){
+    ; __append( include('worship',service) )
+    ;  }else{
+    ; __append( include('notes-inbox') )
+    ;  }
+    ; __append("\n")
     ;  if(delivery){
     ; __append( include('delivery') )
-    ;  }
-    ; __append("\n")
-    ;  if(can('worship')){
-    ; __append("<a class=\"btn\" href=\"/admin/notes/worship\">Подготовка к богослужению →</a>")
-    ;  }
-    ; __append("\n<p>")
-    ; __append(escapeFn(ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'))
-    ; __append("</p>\n")
-    ;  if(!notes.length){
-    ; __append("<p>Записок пока нет.</p>")
-    ;  }
-    ; __append("\n")
-    ;  for(const n of notes){
-    ; __append("\n<article class=\"box note-item\"><details><summary>")
-    ; __append(escapeFn(n.title))
-    ; __append(" · ")
-    ; __append(escapeFn(new Date(n.created).toLocaleDateString('ru-RU')))
-    ; __append(" · ")
-    ; __append(escapeFn(n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'))
-    ; __append(" · № ")
-    ; __append(escapeFn(n.id.slice(0,8)))
-    ; __append("</summary><small>")
-    ; __append(escapeFn(new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
-    ; __append(" · ")
-    ; __append(escapeFn(({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]))
-    ; __append(" · № ")
-    ; __append(escapeFn(n.id.slice(0,8)))
-    ; __append("</small>\n<h2>")
-    ; __append(escapeFn(n.title))
-    ; __append("</h2><p>Принята сайтом")
-    ;  if(n.state==='sent'){
-    ; __append(" · Передана в приход по почте")
-    ;  }
-    ;  if(n.confirmed){
-    ; __append(" · Поминовение подтверждено вручную, чтений — ")
-    ; __append(escapeFn(n.confirmed))
-    ;  }
-    ; __append("</p><p>")
-    ; __append(escapeFn(n.body))
-    ; __append("</p>\n")
-    ;  if(n.state==='failed'&&ready&&write){
-    ; __append("<form method=\"post\" action=\"/admin/notes\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(n.id))
-    ; __append("\"><button>Отправить повторно</button></form>")
-    ;  }
-    ; __append("</details></article>\n")
     ;  }
     ; __append("\n")
     ;  }else if(s==='visibility'){
@@ -1286,13 +1242,13 @@ function encode_char(c) {
 const icon=n=>include('icons',{n})
 const menu={today:'Сегодня',...names}
 if(names.questions)menu.questions='Входящие'
-if(printAllowed)menu['notes/worship']='Печать записок'
+if(names.notes)menu.notes='Записки и поминовения'
 if(names.routes)menu.routes='Связь'
 const groups=[
- ['Рабочий стол',['today','questions','notes','notes/worship']],
+ ['Рабочий стол',['today','questions','notes']],
  ['Портал',['articles','events','build','merch','contacts','visibility']],
  ['Управление',['routes','users','bank','metrics','backups','log']]]
-const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5,visibility:6,routes:7,mailbox:1,users:14,log:13}
+const symbols={today:0,questions:1,notes:2,articles:4,events:5,visibility:6,routes:7,mailbox:1,users:14,log:13}
 
     ; __append("\n\n<div class=\"top mobile\"><img src=\"/assets/img/emblem-small.webp\" alt=\"\">Кирилл и Мефодий<button type=\"button\" class=\"toggle\" aria-label=\"Меню\" aria-controls=\"rail\" aria-expanded=\"false\">")
     ; __append(icon(11))
@@ -1321,7 +1277,7 @@ const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5
     ; __append("\"><small>")
     ; __append(escapeFn(account))
     ; __append("</small><button class=\"exit\">Сбросить демо</button></form></aside>\n<div class=\"mobile bottom\">\n")
-    ;  for(const [key,title] of [['today','Сегодня'],['questions','Входящие'],['notes/worship','Печать'],['routes','Связь']]){if(menu[key]){
+    ;  for(const [key,title] of [['today','Сегодня'],['questions','Входящие'],['notes','Записки'],['routes','Связь']]){if(menu[key]){
     ; __append("\n<a href=\"/admin/")
     ; __append(escapeFn(key))
     ; __append("\" aria-current=\"")
@@ -1364,111 +1320,6 @@ function encode_char(c) {
     ; __append("<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"")
     ; __append(escapeFn( ['M3 10L12 3L21 10V21H15V14H9V21H3Z', 'M3 5H21V19H3Z M3 6L12 13L21 6', 'M5 3H19V21H5Z M9 8H15M9 12H15M9 16H13', 'M6 9V3H18V9 M6 18H2V9H22V18H18 M6 14H18V22H6Z M18 12H19', 'M3 5Q7 3 12 6Q17 3 21 5V20Q17 18 12 21Q7 18 3 20Z M12 6V21', 'M3 6H21V21H3Z M7 3V9M17 3V9M3 11H21', 'M3 20V4M3 20H22M7 16V12M13 16V6M19 16V9', 'M3 4H21V17H10L5 21V17H3Z', 'M4 6H20M4 12H20M4 18H20 M9 4V8M15 10V14M8 16V20', 'M9 18A7 7 0 1 1 9.1 18M15 16L21 22', 'M9 6L15 12L9 18', 'M4 6H20M4 12H20M4 18H20', 'M4 12L10 18L20 6', 'M12 3V12L17 15 M12 2A10 10 0 1 1 11.99 2', 'M12 3A4 4 0 1 1 11.99 3M4 21Q4 14 12 14T20 21'][n] ))
     ; __append("\"/></svg>")
-  }
-  return __output;
-
-},
-"visit":function anonymous(locals, escapeFn, include, rethrow
-) {
-escapeFn = escapeFn || function (markup) {
-  return markup == undefined
-    ? ''
-    : String(markup)
-      .replace(_MATCH_HTML, encode_char);
-};
-var _ENCODE_HTML_RULES = {
-      "&": "&amp;"
-    , "<": "&lt;"
-    , ">": "&gt;"
-    , '"': "&#34;"
-    , "'": "&#39;"
-    }
-  , _MATCH_HTML = /[&<>'"]/g;
-function encode_char(c) {
-  return _ENCODE_HTML_RULES[c] || c;
-};
-;
-  var __output = "";
-  function __append(s) { if (s !== undefined && s !== null) __output += s }
-  with (locals || {}) {
-    ; __append("<details class=\"box\" ")
-    ; __append(escapeFn(visits.length?'open':''))
-    ; __append("><summary>Расписание богослужений · ")
-    ; __append(escapeFn(visits.filter(v=>!v.cancelled).length))
-    ; __append("</summary>\n<p>В календаре встречи собраны по месяцам. Ближайшую дату видно также на главной и в контактах. После начала службы карточка исчезнет.</p>\n")
-    ;  const pictures=items.filter(i=>i.section==='events'&&i.published&&i.image)
-for(const v of [...visits,null]){
-    ; __append("\n<details ")
-    ; __append(escapeFn(!v&&!visits.length?'open':''))
-    ; __append(">\n<summary>")
-    ; __append(escapeFn(v?v.day.split('-').reverse().join('.')+' · '+v.time+' МСК · '+(v.service||'Молебен')+(v.cancelled?' · Отменено':''):'Добавить богослужение'))
-    ; __append("</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\">\n")
-    ;  if(v){
-    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(v.id))
-    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
-    ; __append(escapeFn(v.rev))
-    ; __append("\">")
-    ;  }
-    ; __append("\n<label>Название богослужения<input name=\"service\" maxlength=\"100\" required value=\"")
-    ; __append(escapeFn(v?.service||'Молебен'))
-    ; __append("\"></label>\n<label>Место и адрес<input name=\"place\" maxlength=\"250\" required value=\"")
-    ; __append(escapeFn(v?.place||'Шушары, улица Евгения Котова, поклонный крест'))
-    ; __append("\"></label>\n<label>Дата<input type=\"date\" name=\"day\" required value=\"")
-    ; __append(escapeFn(v?.day))
-    ; __append("\"></label>\n<label>Время по Москве<input type=\"time\" name=\"time\" required value=\"")
-    ; __append(escapeFn(v?.time))
-    ; __append("\"></label>\n<p>Укажите только проверенные сведения. Остальные поля можно оставить пустыми.</p>\n<label>Широта места встречи<input name=\"latitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
-    ; __append(escapeFn(v?.latitude))
-    ; __append("\"></label>\n<label>Долгота места встречи<input name=\"longitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
-    ; __append(escapeFn(v?.longitude))
-    ; __append("\"></label>\n<label>Как пройти к месту встречи<textarea name=\"approach\" maxlength=\"400\">")
-    ; __append(escapeFn(v?.approach))
-    ; __append("</textarea></label>\n<label>Остановки и маршруты транспорта<textarea name=\"transport\" maxlength=\"400\">")
-    ; __append(escapeFn(v?.transport))
-    ; __append("</textarea></label>\n<label>Где можно оставить машину<textarea name=\"parking\" maxlength=\"400\">")
-    ; __append(escapeFn(v?.parking))
-    ; __append("</textarea></label>\n<label>Фото подхода к месту встречи из открытой галереи<select name=\"photo\"><option value=\"\">Без фотографии</option>\n")
-    ;  for(const image of pictures){
-    ; __append("<option value=\"")
-    ; __append(escapeFn(image.id))
-    ; __append(":")
-    ; __append(escapeFn(image.rev))
-    ; __append("\" ")
-    ; __append(escapeFn(image.id===v?.photo&&image.rev===v?.photoRev?'selected':''))
-    ; __append(">")
-    ; __append(escapeFn(image.title))
-    ; __append("</option>")
-    ;  }
-    ; __append("\n</select></label>\n")
-    ;  if(v?.photo&&!pictures.some(i=>i.id===v.photo&&i.rev===v.photoRev)){
-    ; __append("<p>Фотография изменилась или снята с публикации. Выберите её заново, если она подходит.</p>")
-    ;  }
-    ; __append("\n<label>Сообщение для тех, кто собирается на службу<textarea name=\"note\" maxlength=\"250\">")
-    ; __append(escapeFn(v?.cancelled?'':v?.note))
-    ; __append("</textarea></label>\n<label><input name=\"confirm\" type=\"checkbox\" required value=\"yes\"> Настоятель подтвердил название, дату, время и место. Я проверил сведения о дороге и текст объявления.</label>\n<button name=\"op\" value=\"")
-    ; __append(escapeFn(v?'move':'add'))
-    ; __append("\">")
-    ; __append(escapeFn(v?(v.cancelled?'Вернуть в расписание':'Сохранить изменения'):'Опубликовать в расписании'))
-    ; __append("</button>\n</form>\n")
-    ;  if(v&&!v.cancelled){
-    ; __append("<details><summary>Отменить богослужение</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(v.id))
-    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
-    ; __append(escapeFn(v.rev))
-    ; __append("\">\n<label>Что сообщить об отмене<textarea name=\"note\" maxlength=\"250\"></textarea></label>\n<label><input type=\"checkbox\" required name=\"cancel\" value=\"yes\"> Настоятель подтвердил отмену.</label>\n<button name=\"op\" value=\"remove\">Объявить об отмене</button></form></details>\n")
-    ;  }else if(v?.cancelled){
-    ; __append("<p>Сообщение об отмене появилось в календаре и контактах. ")
-    ; __append(escapeFn(v.note))
-    ; __append("</p>")
-    ;  }
-    ; __append("\n</details>")
-    ;  }
-    ; __append("</details>\n")
   }
   return __output;
 
@@ -2897,6 +2748,345 @@ function encode_char(c) {
   return __output;
 
 },
+"photo-editor":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ;
+ const originals=r.photos||(r.image?[{image:r.image,alt:r.alt||''}]:[])
+ const noun=s==='build'?'этапа':s==='merch'?'товара':isAlbum?'альбома':'фотографии'
+ const hint=s==='build'?'Например, «Фундамент»':s==='merch'?'Например, «Набор открыток»':'Например, «Рождественский молебен»'
+
+    ; __append("\n<form method=\"post\" enctype=\"multipart/form-data\" action=\"")
+    ; __append(escapeFn(url))
+    ; __append("\" class=\"ph-editor\" data-mode=\"")
+    ; __append(escapeFn(isAlbum?'album':'photo'))
+    ; __append("\" data-section=\"")
+    ; __append(escapeFn(s))
+    ; __append("\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(r.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(r.rev))
+    ; __append("\">\n<input type=\"hidden\" name=\"kind\" value=\"")
+    ; __append(escapeFn(isAlbum?'album':'photo'))
+    ; __append("\">\n<div class=\"ph-info ph-pane\">\n<h2>")
+    ; __append(escapeFn(s==='build'?'Об этапе':s==='merch'?'О товаре':isAlbum?'Об альбоме':'О фотографии'))
+    ; __append("</h2>\n<label>Название ")
+    ; __append(escapeFn(noun))
+    ; __append("<input name=\"title\" maxlength=\"120\" required value=\"")
+    ; __append(escapeFn(r.title))
+    ; __append("\" placeholder=\"")
+    ; __append(escapeFn(hint))
+    ; __append("\"></label>\n<label>Описание<textarea name=\"body\" rows=\"4\" maxlength=\"4000\" placeholder=\"")
+    ; __append(escapeFn(s==='build'?'Какие работы запланированы или уже выполнены?':s==='merch'?'Материалы, размеры, особенности':'Что происходило в этот день?'))
+    ; __append("\">")
+    ; __append(escapeFn(r.body))
+    ; __append("</textarea></label>\n<div class=\"ph-fields\">\n")
+    ;  if(s==='merch'){
+    ; __append("<label>Цена, ₽<input name=\"price\" type=\"number\" min=\"1\" value=\"")
+    ; __append(escapeFn(r.price))
+    ; __append("\" placeholder=\"Не указана\"></label>\n")
+    ;  }else{
+    ; __append("<label>Дата<input type=\"date\" name=\"date\" value=\"")
+    ; __append(escapeFn(r.date))
+    ; __append("\"></label>")
+    ;  }
+    ; __append("\n<label>Порядок на странице<input type=\"number\" min=\"0\" max=\"9999\" name=\"position\" required value=\"")
+    ; __append(escapeFn(r.position??(items.length+1)*10))
+    ; __append("\"></label>\n</div>\n")
+    ;  if(s==='build'){
+    ; __append("<label>Состояние этапа<select name=\"status\"><option value=\"\">Не указывать</option>")
+    ;  states.forEach(t=>{
+    ; __append("<option ")
+    ; __append(escapeFn(t===r.status?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(t))
+    ; __append("</option>")
+    ;  })
+    ; __append("</select></label>")
+    ;  }
+    ; __append("\n")
+    ;  if(s==='events'){
+    ; __append("\n<details class=\"ph-extras\" ")
+    ; __append(escapeFn(r.venue||r.address||r.eventConfirmed?'open':''))
+    ; __append(">\n<summary>Место и адрес события</summary>\n<label>Место проведения<input name=\"venue\" maxlength=\"160\" value=\"")
+    ; __append(escapeFn(r.venue||''))
+    ; __append("\"></label>\n<label>Адрес<input name=\"address\" maxlength=\"300\" value=\"")
+    ; __append(escapeFn(r.address||''))
+    ; __append("\"></label>\n<label class=\"ph-confirm\"><input type=\"checkbox\" name=\"eventConfirmed\" value=\"yes\" ")
+    ; __append(escapeFn(r.eventConfirmed?'checked':''))
+    ; __append("> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>\n</details>\n")
+    ;  }
+    ; __append("\n</div>\n<section class=\"ph-media ph-pane\" aria-labelledby=\"ph-label\">\n<div class=\"ph-title\"><h2 id=\"ph-label\">")
+    ; __append(escapeFn(isAlbum?'Фотографии альбома':'Фотография'))
+    ; __append("</h2>\n")
+    ;  if(isAlbum){
+    ; __append("<span class=\"ph-count\">")
+    ; __append(escapeFn(originals.length))
+    ; __append(" из 12</span>")
+    ;  }else if(s==='build'){
+    ; __append("<span>Необязательно</span>")
+    ;  }
+    ; __append("</div>\n<div class=\"ph-work\">\n<div class=\"ph-tiles\">")
+    ;  for(const item of originals){
+    ; __append("\n<figure><img src=\"")
+    ; __append(escapeFn(photo(item)))
+    ; __append("\" alt=\"")
+    ; __append(escapeFn(item.alt||''))
+    ; __append("\"></figure>\n")
+    ;  }
+    ; __append("</div>\n<label class=\"ph-drop\" for=\"ph-file\">\n<input id=\"ph-file\" type=\"file\" name=\"photo\" accept=\"image/png,image/webp,image/jpeg\" aria-describedby=\"ph-formats\" aria-label=\"")
+    ; __append(escapeFn(isAlbum?'Добавить фотографии':'Выбрать фотографию'))
+    ; __append("\" ")
+    ; __append(escapeFn(isAlbum?'multiple':''))
+    ; __append(" ")
+    ; __append(escapeFn(!r.image&&s!=='build'?'required':''))
+    ; __append(">\n<svg class=\"ph-art\" viewBox=\"0 0 96 78\" aria-hidden=\"true\">\n<g transform=\"rotate(-12 44 38)\" fill=\"#d9e8df\" stroke=\"#90b5a7\"><rect x=\"14\" y=\"12\" width=\"56\" height=\"48\" rx=\"6\"/></g>\n<g transform=\"rotate(6 52 42)\" stroke=\"#508575\" fill=\"#fffefb\">\n<rect x=\"24\" y=\"17\" width=\"56\" height=\"48\" rx=\"6\"/>\n<rect x=\"30\" y=\"23\" width=\"44\" height=\"34\" rx=\"3\" stroke=\"none\" fill=\"#ecf4ee\"/>\n<circle cx=\"61\" cy=\"33\" r=\"5\" stroke=\"none\" fill=\"#deb36d\"/>\n<path d=\"M30 46 41 36q2-2 4 0l11 12 6-5q2-2 4 0l8 7v4q0 3-3 3H33q-3 0-3-3Z\" stroke=\"none\" fill=\"#73a18d\"/>\n<path d=\"m30 52 11-9 10 10 10-7 13 9q0 2-3 2H33q-3 0-3-3Z\" fill=\"#38745e\" stroke=\"none\"/></g>\n<circle fill=\"#16554e\" stroke=\"#f4f8f4\" stroke-width=\"3\" cx=\"77\" cy=\"61\" r=\"13\"/><path stroke=\"white\" stroke-width=\"2\" d=\"M77 56v10m-5-5h10\"/>\n</svg>\n<strong class=\"ph-prompt\">")
+    ; __append(escapeFn(isAlbum?'Перетащите фотографии сюда':'Перетащите фотографию сюда'))
+    ; __append("</strong>\n<span class=\"ph-choose\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4\"/></svg><span>")
+    ; __append(escapeFn(isAlbum?'Выбрать фотографии':'Выбрать фото'))
+    ; __append("</span></span>\n</label>\n</div>\n<p class=\"ph-formats\" id=\"ph-formats\">JPEG, PNG или WebP · до 8 МБ")
+    ; __append(escapeFn(isAlbum?' на фото, до 32 МБ за раз':''))
+    ; __append(" · до 32 Мп</p>\n<p class=\"ph-warning\" role=\"alert\" hidden></p>\n<div aria-live=\"polite\" class=\"ph-sr\"></div>\n")
+    ;  if(isAlbum){
+    ; __append("\n<input type=\"hidden\" name=\"cover\" value=\"")
+    ; __append(escapeFn(r.cover??0))
+    ; __append("\">\n<p class=\"ph-tip\" hidden>Перетащите снимок или используйте стрелки, чтобы изменить порядок. Звезда отмечает обложку.</p>\n")
+    ;  }else{
+    ; __append("\n<label>Описание изображения<input name=\"alt\" maxlength=\"250\" value=\"")
+    ; __append(escapeFn(r.alt||''))
+    ; __append("\" placeholder=\"Что изображено на снимке?\"></label>\n")
+    ;  if(s==='events'&&edit){
+    ; __append("<a class=\"ph-convert\" href=\"?edit=")
+    ; __append(escapeFn(r.id))
+    ; __append("&amp;kind=album\">Создать альбом из этого фото</a>")
+    ;  }
+    ; __append("\n")
+    ;  }
+    ; __append("\n<noscript><p>После выбора фотографии сохраните запись. Для предпросмотра, подписей и сортировки в альбоме включите JavaScript.</p></noscript>\n</section>\n<div class=\"ph-actions\">\n<button name=\"action\" value=\"publish\">")
+    ; __append(escapeFn(r.published?'Обновить на сайте':'Опубликовать'))
+    ; __append("</button>\n<button class=\"ph-muted\" name=\"action\" value=\"draft\">")
+    ; __append(escapeFn(r.published?'Снять с публикации':'Сохранить черновик'))
+    ; __append("</button>\n<a href=\"")
+    ; __append(escapeFn(url))
+    ; __append("\">Отмена</a>\n</div>\n</form>\n")
+  }
+  return __output;
+
+},
+"photo-gallery":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ;  const count=items.filter(i=>i.kind==='album').length
+    ; __append("\n<section class=\"ph-gallery\" aria-label=\"Фото и альбомы\">\n<div class=\"ph-toolbar\">\n<div class=\"ph-filters\" role=\"group\" aria-label=\"Показать в галерее\" hidden>\n")
+    ;  for(const [key,text,n] of [['all','Все',items.length],['album','Альбомы',count],['photo','Фото',items.length-count]]){
+    ; __append("\n<button type=\"button\" aria-pressed=\"")
+    ; __append(escapeFn(key==='all'))
+    ; __append("\" data-filter=\"")
+    ; __append(escapeFn(key))
+    ; __append("\">")
+    ; __append(escapeFn(text))
+    ; __append(" <span>")
+    ; __append(escapeFn(n))
+    ; __append("</span></button>\n")
+    ;  }
+    ; __append("\n</div>\n<p>На сайте · ")
+    ; __append(escapeFn(items.filter(i=>i.published).length))
+    ; __append("　 Черновики · ")
+    ; __append(escapeFn(items.filter(i=>!i.published).length))
+    ; __append("</p>\n</div>\n<div class=\"ph-library\">\n")
+    ;  for(const item of items){ const group=item.kind==='album'
+    ; __append("\n<a class=\"row ph-card\" data-type=\"")
+    ; __append(escapeFn(group?'album':'photo'))
+    ; __append("\" ")
+    ;  if(write){
+    ; __append("href=\"?edit=")
+    ; __append(escapeFn(item.id))
+    ; __append("\"")
+    ;  }
+    ; __append(">\n<div class=\"ph-cover\"><img src=\"")
+    ; __append(escapeFn(photo(item)))
+    ; __append("\" alt=\"")
+    ; __append(escapeFn(item.alt||''))
+    ; __append("\" loading=\"lazy\">\n")
+    ;  if(group){
+    ; __append("<span class=\"ph-chip\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"15\" height=\"15\" rx=\"2\"/><path d=\"M3 17V5q0-2 2-2h12\"/></svg>Альбом · ")
+    ; __append(escapeFn(item.photos.length))
+    ; __append(" фото</span>")
+    ;  }
+    ; __append("\n</div>\n<div class=\"ph-meta\"><h3>")
+    ; __append(escapeFn(item.title))
+    ; __append("</h3>\n<div><span class=\"ph-state\" data-live=\"")
+    ; __append(escapeFn(!!item.published))
+    ; __append("\">")
+    ; __append(escapeFn(item.published?'На сайте':'Черновик'))
+    ; __append("</span>\n")
+    ;  if(item.date){
+    ; __append("<time datetime=\"")
+    ; __append(escapeFn(item.date))
+    ; __append("\">")
+    ; __append(escapeFn(item.date.split('-').reverse().join('.')))
+    ; __append("</time>")
+    ;  }
+    ; __append("</div></div>\n</a>\n")
+    ;  }
+    ; __append("\n</div>\n<p class=\"ph-empty\" ")
+    ; __append(escapeFn(items.length?'hidden':''))
+    ; __append(">Пока нет фотографий.</p>\n")
+    ;  if(items.length){
+    ; __append("<p class=\"ph-footnote\">На главной видны первые четыре публикации. От каждого альбома показывается обложка.</p>")
+    ;  }
+    ; __append("\n</section>\n")
+  }
+  return __output;
+
+},
+"visit":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ; __append("<details class=\"box\" ")
+    ; __append(escapeFn(visits.length?'open':''))
+    ; __append("><summary>Расписание богослужений · ")
+    ; __append(escapeFn(visits.filter(v=>!v.cancelled).length))
+    ; __append("</summary>\n<p>В календаре встречи собраны по месяцам. Ближайшую дату видно также на главной и в контактах. После начала службы карточка исчезнет.</p>\n")
+    ;  const pictures=items.filter(i=>i.section==='events'&&i.published&&i.image)
+for(const v of [...visits,null]){
+    ; __append("\n<details ")
+    ; __append(escapeFn(!v&&!visits.length?'open':''))
+    ; __append(">\n<summary>")
+    ; __append(escapeFn(v?v.day.split('-').reverse().join('.')+' · '+v.time+' МСК · '+(v.service||'Молебен')+(v.cancelled?' · Отменено':''):'Добавить богослужение'))
+    ; __append("</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\">\n")
+    ;  if(v){
+    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(v.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(v.rev))
+    ; __append("\">")
+    ;  }
+    ; __append("\n<label>Название богослужения<input name=\"service\" maxlength=\"100\" required value=\"")
+    ; __append(escapeFn(v?.service||'Молебен'))
+    ; __append("\"></label>\n<label>Место и адрес<input name=\"place\" maxlength=\"250\" required value=\"")
+    ; __append(escapeFn(v?.place||'Шушары, улица Евгения Котова, поклонный крест'))
+    ; __append("\"></label>\n<label>Дата<input type=\"date\" name=\"day\" required value=\"")
+    ; __append(escapeFn(v?.day))
+    ; __append("\"></label>\n<label>Время по Москве<input type=\"time\" name=\"time\" required value=\"")
+    ; __append(escapeFn(v?.time))
+    ; __append("\"></label>\n<p>Укажите только проверенные сведения. Остальные поля можно оставить пустыми.</p>\n<label>Широта места встречи<input name=\"latitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
+    ; __append(escapeFn(v?.latitude))
+    ; __append("\"></label>\n<label>Долгота места встречи<input name=\"longitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
+    ; __append(escapeFn(v?.longitude))
+    ; __append("\"></label>\n<label>Как пройти к месту встречи<textarea name=\"approach\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.approach))
+    ; __append("</textarea></label>\n<label>Остановки и маршруты транспорта<textarea name=\"transport\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.transport))
+    ; __append("</textarea></label>\n<label>Где можно оставить машину<textarea name=\"parking\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.parking))
+    ; __append("</textarea></label>\n<label>Фото подхода к месту встречи из открытой галереи<select name=\"photo\"><option value=\"\">Без фотографии</option>\n")
+    ;  for(const image of pictures){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(image.id))
+    ; __append(":")
+    ; __append(escapeFn(image.rev))
+    ; __append("\" ")
+    ; __append(escapeFn(image.id===v?.photo&&image.rev===v?.photoRev?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(image.title))
+    ; __append("</option>")
+    ;  }
+    ; __append("\n</select></label>\n")
+    ;  if(v?.photo&&!pictures.some(i=>i.id===v.photo&&i.rev===v.photoRev)){
+    ; __append("<p>Фотография изменилась или снята с публикации. Выберите её заново, если она подходит.</p>")
+    ;  }
+    ; __append("\n<label>Сообщение для тех, кто собирается на службу<textarea name=\"note\" maxlength=\"250\">")
+    ; __append(escapeFn(v?.cancelled?'':v?.note))
+    ; __append("</textarea></label>\n<label><input name=\"confirm\" type=\"checkbox\" required value=\"yes\"> Настоятель подтвердил название, дату, время и место. Я проверил сведения о дороге и текст объявления.</label>\n<button name=\"op\" value=\"")
+    ; __append(escapeFn(v?'move':'add'))
+    ; __append("\">")
+    ; __append(escapeFn(v?(v.cancelled?'Вернуть в расписание':'Сохранить изменения'):'Опубликовать в расписании'))
+    ; __append("</button>\n</form>\n")
+    ;  if(v&&!v.cancelled){
+    ; __append("<details><summary>Отменить богослужение</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(v.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(v.rev))
+    ; __append("\">\n<label>Что сообщить об отмене<textarea name=\"note\" maxlength=\"250\"></textarea></label>\n<label><input type=\"checkbox\" required name=\"cancel\" value=\"yes\"> Настоятель подтвердил отмену.</label>\n<button name=\"op\" value=\"remove\">Объявить об отмене</button></form></details>\n")
+    ;  }else if(v?.cancelled){
+    ; __append("<p>Сообщение об отмене появилось в календаре и контактах. ")
+    ; __append(escapeFn(v.note))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n</details>")
+    ;  }
+    ; __append("</details>\n")
+  }
+  return __output;
+
+},
 "giving":function anonymous(locals, escapeFn, include, rethrow
 ) {
 escapeFn = escapeFn || function (markup) {
@@ -3261,6 +3451,312 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append("\">Ранее полученные вопросы</a>")
     ;  }
     ; __append("\n")
+  }
+  return __output;
+
+},
+"worship":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ;  const date=d=>d.split('-').reverse().join('.')
+    ; __append("\n<form class=\"tools nd-day\" method=\"get\" action=\"/admin/notes\">\n<label>Дата службы<input required name=\"day\" type=\"date\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\"></label>\n<label>Приём записок с<input name=\"from\" type=\"date\" value=\"")
+    ; __append(escapeFn(from))
+    ; __append("\"></label>\n<label>по<input name=\"to\" type=\"date\" value=\"")
+    ; __append(escapeFn(to))
+    ; __append("\"></label>\n<button>Показать</button>\n<p>Период приёма действует только для новых записок.</p></form>\n<p id=\"dateHint\" hidden role=\"status\">Нажмите «Показать», чтобы открыть списки на новую дату.</p>\n")
+    ; __append( include('notes-inbox') )
+    ; __append("\n<details id=\"choose\" class=\"box\" ")
+    ; __append(escapeFn(groups.length?'':'open'))
+    ; __append("><summary>Добавить к службе · ")
+    ; __append(escapeFn(inbox.length))
+    ; __append("</summary>\n")
+    ;  if(inbox.length){
+    ; __append("\n<form method=\"post\" action=\"/admin/notes/worship\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\">\n<p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>\n")
+    ;  for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue
+    ; __append("\n<fieldset><legend>")
+    ; __append(escapeFn(batch[0].title))
+    ; __append("</legend><label><input type=\"checkbox\" class=\"all\"> Выбрать все доступные</label>\n")
+    ;  for(const n of batch){
+    ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"id\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\" ")
+    ; __append(escapeFn(n.received>day?'disabled':''))
+    ; __append("> ")
+    ; __append(escapeFn(date(n.received)))
+    ; __append(" · ")
+    ; __append(escapeFn(n.lines.join(', ')))
+    ; __append("</label>")
+    ;  }
+    ; __append("</fieldset>\n")
+    ;  }
+    ; __append("\n<div class=\"tools\"><label>Вид требы<select name=\"rite\">")
+    ;  for(const [k,v] of Object.entries(rites)){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(k))
+    ; __append("\">")
+    ; __append(escapeFn(v))
+    ; __append("</option>")
+    ;  }
+    ; __append("</select></label>\n<button name=\"op\" value=\"assign\">Добавить на ")
+    ; __append(escapeFn(date(day)))
+    ; __append("</button></div></form>\n")
+    ;  }else{
+    ; __append("<p>Нет новых записок за выбранное время. Свободные просьбы доступны в разделе «Все записки и просьбы».</p>")
+    ;  }
+    ; __append("</details>\n<details class=\"box\" id=\"assigned\"><summary>Назначенные записки и сорокоусты · ")
+    ; __append(escapeFn(assigned.length))
+    ; __append("</summary>\n<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение.</p>\n")
+    ;  for(const n of assigned){
+    ; __append("<div class=\"entry\"><a href=\"?day=")
+    ; __append(escapeFn(n.start))
+    ; __append("\">")
+    ; __append(escapeFn(date(n.start)))
+    ; __append("</a> · ")
+    ; __append(escapeFn(rites[n.rite]))
+    ; __append(" · ")
+    ; __append(escapeFn(n.title))
+    ; __append("\n<p>")
+    ; __append(escapeFn(n.lines.join(', ')))
+    ; __append("</p><b>")
+    ; __append(escapeFn(n.total))
+    ; __append(" из ")
+    ; __append(escapeFn(n.limit))
+    ; __append(" · ")
+    ; __append(escapeFn(n.closed?'Завершено':'Осталось '+(n.limit-n.total)))
+    ; __append("</b>\n")
+    ;  if(n.history){
+    ; __append("<details><summary>Даты поминовений</summary>")
+    ;  for(const d of n.history.split(',').sort()){
+    ; __append("<a href=\"?day=")
+    ; __append(escapeFn(d))
+    ; __append("\">")
+    ; __append(escapeFn(date(d)))
+    ; __append("</a> ")
+    ;  }
+    ; __append("</details>")
+    ;  }
+    ; __append("\n")
+    ;  if(!n.total&&!n.hasPrint){
+    ; __append("<form method=\"post\" action=\"/admin/notes/worship\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
+    ;  }
+    ; __append("</div>")
+    ;  }
+    ; __append("</details>\n\n<section id=\"lists\">\n<div class=\"nd-heading\"><h2>Списки на ")
+    ; __append(escapeFn(date(day)))
+    ; __append("</h2><span id=\"selection\" aria-live=\"polite\"></span></div>\n")
+    ;  if(groups.length){
+    ; __append("\n<div class=\"tools nd-print\">\n<label>Включить в печать<select id=\"pick-rite\">\n<option value=\"pending\">Ожидают поминовения</option>\n<option value=\"all\">Все списки</option>\n")
+    ;  for(const [code,title] of Object.entries(rites)){if(groups.some(g=>g.rite===code)){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(code))
+    ; __append("\">")
+    ; __append(escapeFn(title))
+    ; __append("</option>")
+    ;  }}
+    ; __append("\n<option value=\"custom\">Выбрать вручную</option></select></label>\n<label>Бумага<select id=\"paper\"><option>A4</option><option>A5</option></select></label>\n<label>Размер имён<select id=\"size\">")
+    ;  for(const x of [16,20,24,28]){
+    ; __append("<option ")
+    ; __append(escapeFn(x===20?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(x))
+    ; __append("</option>")
+    ;  }
+    ; __append("</select></label>\n<button type=\"button\" id=\"print\">")
+    ; __append(include('icons',{n:3}))
+    ; __append(" Печать / PDF</button></div>\n<p>Проверьте выбранные списки и формат бумаги. Печать и поминовение отмечаются отдельно.</p>\n")
+    ;  }else{
+    ; __append("<p>На эту дату списков пока нет. Откройте «Добавить к службе» или выберите другую дату.</p>")
+    ;  }
+    ; __append("\n</section>\n")
+    ;  for(const g of groups){
+    ; __append("\n<section class=\"box sheet\" data-rite=\"")
+    ; __append(escapeFn(g.rite))
+    ; __append("\" data-done=\"")
+    ; __append(escapeFn(g.done))
+    ; __append("\">\n<label class=\"no\"><input type=\"checkbox\" class=\"pick\" ")
+    ; __append(escapeFn(g.done?'':'checked'))
+    ; __append("> Включить в печать · ")
+    ; __append(escapeFn(g.printed?'Распечатано':'Печать не отмечена'))
+    ; __append(" · ")
+    ; __append(escapeFn(g.done?'Помянуто':'Ожидает поминовения'))
+    ; __append("</label>\n<small>Кирилл и Мефодий · Пулковские высоты</small>\n<h2>")
+    ; __append(escapeFn(g.title))
+    ; __append("</h2><strong>")
+    ; __append(escapeFn(rites[g.rite]))
+    ; __append(" · ")
+    ; __append(escapeFn(date(day)))
+    ; __append("</strong>\n<p>Имён — ")
+    ; __append(escapeFn(g.names.length))
+    ; __append(" · Записок — ")
+    ; __append(escapeFn(g.items.length))
+    ; __append("</p>\n<div class=\"roll\">")
+    ;  for(const name of g.names){
+    ; __append("<div>")
+    ; __append(escapeFn(name))
+    ; __append("</div>")
+    ;  }
+    ; __append("</div>\n<form method=\"post\" action=\"/admin/notes/worship\" class=\"tools\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\"><input type=\"hidden\" name=\"key\" value=\"")
+    ; __append(escapeFn(g.key))
+    ; __append("\">\n")
+    ;  if(g.done){
+    ; __append("<button name=\"op\" value=\"undo\">Отменить подтверждение списка</button>\n")
+    ;  }else{
+    ;  if(!g.printed){
+    ; __append("<button name=\"op\" value=\"print\">Отметить печать</button>")
+    ;  }else{
+    ; __append("<button name=\"op\" value=\"unprint\">Снять отметку печати</button>")
+    ;  }
+    ; __append("\n")
+    ;  if(day<=now){
+    ; __append("<button name=\"op\" value=\"done\">Помянуто · весь список</button>")
+    ;  }else{
+    ; __append("Подтверждение с ")
+    ; __append(escapeFn(date(day)))
+    ;  }
+    ;  }
+    ; __append("</form>\n")
+    ;  if(g.items.length>1&&day<=now){
+    ; __append("\n<details class=\"no subset\"><summary>")
+    ; __append(escapeFn(g.done?'Отменить отметку у отдельных записок':'Помянули часть списка?'))
+    ; __append("</summary>\n<form method=\"post\" action=\"/admin/notes/worship\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\">\n<input type=\"hidden\" name=\"key\" value=\"")
+    ; __append(escapeFn(g.key))
+    ; __append("\"><input type=\"hidden\" name=\"scope\" value=\"selected\">\n<p>Отметка действует на все имена одной записки.</p>\n")
+    ;  for(const n of g.items){
+    ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"selected\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\"> № ")
+    ; __append(escapeFn(n.id.slice(0,8)))
+    ; __append(" · ")
+    ; __append(escapeFn(date(n.received)))
+    ; __append(" · ")
+    ; __append(escapeFn(n.lines.join(', ')))
+    ; __append("</label>")
+    ;  }
+    ; __append("\n<button name=\"op\" value=\"")
+    ; __append(escapeFn(g.done?'undo':'done'))
+    ; __append("\">")
+    ; __append(escapeFn(g.done?'Отменить для выбранных':'Помянуто · только выбранные'))
+    ; __append("</button>\n</form></details>")
+    ;  }
+    ; __append("\n</section>")
+    ;  }
+    ; __append("\n")
+  }
+  return __output;
+
+},
+"notes-inbox":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ; __append("<details id=\"all-notes\" class=\"box\" ")
+    ; __append(escapeFn(service?'':'open'))
+    ; __append("><summary>Все записки и просьбы · ")
+    ; __append(escapeFn(notes.length))
+    ; __append("</summary>\n<p>")
+    ; __append(escapeFn(ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'))
+    ; __append("</p>\n")
+    ;  if(!notes.length){
+    ; __append("<p>Записок пока нет.</p>")
+    ;  }
+    ; __append("\n")
+    ;  for(const n of notes){
+    ; __append("\n<article class=\"box note-item\"><details><summary>")
+    ; __append(escapeFn(n.title))
+    ; __append(" · ")
+    ; __append(escapeFn(new Date(n.created).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})))
+    ; __append(" · ")
+    ; __append(escapeFn(n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'))
+    ; __append(" · № ")
+    ; __append(escapeFn(n.id.slice(0,8)))
+    ; __append("</summary><small>")
+    ; __append(escapeFn(new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
+    ; __append(" · ")
+    ; __append(escapeFn(({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]))
+    ; __append(" · № ")
+    ; __append(escapeFn(n.id.slice(0,8)))
+    ; __append("</small>\n<h2>")
+    ; __append(escapeFn(n.title))
+    ; __append("</h2><p>Принята сайтом")
+    ;  if(n.state==='sent'){
+    ; __append(" · Передана в приход по почте")
+    ;  }
+    ;  if(n.confirmed){
+    ; __append(" · Поминовение подтверждено вручную, чтений — ")
+    ; __append(escapeFn(n.confirmed))
+    ;  }
+    ; __append("</p><p>")
+    ; __append(escapeFn(n.body))
+    ; __append("</p>\n")
+    ;  if(n.state==='failed'&&ready&&write){
+    ; __append("<form method=\"post\" action=\"/admin/notes\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\"><button>Отправить повторно</button></form>")
+    ;  }
+    ; __append("</details></article>\n")
+    ;  }
+    ; __append("\n</details>\n")
   }
   return __output;
 
@@ -3994,7 +4490,7 @@ function encode_char(c) {
     ;
 const icon=n=>include('icons',{n}),total=counts[0]+counts[1]
 const url=filter=>'?'+new URLSearchParams({day,filter})
-const worship='/admin/notes/worship?day='+day
+const worship='/admin/notes?day='+day
 const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
 
     ; __append("\n<main><header>Управление приходом<em><a href=\"/\">Открыть сайт　↗</a></em></header>\n<article><h1>Сегодня</h1><span>")
@@ -4133,13 +4629,13 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append(escapeFn(worship))
     ; __append("#lists\">")
     ; __append(icon(3))
-    ; __append("Распечатать записки</a>\n")
+    ; __append("Списки и печать</a>\n")
     ;  }else{
     ; __append("<p>На эту дату нет имён, ожидающих поминовения. Выберите другую дату или добавьте записки.</p><a class=\"link\" href=\"")
     ; __append(escapeFn(worship))
     ; __append("#choose\">Выбрать записки →</a><button disabled>")
     ; __append(icon(3))
-    ; __append("Распечатать записки</button>")
+    ; __append("Списки и печать</button>")
     ;  }
     ; __append("</div>")
     ;  }
@@ -4416,231 +4912,73 @@ function encode_char(c) {
   }
   return __output;
 
-},
-"worship":function anonymous(locals, escapeFn, include, rethrow
-) {
-escapeFn = escapeFn || function (markup) {
-  return markup == undefined
-    ? ''
-    : String(markup)
-      .replace(_MATCH_HTML, encode_char);
-};
-var _ENCODE_HTML_RULES = {
-      "&": "&amp;"
-    , "<": "&lt;"
-    , ">": "&gt;"
-    , '"': "&#34;"
-    , "'": "&#39;"
-    }
-  , _MATCH_HTML = /[&<>'"]/g;
-function encode_char(c) {
-  return _ENCODE_HTML_RULES[c] || c;
-};
-;
-  var __output = "";
-  function __append(s) { if (s !== undefined && s !== null) __output += s }
-  with (locals || {}) {
-    ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Подготовка к богослужению · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"worship studio\">")
-    ; __append( include("rail") )
-    ; __append("<main>\n")
-    ;  const date=d=>d.split('-').reverse().join('.')
-    ; __append("\n<a href=\"/admin/notes\">← Все записки</a>\n<h1>Подготовка к богослужению</h1>\n")
-    ;  if(notice){
-    ; __append("<p role=\"status\">")
-    ; __append(escapeFn(notice))
-    ; __append("</p>")
-    ;  }
-    ; __append("\n<form class=\"tools\" method=\"get\">\n<label>Дата службы<input required name=\"day\" type=\"date\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\"></label>\n<label>Записки с<input name=\"from\" type=\"date\" value=\"")
-    ; __append(escapeFn(from))
-    ; __append("\"></label>\n<label>по<input name=\"to\" type=\"date\" value=\"")
-    ; __append(escapeFn(to))
-    ; __append("\"></label>\n<button>Показать</button></form>\n<p id=\"dateHint\" hidden role=\"status\">Нажмите «Показать», чтобы открыть списки на новую дату.</p><p>Период ограничивает только входящие. Сорокоусты включаются в каждую выбранную литургию с даты начала до 40 подтверждений. Одна литургия в день, по Москве.</p>\n<details id=\"choose\" class=\"box\" ")
-    ; __append(escapeFn(groups.length?'':'open'))
-    ; __append("><summary>Новые записки · ")
-    ; __append(escapeFn(inbox.length))
-    ; __append("</summary>\n")
-    ;  if(inbox.length){
-    ; __append("\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\">\n<p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>\n")
-    ;  for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue
-    ; __append("\n<fieldset><legend>")
-    ; __append(escapeFn(batch[0].title))
-    ; __append("</legend><label><input type=\"checkbox\" class=\"all\"> Выбрать все доступные</label>\n")
-    ;  for(const n of batch){
-    ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"id\" value=\"")
-    ; __append(escapeFn(n.id))
-    ; __append("\" ")
-    ; __append(escapeFn(n.received>day?'disabled':''))
-    ; __append("> ")
-    ; __append(escapeFn(date(n.received)))
-    ; __append(" · ")
-    ; __append(escapeFn(n.lines.join(', ')))
-    ; __append("</label>")
-    ;  }
-    ; __append("</fieldset>\n")
-    ;  }
-    ; __append("\n<div class=\"tools\"><label>Вид требы<select name=\"rite\">")
-    ;  for(const [k,v] of Object.entries(rites)){
-    ; __append("<option value=\"")
-    ; __append(escapeFn(k))
-    ; __append("\">")
-    ; __append(escapeFn(v))
-    ; __append("</option>")
-    ;  }
-    ; __append("</select></label>\n<button name=\"op\" value=\"assign\">Добавить на ")
-    ; __append(escapeFn(date(day)))
-    ; __append("</button></div></form>\n")
-    ;  }else{
-    ; __append("<p>Нет новых записок за выбранное время. Свободные просьбы остаются во входящих прихода.</p>")
-    ;  }
-    ; __append("</details>\n<h2 id=\"lists\">Списки на ")
-    ; __append(escapeFn(date(day)))
-    ; __append("</h2>\n")
-    ;  if(!groups.length){
-    ; __append("<button disabled>Печать / PDF</button> Добавьте записки на эту дату или выберите другой день.")
-    ;  }
-    ; __append("\n")
-    ;  if(groups.length){
-    ; __append("\n<div class=\"tools\"><label>Бумага<select id=\"paper\"><option>A4</option><option>A5</option></select></label>\n<label>Размер имён<select id=\"size\">")
-    ;  for(const x of [16,20,24,28]){
-    ; __append("<option ")
-    ; __append(escapeFn(x===20?'selected':''))
-    ; __append(">")
-    ; __append(escapeFn(x))
-    ; __append("</option>")
-    ;  }
-    ; __append("</select></label>\n<button type=\"button\" id=\"print\">Печать / PDF</button></div>\n<p>Проверьте формат бумаги в диалоге печати. После печати отметьте результат отдельно. Если прочитали часть списка, отметьте только полностью прочитанные записки.</p>\n")
-    ;  }else{
-    ; __append("<p>На эту дату списков пока нет. Выберите записки выше или измените дату службы.</p>")
-    ;  }
-    ; __append("\n")
-    ;  for(const g of groups){
-    ; __append("\n<section class=\"box sheet\">\n<label class=\"no\"><input type=\"checkbox\" class=\"pick\" ")
-    ; __append(escapeFn(g.done?'':'checked'))
-    ; __append("> Включить в печать · ")
-    ; __append(escapeFn(g.printed?'Распечатано':'Печать не отмечена'))
-    ; __append(" · ")
-    ; __append(escapeFn(g.done?'Помянуто':'Ожидает поминовения'))
-    ; __append("</label>\n<small>Кирилл и Мефодий · Пулковские высоты</small>\n<h2>")
-    ; __append(escapeFn(g.title))
-    ; __append("</h2><strong>")
-    ; __append(escapeFn(rites[g.rite]))
-    ; __append(" · ")
-    ; __append(escapeFn(date(day)))
-    ; __append("</strong>\n<p>Имён — ")
-    ; __append(escapeFn(g.names.length))
-    ; __append(" · Записок — ")
-    ; __append(escapeFn(g.items.length))
-    ; __append("</p>\n<div class=\"roll\">")
-    ;  for(const name of g.names){
-    ; __append("<div>")
-    ; __append(escapeFn(name))
-    ; __append("</div>")
-    ;  }
-    ; __append("</div>\n<form method=\"post\" class=\"tools\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\"><input type=\"hidden\" name=\"key\" value=\"")
-    ; __append(escapeFn(g.key))
-    ; __append("\">\n")
-    ;  if(g.done){
-    ; __append("<button name=\"op\" value=\"undo\">Отменить подтверждение списка</button>\n")
-    ;  }else{
-    ;  if(!g.printed){
-    ; __append("<button name=\"op\" value=\"print\">Распечатано</button>")
-    ;  }else{
-    ; __append("<button name=\"op\" value=\"unprint\">Снять отметку печати</button>")
-    ;  }
-    ; __append("\n")
-    ;  if(day<=now){
-    ; __append("<button name=\"op\" value=\"done\">Помянуто · весь список</button>")
-    ;  }else{
-    ; __append("Подтверждение с ")
-    ; __append(escapeFn(date(day)))
-    ;  }
-    ;  }
-    ; __append("</form>\n")
-    ;  if(g.items.length>1&&day<=now){
-    ; __append("\n<details class=\"no subset\"><summary>")
-    ; __append(escapeFn(g.done?'Отменить отметку у отдельных записок':'Помянули часть списка?'))
-    ; __append("</summary>\n<form method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\">\n<input type=\"hidden\" name=\"key\" value=\"")
-    ; __append(escapeFn(g.key))
-    ; __append("\"><input type=\"hidden\" name=\"scope\" value=\"selected\">\n<p>Отметка действует на все имена одной записки.</p>\n")
-    ;  for(const n of g.items){
-    ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"selected\" value=\"")
-    ; __append(escapeFn(n.id))
-    ; __append("\"> № ")
-    ; __append(escapeFn(n.id.slice(0,8)))
-    ; __append(" · ")
-    ; __append(escapeFn(date(n.received)))
-    ; __append(" · ")
-    ; __append(escapeFn(n.lines.join(', ')))
-    ; __append("</label>")
-    ;  }
-    ; __append("\n<button name=\"op\" value=\"")
-    ; __append(escapeFn(g.done?'undo':'done'))
-    ; __append("\">")
-    ; __append(escapeFn(g.done?'Отменить для выбранных':'Помянуто · только выбранные'))
-    ; __append("</button>\n</form></details>")
-    ;  }
-    ; __append("\n</section>")
-    ;  }
-    ; __append("\n<details class=\"box\"><summary>Назначенные записки и остаток сорокоустов · ")
-    ; __append(escapeFn(assigned.length))
-    ; __append("</summary>\n")
-    ;  for(const n of assigned){
-    ; __append("<div class=\"entry\"><a href=\"?day=")
-    ; __append(escapeFn(n.start))
-    ; __append("\">")
-    ; __append(escapeFn(date(n.start)))
-    ; __append("</a> · ")
-    ; __append(escapeFn(rites[n.rite]))
-    ; __append(" · ")
-    ; __append(escapeFn(n.title))
-    ; __append("\n<p>")
-    ; __append(escapeFn(n.lines.join(', ')))
-    ; __append("</p><b>")
-    ; __append(escapeFn(n.total))
-    ; __append(" из ")
-    ; __append(escapeFn(n.limit))
-    ; __append(" · ")
-    ; __append(escapeFn(n.closed?'Завершено':'Осталось '+(n.limit-n.total)))
-    ; __append("</b>\n")
-    ;  if(n.history){
-    ; __append("<details><summary>Даты поминовений</summary>")
-    ;  for(const d of n.history.split(',').sort()){
-    ; __append("<a href=\"?day=")
-    ; __append(escapeFn(d))
-    ; __append("\">")
-    ; __append(escapeFn(date(d)))
-    ; __append("</a> ")
-    ;  }
-    ; __append("</details>")
-    ;  }
-    ; __append("\n")
-    ;  if(!n.total&&!n.hasPrint){
-    ; __append("<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(n.id))
-    ; __append("\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
-    ;  }
-    ; __append("</div>")
-    ;  }
-    ; __append("</details>\n</main></body></html>\n")
-  }
-  return __output;
-
 }}
+;const demoPhotos=(()=>{
+// Shared by the server and the static demo. Never trust media URLs from a form.
+const albumLimit=12
+class PhotoError extends Error{}
+function requirePhoto(ok,message='Проверьте состав альбома и выберите обложку'){
+ if(!ok)throw new PhotoError(message)
+}
+
+function caption(value){
+ requirePhoto(typeof value==='string'&&value.length<=250,'В подписи к фотографии должно быть не больше 250 символов')
+ return value.trim()
+}
+function composition(b,prev,count){
+ const old=prev?.photos||(prev?.image?[{image:prev.image,alt:prev.alt||''}]:[])
+ requirePhoto(b.pictures===undefined||typeof b.pictures==='string')
+ let rows
+ if(b.pictures){
+  try{rows=JSON.parse(b.pictures)}catch{throw new PhotoError('Не удалось прочитать список фотографий')}
+ }else{
+  // Upload without the interactive editor appends to the existing album.
+  rows=old.map((_,original)=>({original})).concat(Array.from({length:count},(_,file)=>({file})))
+ }
+ requirePhoto(Array.isArray(rows)&&rows.length>0&&rows.length<=albumLimit,'Добавьте от 1 до 12 фотографий в альбом')
+ const used=new Set()
+ let kept=-1,added=0
+ const plan=rows.map((entry,i)=>{
+  requirePhoto(entry&&typeof entry==='object'&&!Array.isArray(entry))
+  const original=Object.hasOwn(entry,'original')
+  requirePhoto(original!==Object.hasOwn(entry,'file'))
+  const key=original?'original':'file',index=entry[key]
+  requirePhoto(Object.keys(entry).every(k=>k===key||k==='alt'))
+  requirePhoto(Number.isInteger(index)&&index>=0&&index<(original?old.length:count))
+  requirePhoto(!used.has(key+index),'Фотография уже есть в этом списке')
+  used.add(key+index)
+  if(original&&index===(prev?.cover??0))kept=i
+  if(!original)added++
+  const prior=original?old[index]:null
+  return {image:prior?.image,file:entry.file,alt:caption(entry.alt===undefined?prior?.alt||'':entry.alt)}
+ })
+ requirePhoto(added===count,'Список фотографий не совпадает с загрузкой')
+ const value=b.cover??''
+ requirePhoto(typeof value==='string'&&/^(?:0|[1-9]\d?)?$/.test(value))
+ const cover=value===''?Math.max(0,kept):Number(value)
+ requirePhoto(cover<plan.length,'Выберите обложку среди фотографий альбома')
+ return {plan,cover}
+}
+
+function planPhotos(section,prev,b,count){
+ const kind=b.kind??prev?.kind??'photo'
+ requirePhoto(kind==='photo'||(kind==='album'&&section==='events'),'Проверьте вид публикации')
+ requirePhoto(prev?.kind!=='album'||kind==='album','Сохраните фотографии в альбоме')
+ const clear=b.clearPhoto==='yes'
+ requirePhoto(!clear||section==='build'&&!count,'Снять фотографию можно только с этапа строительства')
+ if(kind==='album')return {kind,...composition(b,prev,count)}
+ requirePhoto(count<=1&&!b.pictures,'Для нескольких фотографий выберите альбом')
+ requirePhoto(section==='build'||count||prev?.image,'Добавьте фотографию')
+ const alt=clear?'':caption(b.alt===undefined&&!count?prev?.alt||'':b.alt??'')
+ return {kind,clear,alt}
+}
+
+function photoFields(prev,selection,paths){
+ const {kind,plan,cover,clear,alt}=selection
+ if(kind==='photo')return {kind,image:clear?'':paths[0]||prev?.image||'',alt}
+ const photos=plan.map(({image,file,alt})=>({image:image||paths[file],alt}))
+ return {kind,photos,cover,...photos[cover]}
+}
+
+return {planPhotos,photoFields}
+})()

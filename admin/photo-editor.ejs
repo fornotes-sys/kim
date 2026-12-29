@@ -1,0 +1,68 @@
+<%
+ const originals=r.photos||(r.image?[{image:r.image,alt:r.alt||''}]:[])
+ const noun=s==='build'?'этапа':s==='merch'?'товара':isAlbum?'альбома':'фотографии'
+ const hint=s==='build'?'Например, «Фундамент»':s==='merch'?'Например, «Набор открыток»':'Например, «Рождественский молебен»'
+%>
+<form method="post" enctype="multipart/form-data" action="<%=url%>" class="ph-editor" data-mode="<%=isAlbum?'album':'photo'%>" data-section="<%=s%>">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>">
+<input type="hidden" name="kind" value="<%=isAlbum?'album':'photo'%>">
+<div class="ph-info ph-pane">
+<h2><%=s==='build'?'Об этапе':s==='merch'?'О товаре':isAlbum?'Об альбоме':'О фотографии'%></h2>
+<label>Название <%=noun%><input name="title" maxlength="120" required value="<%=r.title%>" placeholder="<%=hint%>"></label>
+<label>Описание<textarea name="body" rows="4" maxlength="4000" placeholder="<%=s==='build'?'Какие работы запланированы или уже выполнены?':s==='merch'?'Материалы, размеры, особенности':'Что происходило в этот день?'%>"><%=r.body%></textarea></label>
+<div class="ph-fields">
+<% if(s==='merch'){ %><label>Цена, ₽<input name="price" type="number" min="1" value="<%=r.price%>" placeholder="Не указана"></label>
+<% }else{ %><label>Дата<input type="date" name="date" value="<%=r.date%>"></label><% } %>
+<label>Порядок на странице<input type="number" min="0" max="9999" name="position" required value="<%=r.position??(items.length+1)*10%>"></label>
+</div>
+<% if(s==='build'){ %><label>Состояние этапа<select name="status"><option value="">Не указывать</option><% states.forEach(t=>{ %><option <%=t===r.status?'selected':''%>><%=t%></option><% }) %></select></label><% } %>
+<% if(s==='events'){ %>
+<details class="ph-extras" <%=r.venue||r.address||r.eventConfirmed?'open':''%>>
+<summary>Место и адрес события</summary>
+<label>Место проведения<input name="venue" maxlength="160" value="<%=r.venue||''%>"></label>
+<label>Адрес<input name="address" maxlength="300" value="<%=r.address||''%>"></label>
+<label class="ph-confirm"><input type="checkbox" name="eventConfirmed" value="yes" <%=r.eventConfirmed?'checked':''%>> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>
+</details>
+<% } %>
+</div>
+<section class="ph-media ph-pane" aria-labelledby="ph-label">
+<div class="ph-title"><h2 id="ph-label"><%=isAlbum?'Фотографии альбома':'Фотография'%></h2>
+<% if(isAlbum){ %><span class="ph-count"><%=originals.length%> из 12</span><% }else if(s==='build'){ %><span>Необязательно</span><% } %></div>
+<div class="ph-work">
+<div class="ph-tiles"><% for(const item of originals){ %>
+<figure><img src="<%=photo(item)%>" alt="<%=item.alt||''%>"></figure>
+<% } %></div>
+<label class="ph-drop" for="ph-file">
+<input id="ph-file" type="file" name="photo" accept="image/png,image/webp,image/jpeg" aria-describedby="ph-formats" aria-label="<%=isAlbum?'Добавить фотографии':'Выбрать фотографию'%>" <%=isAlbum?'multiple':''%> <%=!r.image&&s!=='build'?'required':''%>>
+<svg class="ph-art" viewBox="0 0 96 78" aria-hidden="true">
+<g transform="rotate(-12 44 38)" fill="#d9e8df" stroke="#90b5a7"><rect x="14" y="12" width="56" height="48" rx="6"/></g>
+<g transform="rotate(6 52 42)" stroke="#508575" fill="#fffefb">
+<rect x="24" y="17" width="56" height="48" rx="6"/>
+<rect x="30" y="23" width="44" height="34" rx="3" stroke="none" fill="#ecf4ee"/>
+<circle cx="61" cy="33" r="5" stroke="none" fill="#deb36d"/>
+<path d="M30 46 41 36q2-2 4 0l11 12 6-5q2-2 4 0l8 7v4q0 3-3 3H33q-3 0-3-3Z" stroke="none" fill="#73a18d"/>
+<path d="m30 52 11-9 10 10 10-7 13 9q0 2-3 2H33q-3 0-3-3Z" fill="#38745e" stroke="none"/></g>
+<circle fill="#16554e" stroke="#f4f8f4" stroke-width="3" cx="77" cy="61" r="13"/><path stroke="white" stroke-width="2" d="M77 56v10m-5-5h10"/>
+</svg>
+<strong class="ph-prompt"><%=isAlbum?'Перетащите фотографии сюда':'Перетащите фотографию сюда'%></strong>
+<span class="ph-choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span><%=isAlbum?'Выбрать фотографии':'Выбрать фото'%></span></span>
+</label>
+</div>
+<p class="ph-formats" id="ph-formats">JPEG, PNG или WebP · до 8 МБ<%=isAlbum?' на фото, до 32 МБ за раз':''%> · до 32 Мп</p>
+<p class="ph-warning" role="alert" hidden></p>
+<div aria-live="polite" class="ph-sr"></div>
+<% if(isAlbum){ %>
+<input type="hidden" name="cover" value="<%=r.cover??0%>">
+<p class="ph-tip" hidden>Перетащите снимок или используйте стрелки, чтобы изменить порядок. Звезда отмечает обложку.</p>
+<% }else{ %>
+<label>Описание изображения<input name="alt" maxlength="250" value="<%=r.alt||''%>" placeholder="Что изображено на снимке?"></label>
+<% if(s==='events'&&edit){ %><a class="ph-convert" href="?edit=<%=r.id%>&amp;kind=album">Создать альбом из этого фото</a><% } %>
+<% } %>
+<noscript><p>После выбора фотографии сохраните запись. Для предпросмотра, подписей и сортировки в альбоме включите JavaScript.</p></noscript>
+</section>
+<div class="ph-actions">
+<button name="action" value="publish"><%=r.published?'Обновить на сайте':'Опубликовать'%></button>
+<button class="ph-muted" name="action" value="draft"><%=r.published?'Снять с публикации':'Сохранить черновик'%></button>
+<a href="<%=url%>">Отмена</a>
+</div>
+</form>
