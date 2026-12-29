@@ -1,8 +1,9 @@
 .demo-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;color:#664719;background:#fff2cf;border-radius:7px;font:13px/1.35 Arial;margin:10px 0}
 .studio main .demo-bar button{display:inline-block;width:auto;height:auto;min-height:32px;background:transparent;color:#654518;border:1px solid #ba995f;font:13px Arial;padding:6px;white-space:nowrap}
-.demo-alert{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:20;background:#123d3b;color:white;max-width:92%;width:max-content;padding:14px 18px;font:15px/1.4 Arial;border-radius:12px}
+.demo-alert{pointer-events:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:20;background:#123d3b;color:white;max-width:92%;width:max-content;padding:14px 18px;font:15px/1.4 Arial;border-radius:12px}
 @media(max-width:600px){.demo-bar{font-size:11px;margin:5px 0;padding:4px 8px}.studio main .demo-bar button{font-size:11px}}
 @media print{.demo-bar,.demo-alert{display:none!important}}
 dialog{max-width:min(90vw,640px);border:1px solid #ccc;border-radius:12px;padding:24px;color:#143938}
 dialog p{white-space:pre-wrap}
 @media print{body:has(dialog[open])>:not(dialog){display:none!important}dialog[open]{position:static;border:0}}
+@media screen and (max-width:950px){html{scroll-padding-block:60px 85px}}

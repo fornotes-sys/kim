@@ -2103,6 +2103,42 @@ function encode_char(c) {
     ; __append("</details>\n")
     ;  } 
     ; __append("\n")
+    ;  if(evidence&&(can('editArticles')||can('reviewArticles'))){ 
+    ; __append("\n<details class=\"box\" data-source-review ")
+    ; __append(escapeFn(evidence.matches?'':'open'))
+    ; __append(">\n<summary>Источники и вопросы к выпуску · ")
+    ; __append(escapeFn(evidence.date))
+    ; __append("</summary>\n")
+    ;  if(evidence.matches){ 
+    ; __append("<p>Текст и заголовки совпадают со сверенной редакцией плана.</p>\n")
+    ;  }else{ 
+    ; __append("<p role=\"alert\">Эта версия отличается от сверенной. Заново проверьте изменённые места. Ниже приведены сведения о редакции из плана.</p>")
+    ;  } 
+    ; __append("\n<p>")
+    ; __append(escapeFn(evidence.finding))
+    ; __append("</p>\n<p><strong>")
+    ; __append(escapeFn(evidence.basis))
+    ; __append("</strong></p>\n<ol>")
+    ;  for(const ref of evidence.references){ 
+    ; __append("\n<li>")
+    ;  if(ref.href){ 
+    ; __append("<a href=\"")
+    ; __append(escapeFn(ref.href))
+    ; __append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
+    ; __append(escapeFn(ref.label))
+    ; __append("</a>")
+    ;  }else{ 
+    ; __append("<code>")
+    ; __append(escapeFn(ref.label))
+    ; __append("</code>")
+    ;  } 
+    ; __append("</li>\n")
+    ;  } 
+    ; __append("</ol>\n<p><b>Перед выпуском</b></p><p>")
+    ; __append(escapeFn(evidence.question))
+    ; __append("</p>\n<p>Авторство, сверку источников и богословское согласование редакция подтверждает отдельно.</p>\n</details>")
+    ;  } 
+    ; __append("\n")
     ;  if(latest&&can('editArticles')){ 
     ; __append("\n")
     ;  if(suggestion){ 
@@ -3078,7 +3114,7 @@ function encode_char(c) {
     ; __append( include("monthly") )
     ; __append("\n")
     ; __append( include("formats") )
-    ; __append("\n<p>Показы и клики загружаются из отчётов. Цитирование означает, что при проверке ответа в нём нашли ссылку на эту страницу.</p>\n<form class=\"filter\">\n<label>Дней<select name=\"period\">")
+    ; __append("\n<p>Показы и клики загружаются из отчётов. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>\n<form class=\"filter\">\n<label>Дней<select name=\"period\">")
     ;  for(const n of ['7','28','90']){ 
     ; __append("<option ")
     ; __append(escapeFn(n===period?'selected':''))
@@ -3097,7 +3133,9 @@ function encode_char(c) {
     ; __append(" днями, начиная с ")
     ; __append(escapeFn(previous))
     ; __append(".</p>\n")
-    ;  const labels={search:'Поиск',ai:'Цитирования в ответах ИИ',ref:'Переходы по источнику'}
+    ; __append( include('ai-monitor') )
+    ; __append("\n")
+    ;  const labels={search:'Поиск',ai:'Цитирования в ответах ИИ · ручной импорт',ref:'Переходы по источнику'}
 const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' переходов':(kind==='search'?'Клики / показы ':'Ссылки / проверки ')+v.k+' / '+v.n+(v.n?' · '+(100*v.k/v.n).toFixed(1)+'%':'') 
     ; __append("\n<div class=\"v-cards\">")
     ;  for(const s of summary){ 
@@ -3338,6 +3376,223 @@ function encode_char(c) {
     ; __append("\">\n<p>Код серии берите из номера выпуска. W — лист недели, V — беседа, C — памятка, P — разговор с ребёнком, G — совместное занятие, L — письмо соседям.</p>\n<p>Одна строка на дату, серию и действие. Используйте opens, audio, downloads или contacts. Повторный импорт заменяет число за день.</p>\n<label>Сводка за день или несколько дней<textarea name=\"raw\" rows=\"5\" required placeholder=\"ГГГГ-ММ-ДД;W;downloads;12\"></textarea></label>\n<label><input required type=\"checkbox\" name=\"verified\" value=\"yes\"> Проверил итоги. Данные обезличены, тестовые посещения исключены. По детским занятиям учтены только наблюдения взрослых.</label>\n<button>Загрузить сводку</button>\n</form>")
     ;  } 
     ; __append("</details>\n")
+  }
+  return __output;
+
+},
+"ai-monitor":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ; __append("<details class=\"box ai-report\" id=\"ai\" ")
+    ; __append(escapeFn(showAI||ai.show?'open':''))
+    ; __append(">\n<summary>Автоматическая проверка цитирования · ")
+    ; __append(escapeFn(ai.active?'включено систем — '+ai.active:'выключена'))
+    ; __append(escapeFn(ai.stalled?' · требуют внимания — '+ai.stalled:''))
+    ; __append("</summary>\n<p>По 10 запросов о жизненных ситуациях, действиях и приходе. Для каждой системы один обход в месяц с 09:00 первого числа по Москве. После включения начнётся проверка за текущий месяц. Для обновления результатов перезагрузите страницу.</p>\n<p>Яндекс, OpenAI и Perplexity проверяем через API. Ответы в приложениях могут отличаться. Для Google учитываем только обзор ИИ, полученный через SerpApi. Условия поиска указаны в результатах.</p>\n")
+    ;  if(ai.blocked){ 
+    ; __append("<p role=\"status\"><strong>")
+    ; __append(escapeFn(ai.blocked))
+    ; __append("</strong></p>")
+    ;  } 
+    ; __append("\n")
+    ;  if(ai.changed){ 
+    ; __append("<p>Адрес сайта или набор вопросов изменился. Для нового запуска подтвердите настройки заново.</p>")
+    ;  } 
+    ; __append("\n<details><summary>Контрольные запросы · ")
+    ; __append(escapeFn(ai.controls.length))
+    ; __append("</summary>\n")
+    ;  for(const [code,title] of Object.entries(ai.groups)){ 
+    ; __append("<h3>")
+    ; __append(escapeFn(title))
+    ; __append("</h3>\n")
+    ;  for(const q of ai.controls.filter(q=>q.code.startsWith(code))){ 
+    ; __append("<p><b>")
+    ; __append(escapeFn(q.code))
+    ; __append("</b> · ")
+    ; __append(escapeFn(q.query))
+    ; __append("</p>")
+    ;  }} 
+    ; __append("</details>\n")
+    ;  if(ownerView){ 
+    ; __append("\n<details class=\"ai-options\"><summary>Подключение и расходы</summary>\n<p>Проверяем ссылки на <strong>")
+    ; __append(escapeFn(ai.origin))
+    ; __append("</strong> и его зеркало www. Ключи задаются на сервере. Индексация управляется независимо.</p>\n<p>Каждой включённой системе передаются только запросы из списка. Ежемесячно до 30 запросов на систему, у Google до 60 из-за загрузки обзоров. Тарифы и повторные запросы оплачиваются отдельно.</p>\n")
+    ;  for(const r of ai.reports){ 
+    ; __append("\n<form method=\"post\" action=\"/admin/visibility/ai\" class=\"ai-setting\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"op\" value=\"configure\"><input type=\"hidden\" name=\"provider\" value=\"")
+    ; __append(escapeFn(r.provider))
+    ; __append("\">\n<b>")
+    ; __append(escapeFn(r.label))
+    ; __append("</b>\n<p>")
+    ; __append(escapeFn(r.ready?'Параметры на сервере заданы. Доступ подтверждает первый ответ.':'Нет параметров подключения на сервере.'))
+    ; __append("</p>\n")
+    ;  if(r.active){ 
+    ; __append("<button name=\"mode\" value=\"off\">Остановить проверки</button>\n")
+    ;  }else if(!ai.blocked&&r.ready){ 
+    ; __append("<label><input type=\"checkbox\" name=\"accept\" value=\"yes\" required> Подтверждаю ежемесячные расходы по тарифу сервиса</label><button name=\"mode\" value=\"on\">Включить проверки</button>")
+    ;  } 
+    ; __append("\n</form>\n")
+    ;  } 
+    ; __append("</details>")
+    ;  } 
+    ; __append("\n<h3>Сравнение за ")
+    ; __append(escapeFn(period))
+    ; __append(" дней</h3>\n<p>Доля цитирования — число ответов со ссылкой на приход среди ответов с доступными источниками. Один ответ учитывается один раз. Прочерк означает, что данных нет.</p>\n")
+    ;  const ratio=m=>m.known?m.share+' ('+m.cited+' из '+m.known+')':'—' 
+    ; __append("\n")
+    ;  for(const r of ai.reports){ 
+    ; __append("\n<div class=\"v-line\"><b>")
+    ; __append(escapeFn(r.label))
+    ; __append("</b><span>Сейчас · ")
+    ; __append(escapeFn(ratio(r.recent)))
+    ; __append("</span><span>Ранее · ")
+    ; __append(escapeFn(ratio(r.prior)))
+    ; __append("</span></div>\n")
+    ;  } 
+    ; __append("\n<h3>Проверки по запросам</h3>\n<form class=\"filter\" method=\"get\" action=\"/admin/visibility#ai\">\n<input type=\"hidden\" name=\"period\" value=\"")
+    ; __append(escapeFn(period))
+    ; __append("\"><input type=\"hidden\" name=\"end\" value=\"")
+    ; __append(escapeFn(end))
+    ; __append("\">\n<label>Месяц<input type=\"month\" name=\"aiMonth\" value=\"")
+    ; __append(escapeFn(ai.month))
+    ; __append("\" max=\"")
+    ; __append(escapeFn(ai.current))
+    ; __append("\" required></label>\n<button>Показать результаты</button></form>\n<p>Проверки с ошибкой не входят в доли. При недоступных источниках упоминание отмечаем отдельно. Достоверность сведений оценивает человек.</p>\n")
+    ;  for(const r of ai.reports){ const m=r.month 
+    ; __append("\n<details class=\"ai-provider\" ")
+    ; __append(escapeFn(r.details.some(d=>d.status==='error')?'open':''))
+    ; __append(">\n<summary><b>")
+    ; __append(escapeFn(r.label))
+    ; __append("</b> · ")
+    ; __append(escapeFn(m.complete||m.failures?m.complete+' из 30 · сбоев '+m.failures:'нет завершённых проверок'))
+    ; __append("</summary>\n<p>Сейчас · ")
+    ; __append(escapeFn(!r.active?'выключено':!r.ready||ai.blocked?'приостановлено':r.details.some(d=>d.status==='error')&&ai.month===ai.current?'остановлено после сбоя':'включено'))
+    ; __append("</p>\n")
+    ;  if(r.details.length){ 
+    ; __append("\n<p>Доля ответов · ")
+    ; __append(escapeFn(m.complete?m.coverage+' ('+m.answers+' из '+m.complete+')':'—'))
+    ; __append(". Без ответа · ")
+    ; __append(escapeFn(m.absent))
+    ; __append(". Источники недоступны · ")
+    ; __append(escapeFn(m.unknown))
+    ; __append(".</p>\n<p>Доля цитирования · ")
+    ; __append(escapeFn(ratio(m)))
+    ; __append(". Упоминаний без ссылки · ")
+    ; __append(escapeFn(m.mention))
+    ; __append(".</p>\n<p>")
+    ; __append(escapeFn(m.checked?'Проверено вручную — '+m.checked+'. Подтверждено — '+m.correct+'. Критических ошибок — '+m.critical+'.':'Ручных оценок пока нет.'))
+    ; __append("</p>\n")
+    ;  for(const g of r.groups){ 
+    ; __append("\n<details><summary>")
+    ; __append(escapeFn(g.title))
+    ; __append(" · завершено ")
+    ; __append(escapeFn(g.complete))
+    ; __append(" из 10 · цитирование ")
+    ; __append(escapeFn(ratio(g)))
+    ; __append("</summary>\n")
+    ;  for(const d of r.details.filter(d=>d.code.startsWith(g.code))){ 
+    ; __append("\n<div class=\"ai-row\"><b>")
+    ; __append(escapeFn(d.code))
+    ; __append(" · ")
+    ; __append(escapeFn(d.query))
+    ; __append("</b>\n<p>")
+    ; __append(escapeFn(d.day))
+    ; __append(" · ")
+    ; __append(escapeFn(d.label))
+    ; __append(escapeFn(d.reason?' · '+d.reason:''))
+    ; __append(escapeFn(d.status==='unknown'&&d.mentioned?' · название найдено в тексте':''))
+    ; __append("</p>\n")
+    ;  if(d.model){ 
+    ; __append("<p>")
+    ; __append(escapeFn(d.model))
+    ; __append(" · ")
+    ; __append(escapeFn(d.region))
+    ; __append("</p>")
+    ;  } 
+    ; __append("\n")
+    ;  if(d.page){ 
+    ; __append("<p>Ссылка на приход · <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"")
+    ; __append(escapeFn(ai.origin+d.page))
+    ; __append("\">")
+    ; __append(escapeFn(d.page))
+    ; __append("</a></p>")
+    ;  } 
+    ; __append("\n")
+    ;  if(d.reviewable){ 
+    ; __append("<p>")
+    ; __append(escapeFn(ai.facts[d.fact]))
+    ; __append("</p>\n")
+    ;  if(can('importVisibility')){ 
+    ; __append("\n<details><summary>Отметить ручную сверку</summary>\n<p>Текст ответа здесь не сохраняется. Если вы его не видели, оставьте «Не сверено». Ссылка сама по себе не подтверждает факты.</p>\n<form method=\"post\" action=\"/admin/visibility/ai\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"op\" value=\"review\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(d.id))
+    ; __append("\">\n<input type=\"hidden\" name=\"aiMonth\" value=\"")
+    ; __append(escapeFn(ai.month))
+    ; __append("\"><input type=\"hidden\" name=\"previous\" value=\"")
+    ; __append(escapeFn(d.fact))
+    ; __append("\">\n<label>Сверьте факты с первоисточником<select name=\"fact\">")
+    ;  for(const [key,label] of Object.entries(ai.facts)){ 
+    ; __append("<option value=\"")
+    ; __append(escapeFn(key))
+    ; __append("\" ")
+    ; __append(escapeFn(key===d.fact?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(label))
+    ; __append("</option>")
+    ;  } 
+    ; __append("</select></label>\n<button>Сохранить оценку</button>\n</form></details>")
+    ;  }} 
+    ; __append("\n</div>")
+    ;  } 
+    ; __append("</details>\n")
+    ;  } 
+    ; __append("\n")
+    ;  for(const d of r.details.filter(d=>d.status==='error'&&ai.month===ai.current)){ 
+    ; __append("\n<p role=\"alert\">Проверки приостановлены · ")
+    ; __append(escapeFn(d.code))
+    ; __append(" · ")
+    ; __append(escapeFn(d.reason))
+    ; __append(". Уже полученные ответы сохранятся.</p>\n")
+    ;  if(ownerView){ 
+    ; __append("<form method=\"post\" action=\"/admin/visibility/ai\" class=\"actions\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"op\" value=\"recover\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(d.id))
+    ; __append("\"><input type=\"hidden\" name=\"attempt\" value=\"")
+    ; __append(escapeFn(d.attempt))
+    ; __append("\">\n")
+    ;  if(d.attempt===1&&r.active&&r.ready&&!ai.blocked){ 
+    ; __append("<button name=\"mode\" value=\"retry\">Повторить один раз по тарифу</button>")
+    ;  } 
+    ; __append("\n<button name=\"mode\" value=\"skip\">Пропустить и продолжить</button>\n</form>")
+    ;  }} 
+    ; __append("\n")
+    ;  } 
+    ; __append("</details>\n")
+    ;  } 
+    ; __append("\n</details>\n")
   }
   return __output;
 

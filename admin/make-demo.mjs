@@ -17,3 +17,9 @@ function compile(name){
 for(const name of ['panel','today','series','worship'])compile(name)
 write('views.js','const sample='+read('demo-sample.json')+'\nconst templates={'+Array.from(views,([key,value])=>JSON.stringify(key)+':'+value).join(',\n')+'}\n')
 for(const name of ['panel','home','studio','series'])write(name+'.css',read(name+'.css').replaceAll('/assets/','../assets/'))
+
+// Export only public reading references and topic labels for the demo filters.
+const {topics}=await import('./topics.mjs')
+const refs=Object.fromEntries(JSON.parse(read('readings.json')).map(({day,ref})=>[day,ref]))
+const labels=Object.fromEntries(topics.map(({key,title})=>[key,title]))
+write('demo-reference.js','const demoRefs='+JSON.stringify(refs)+'\nconst demoTopics='+JSON.stringify(labels)+'\n')
