@@ -72,18 +72,35 @@ const demoReports = (() => {
   }
   return [...map.values()]
  }
+ const services={
+  yandex:{label:'Яндекс Вебмастер',source:'Яндекс',page:'/contacts.html',days:14,delay:2,zone:'Europe/Moscow'},
+  google:{label:'Google Search Console',source:'Google',page:'/calendar.html',days:180,delay:4,zone:'America/Los_Angeles'}
+ }
+ // Учебная загрузка дополняет историю. При пересечении окон уже показанные числа остаются прежними.
+ function download(provider,day,history={}){
+  if(!day)return history
+  const {source,page,days,delay}=services[provider]
+  for(let i=delay;i<=days;i++){
+   const row={day:shift(day,-i),source,page,kind:'search',n:20+i%15,k:i%6,automatic:true}
+   history[key(row)]??=row
+  }
+  return history
+ }
+ function sync(provider,state,at=new Date()){
+  const day=at.toLocaleDateString('sv-SE',{timeZone:services[provider].zone})
+  const history=state.history||download(provider,state.day)
+  const last=at.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'})
+  Object.assign(state,{active:true,day,last,history:download(provider,day,history)})
+ }
  function view(base,records,overrides,months,q,today){
   const end=q.end||today,period=['7','28','90'].includes(q.period)?q.period:'28'
   const start=shift(end,1-period),previous=shift(start,-period)
-  // Учебная загрузка добавляет страницы. Повтор и остановка сохраняют уже полученный период.
   const automatic={}
-  const webmasters=[['yandex','Яндекс Вебмастер','Яндекс','/contacts.html',14,2],['google','Google Search Console','Google','/calendar.html',180,4]].map(([provider,label,source,page,days,delay])=>{
-   const {active=false,last='',day}=overrides.web?.[provider]||{}
-   if(day)for(let i=delay;i<=days;i++){
-    const row={day:shift(day,-i),source,page,kind:'search',n:20+i%15,k:i%6,automatic:true}
-    automatic[key(row)]=row
-   }
-   return {provider,label,source,active,ready:true,last,latest:day?shift(day,-delay):''}
+  const webmasters=Object.entries(services).map(([provider,{label,source}])=>{
+   const state=overrides.web?.[provider]||{}
+   const {active=false,last='',day}=state
+   Object.assign(automatic,state.history||download(provider,day))
+   return {provider,label,source,active,ready:true,last,latest:day?shift(day,-services[provider].delay):''}
   })
   const rows=Object.values({...automatic,...records.search,...overrides.search})
   for(const item of webmasters){
@@ -117,5 +134,5 @@ const demoReports = (() => {
   const monthly={...base.monthly,month,periods,scopes,feast:q.feast,prior:q.prior}
   return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,webmasters,showWeb:q.web==='1',showMonth:!!q.month,showFormats:q.formats==='1'}
  }
- return {seed,view,parse,checkRange,saveMonth,key}
+ return {seed,view,parse,checkRange,saveMonth,key,sync}
 })()

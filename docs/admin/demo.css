@@ -4,6 +4,10 @@
 @media(max-width:600px){.demo-bar{font-size:11px;margin:5px 0;padding:4px 8px}.studio main .demo-bar button{font-size:11px}}
 @media print{.demo-bar,.demo-alert{display:none!important}}
 dialog{max-width:min(90vw,640px);border:1px solid #ccc;border-radius:12px;padding:24px;color:#143938}
-dialog p{white-space:pre-wrap}
-@media print{body:has(dialog[open])>:not(dialog){display:none!important}dialog[open]{position:static;border:0}}
-@media screen and (max-width:950px){html{scroll-padding-block:60px 85px}}
+dialog p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{body:has(dialog[open])>:not(dialog){display:none!important}body:has(dialog[open]){display:block!important;max-width:none;padding:0;margin:0}
+ dialog[open]{position:static!important;max-height:none;max-width:none;width:100%;height:auto;overflow:visible;margin:0;padding:0;border:0}
+ dialog[open] button{display:none!important}
+ dialog::backdrop{background:transparent}
+}
+@media screen and (max-width:950px){html{scroll-padding-block:60px 85px}#rail form{position:static}}
