@@ -799,6 +799,11 @@ test('Озвучка привязана к тексту и доступна то
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  const a={id:'50',body:'> Господи, помоги.',title:'Проба'}
  const [track]=manifest([a])
+ for(const opening of ['Святые Кирилл и Мефодий','Святые равноапостольные Кирилл и Мефодий']){
+  const phrase=opening+', помолитесь обо мне Господу.'
+  const parts=manifest([{id:'11',body:'> '+phrase}])
+  assert.deepEqual(parts.map(p=>p.text),[phrase])
+ }
  const library=audioLibrary(dir,()=>[])
  fs.writeFileSync(dir+'/'+track.name,'fixture')
  assert.match(library.player(a),/preload="none"/)
@@ -1431,6 +1436,7 @@ test('100 материалов · запросы, короткие ответы,
  const app=express(),origin='https://parish.invalid'
  const pageHTML=page=>renderPortalPage(page,[],{},{},false,false,[{id:15,title:'Вопрос',answer:'Ответ'}])
  const decorate=portal({app,origin,indexable:false,editorial:{live:()=>rows,render:editor.render},pageHTML})
+ app.get('/',(req,res)=>res.send(decorate('index',pageHTML('index'),req,res)))
  app.get(/^\/([a-z]+)\.html$/,(req,res)=>res.send(decorate(req.params[0],pageHTML(req.params[0]),req,res)))
  const server=app.listen(0,'127.0.0.1')
  await once(server,'listening')
@@ -1442,6 +1448,11 @@ test('100 материалов · запросы, короткие ответы,
   return load(await r.text())
  }
  const titles=new Set(),descriptions=new Set(),anchors=new Map(),destinations=[]
+ const home=await read('/')
+ anchors.set('/',new Set(home('[id]').map((_,el)=>el.attribs.id).get()))
+ const form=home('#questions form[action="/api/questions"]')
+ assert.equal(form.find('[name="q-visibility"]:checked').val(),'private')
+ assert.equal(form.find('[name="email"][required]').length,1)
  const links=new Set(rows.map(publicPath))
  const xml=maps(origin,rows,[...urls].filter(u=>u.endsWith('.html')).map(u=>u.slice(1)))
  const locations=['pages','articles'].flatMap(part=>{
@@ -1473,6 +1484,8 @@ test('100 материалов · запросы, короткие ответы,
    assert.equal(el.length,1,a.id)
    assert.equal($('[id="short-answer-'+a.id+'"]').length,1,a.id)
    assert.equal(el.find('#short-answer-'+a.id+' p').text(),a.answer,a.id)
+   if(a.id==='15')assert.equal(el.find('[data-narration] a[href="/#questions"]').length,1)
+   if(a.id==='16')assert.equal(el.find('[data-narration] a[href="/help.html?goal=build#giving"]').length,1)
    assert.equal(el.find('#short-answer-'+a.id+' a').first().attr('href'),path+'#short-answer-'+a.id)
    assert.equal(node.description,a.answer)
    assert.equal(node.headline,a.title)

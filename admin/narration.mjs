@@ -14,7 +14,7 @@ function tracks(a){
  add('text',$('h2,h3,p,li').filter((_,el)=>!$(el).closest('li p').length).map((_,el)=>$(el).text()).get().join('\n'))
  $('blockquote, p > em:only-child').each((_,el)=>{
   const t=$(el).text().trim()
-  if(/^[«"]?(Господи,|Святые Кирилл|Боже,)/i.test(t))add(entries.length,t)
+  if(/^[«"]?(Господи,|Святые (?:равноапостольные )?Кирилл|Боже,)/i.test(t))add(entries.length,t)
  })
  return entries
 }

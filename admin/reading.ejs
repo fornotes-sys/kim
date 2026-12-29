@@ -11,7 +11,14 @@
 <% for(const group of seasonal){ %><nav class="rg-season" aria-label="<%=group.title%>"><h3><%=group.title%></h3>
 <% for(const a of group.items){ %><a href="<%=publicPath(a)%>"><%=a.title%> →</a><% } %></nav><% } %>
 <nav class="rg-links" aria-label="Выбор дня">
-<% if(day>'1901-01-01'){ %><a href="?date=<%=prev%>#gospel">← Накануне</a><% } %>
+<% if(day>'1901-01-01'){ %><a <% if(!readings.has(prev)){ %>rel="nofollow" <% } %>href="?date=<%=prev%>#gospel">← Накануне</a><% } %>
 <a href="/calendar.html#gospel">Сегодня</a>
-<% if(day<'2099-12-31'){ %><a href="?date=<%=next%>#gospel">Следующий день →</a><% } %>
-</nav></section>
+<% if(day<'2099-12-31'){ %><a <% if(!readings.has(next)){ %>rel="nofollow" <% } %>href="?date=<%=next%>#gospel">Следующий день →</a><% } %>
+</nav>
+<% if(archive.length){ %><details class="rg-archive">
+<summary>Выбрать чтение по дате</summary>
+<% for(const month of archive){ %><nav aria-label="<%=month.label%>">
+<h3><%=month.label%></h3>
+<% for(const date of month.days){ %><a href="?date=<%=date%>#gospel" aria-label="<%=new Date(date).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'UTC'})%>"><%=Number(date.slice(-2))%></a><% } %>
+</nav><% } %>
+</details><% } %></section>

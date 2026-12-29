@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
+import {DatabaseSync} from 'node:sqlite'
 import {readFileSync,readdirSync} from 'node:fs'
 import express from 'express'
 import {load} from 'cheerio'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
-import {portal} from './portal.mjs'
+import {pilotPreview,portal} from './portal.mjs'
+import {articles} from './articles.mjs'
+import {releases} from './releases.mjs'
 import {renderPage,docs} from './site.mjs'
 import {readings} from './readings.mjs'
 
@@ -85,9 +88,36 @@ test('SEO · проверка каждого URL из карт на локаль
    assert.equal($('h1').length,1,url)
    assert.equal($('link[rel=canonical]').length,1,url)
    assert.equal($('link[rel=canonical]').attr('href'),url)
+   assert.equal($('meta[property="og:url"]').attr('content'),url)
+   assert.equal($('meta[property="og:title"]').attr('content'),$('title').text(),url)
+   const desc=$('meta[name=description]').attr('content')
+   assert.ok(desc,url)
+   assert.equal($('meta[property="og:description"]').attr('content'),desc,url)
+   if(url===origin+'/materials/')assert.match(desc,/прихода святых равноапостольных Кирилла и Мефодия/)
    const graph=JSON.parse($('script[type="application/ld+json"]').text())['@graph']
-   assert.ok(graph.some(x=>x['@type']==='Organization'))
-   assert.ok(graph.some(x=>x['@type']==='BreadcrumbList'))
+   const org=graph.find(x=>x['@type']==='Organization')
+   assert.equal(org['@id'],origin+'/#parish')
+   for(const node of graph.filter(x=>['Article','WebSite'].includes(x['@type'])))assert.equal(node.publisher['@id'],org['@id'])
+   const crumbs=graph.find(x=>x['@type']==='BreadcrumbList')?.itemListElement
+   if(url===origin+'/'){
+    assert.equal(crumbs,undefined)
+    continue
+   }
+   const nav=$('main .crumbs,main .pb-path').first()
+   const links=nav.children('a:not([aria-current="page"] ~ a)')
+   const current=nav.children('[aria-current="page"]').text().trim()
+   assert.ok(links.length&&current,url)
+   assert.equal(crumbs.length,links.length+1,url)
+   for(const [i,crumb] of crumbs.entries()){
+    const link=links.eq(i)
+    assert.deepEqual(crumb,{'@type':'ListItem',position:i+1,name:link.length?link.text().trim():current,item:link.length?new URL(link.attr('href'),origin).href:url},url)
+   }
+   if(url.includes('/calendar.html?date=')){
+    assert.equal(crumbs.length,3)
+    assert.equal(crumbs[1].item,origin+'/calendar.html')
+    assert.equal(current,$('#gospel time').first().text())
+   }
+   if(url===origin+row.path)assert.deepEqual(crumbs.map(x=>x.name),['Главная','Материалы прихода',row.title])
   }
  }
  assert.ok(seen.has(origin+row.path))
@@ -98,10 +128,52 @@ test('SEO · проверка каждого URL из карт на локаль
  assert.equal((await read('/materials/topic/care/')).status,404)
  assert.ok(!(await locations('/sitemap-sections.xml')).includes(origin+'/molitvy/'))
 })
+test('SEO · первая публикация, отмена до срока, обновление и проверка совпадают с карточкой',async t=>{
+ const {read,data}=await fixture(t)
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const editor=articles(db,assert.ok),rel=releases(db,assert.ok)
+ const add=(rev,checked)=>db.prepare("INSERT INTO article_versions VALUES(?,?,'approved','Тест',?,?,'')").run(row.id,rev,checked,JSON.stringify({...row,seo:row.title,checked}))
+ const now=Date.parse('2026-12-20T12:00Z'),published=Date.parse('2026-12-22T12:00Z'),modified=Date.parse('2026-12-25T12:00Z')
+ const act=(op,time,fields={})=>rel.update({id:row.id,op,...fields},'Тест',time)
+ add(1,now)
+ act('schedule',now,{rev:'1',when:'2026-12-21T15:00'})
+ act('cancel',now+1,{token:rel.status(row.id,now).scheduled.token})
+ assert.deepEqual(rel.live(published),[])
+ act('publish',published,{rev:'1'})
+ data.rows=rel.live(published)
+ assert.equal(data.rows[0].firstPublished,published)
+ const first=load(await (await read(row.path)).text())
+ assert.doesNotMatch(first('.km-by').text(),/Обновлено/)
+ add(2,Date.parse('2026-12-23T21:30Z'))
+ act('schedule',modified-1000,{rev:'2',when:'2026-12-25T15:00'})
+ assert.equal(rel.live(modified-1)[0].due,published)
+ data.rows=rel.live(modified)
+ const $=load(await (await read(row.path)).text())
+ const node=JSON.parse($('script[type="application/ld+json"]').text())['@graph'].find(n=>n['@type']==='Article')
+ assert.equal(node.datePublished,new Date(published).toISOString())
+ assert.equal(node.dateModified,new Date(modified).toISOString())
+ assert.deepEqual($('.km-by time').map((_,el)=>$(el).attr('datetime')).get(),[node.datePublished,node.dateModified])
+ assert.match($('.km-by').text(),/Опубликовано 22 декабря 2026.*Обновлено 25 декабря 2026/)
+ assert.match(node.creditText,/Рецензент, 24 декабря 2026/)
+ assert.ok($('.km-by').text().includes(node.creditText))
+ assert.match($('.km-kicker').text(),/Свв\. равноапп\. Кирилл и Мефодий/)
+ act('withdraw',modified+1,{token:data.rows[0].token})
+ assert.deepEqual(rel.live(modified+1),[])
+ act('publish',modified+2,{rev:'2'})
+ assert.equal(rel.live(modified+2)[0].firstPublished,published)
+ const preview=load(pilotPreview({...row,reviewer:'',checked:null,due:null},editor.render))
+ assert.match(preview('.km-by').text(),/Редакционный просмотр/)
+ assert.doesNotMatch(preview('.km-by').text(),/Проверка|Опубликовано|Обновлено|Invalid Date/)
+ data.rows=[{...row,checked:null}]
+ const undated=load(await (await read(row.path)).text())
+ assert.doesNotMatch(undated('.km-by').text(),/Проверка|Invalid Date/)
+ assert.doesNotMatch(undated('script[type="application/ld+json"]').text(),/creditText/)
+})
 test('SEO · дубли, параметры, ошибки и защита превью',async t=>{
  const {read,data}=await fixture(t,{approved:true})
  data.rows=[row]
- for(const [path,to] of [['/index.html?q=1','/?q=1'],['/about.html/','/about.html'],['/materials','/materials/'],['/materials/?topic=care','/materials/topic/care/'],['/molitvy/o-zdravii','/molitvy/o-zdravii/']]){
+ for(const [path,to] of [['/index.html?q=1','/?q=1'],['/about.html/','/about.html'],['/materials','/materials/'],['/materials/?topic=care','/materials/topic/care/'],['/materials/?topic=care&q=a?b','/materials/topic/care/?q=a%3Fb'],['/molitvy/o-zdravii','/molitvy/o-zdravii/']]){
   const res=await read(path)
   assert.equal(res.status,301)
   assert.equal(new URL(res.headers.get('location'),origin).href,origin+to)
@@ -110,6 +182,11 @@ test('SEO · дубли, параметры, ошибки и защита пре
  for(const path of ['/materials/?q=test','/calendar.html?date=2027-02-29','/molitvy/read/01/','/help.html?goal=build','/confirm/sample']){
   assert.equal((await read(path)).headers.get('x-robots-tag'),'noindex',path)
  }
+ const reader=load(await (await read('/molitvy/read/01/')).text())
+ const trail=JSON.parse(reader('script[type="application/ld+json"]').text())['@graph'].find(n=>n['@type']==='BreadcrumbList').itemListElement
+ assert.deepEqual(trail.map(x=>x.name),['Главная','Молитвослов','Чтение'])
+ assert.equal(trail[1].item,origin+'/molitvy/')
+ assert.equal(trail[2].item,reader('link[rel=canonical]').attr('href'))
  for(const [path,code] of [['/unknown/',404],['/fail',500]]){
   const res=await read(path)
   assert.equal(res.status,code)
@@ -176,4 +253,26 @@ test('Шапка, календарная полоса, меню и подвал 
   }
  }
  assert.ok(!readFileSync(docs+'/assets/js/reading-preview.js','utf8').includes('"note":'))
+})
+
+test('Календарь · каждая подготовленная дата доступна с основной страницы даже без JavaScript',async t=>{
+ const {read,data}=await fixture(t)
+ data.rows=[{...row,id:'82',path:'/kalendar/evangelie/'}]
+ const $=load(await (await read('/calendar.html')).text())
+ assert.equal($('#short-answer-82').length,1)
+ const dates=[...readings.keys()]
+ assert.deepEqual($('.rg-archive a').map((_,el)=>$(el).attr('href')).get(),dates.map(day=>'?date='+day+'#gospel'))
+ for(const day of [dates[0],dates.at(-1)]){
+  const dated=load(await (await read('/calendar.html?date='+day)).text())
+  assert.equal(dated('.rg-archive,#material-82').length,0)
+  assert.equal(dated('#gospel a[rel=nofollow]').length,1)
+ }
+ const outside=await read('/calendar.html?date=2099-12-31')
+ assert.equal(outside.headers.get('x-robots-tag'),'noindex')
+ const other=load(await outside.text())
+ assert.equal(other('.rg-archive,#material-82').length,0)
+ assert.equal(other('link[rel=canonical]').attr('href'),origin+'/calendar.html')
+ assert.equal(other('#gospel time').attr('datetime'),'2099-12-31')
+ const contacts=load(await (await read('/contacts.html')).text())
+ assert.equal(contacts('main a[href="/#questions"]').length,1)
 })

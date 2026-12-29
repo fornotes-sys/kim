@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test.mjs seo.test.mjs giving.test.mjs ai-monitor.test.mjs ai-match.test.mjs ai-search.test.mjs ai-chat.test.mjs webmaster-yandex.test.mjs webmaster-google.test.mjs webmasters.test.mjs demo.test.mjs"
+    "test": "node --test test.mjs seo.test.mjs giving.test.mjs ai-monitor.test.mjs ai-match.test.mjs ai-search.test.mjs ai-chat.test.mjs webmaster-yandex.test.mjs webmaster-google.test.mjs webmasters.test.mjs demo.test.mjs demo-pages.test.mjs preview.test.mjs",
+    "audit:search": "node audit-search.mjs"
   },
   "dependencies": {
     "cheerio": "1.1",

@@ -8,7 +8,7 @@
 <link rel="icon" type="image/webp" href="../assets/img/emblem-small.webp">
 <meta property="og:title" content="Материалы и поиск">
 
-<meta property="og:image" content="assets/img/hero.webp">
+<meta property="og:image" content="../assets/img/hero.webp">
 <link rel="preload" href="../assets/fonts/OldStandard-Regular.woff2" as="font" type="font/woff2" crossorigin="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../assets/css/styles.css?v=10">
 <link rel="stylesheet" href="../assets/css/parish.css?v=20261228p">
 <link rel="stylesheet" href="../assets/css/quick.css?v=2">
-<style>.km-story,.km-links{max-width:1120px;padding:36px 32px 64px;margin:auto;overflow-wrap:anywhere;scroll-margin-top:100px}
+<meta name="description" content="Найдите расписание, форму для записки или ответ на свой вопрос в разделах сайта прихода."><meta property="og:description" content="Найдите расписание, форму для записки или ответ на свой вопрос в разделах сайта прихода."><style>.km-story,.km-links{max-width:1120px;padding:36px 32px 64px;margin:auto;overflow-wrap:anywhere;scroll-margin-top:100px}
 .km-kicker,.km-rail summary,.km-next b{display:block;color:var(--gold-ink);font:20px/1.35 "Fedorovsk Unicode",serif;margin-bottom:16px}
 .km-story h1,.km-story>h2{font-size:clamp(38px,5vw,70px);letter-spacing:-.03em;max-width:920px;text-wrap:balance}
 .km-by{font-size:14px;color:var(--muted);margin:18px 0 34px}
@@ -36,8 +36,8 @@
 .km-end,.km-next,.km-result{display:block;margin:32px 0 16px;border-top:1px solid #b5986459;padding:24px 0}
 .km-end summary{cursor:pointer;margin:1.2em 0;color:var(--gold-ink)}
 .km-result{text-decoration:none;margin:0}
-.km-result h2{font-size:32px;line-height:1.15}
-.km-result:hover h2{color:var(--gold-ink)}
+.km-result h2,.km-entry .km-result h3{font-size:32px;line-height:1.15}
+.km-result:hover h2,.km-entry .km-result:hover h3{color:var(--gold-ink)}
 .km-result p{margin-top:14px;max-width:760px;line-height:1.6}
 .km-find{margin:28px 0;display:flex;gap:12px}
 .km-story input{font:inherit;background:#ffffff80;border:1px solid #b5986488;padding:12px 18px;border-radius:32px;min-width:0;max-width:100%;flex:1}
@@ -62,6 +62,30 @@
 #giving .btn{white-space:normal;height:auto;padding-block:12px;text-align:center}
 @media(max-width:960px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:minmax(0,1fr)}}
+
+.km-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;margin:16px 0;font:16px/1.5 var(--font-body)}
+.km-tools a,.km-links a,.km-story #saved a{color:var(--gold-ink);text-underline-offset:4px;text-decoration:underline}
+.km-tools a{padding:10px 0}
+.km-story [hidden]{display:none!important}
+.km-entry{position:relative}
+.km-entry .km-result{padding-right:164px}
+.km-story [data-save]{background:transparent;color:var(--gold-ink);border:1px solid #aa874980;border-radius:28px;min-height:44px;padding:8px 16px;font:16px/1.4 var(--font-body);cursor:pointer}
+.km-entry [data-save]{position:absolute;right:0;top:24px}
+.km-story [data-save][aria-pressed=true]{color:white;background:#75521e}
+.km-story :focus-visible{outline:2px solid #75521e;outline-offset:3px}
+.km-story :is(#saved,h3),.km-entry{scroll-margin-top:115px}
+@media(max-width:680px){.km-entry .km-result{padding:22px 0 12px}.km-entry [data-save]{position:static;margin-bottom:20px}.km-entry .km-result h3{font-size:26px}.km-topics a{padding:9px 12px}.km-tools{gap:0 16px}.km-find input{width:100%}}
+@media print{.km-tools,.km-story [data-save]{display:none!important}}
+
+.km-answer[id]{scroll-margin-top:115px}
+.km-answer small{display:block;margin-top:12px}
+.km-answer small a{color:var(--gold-ink);text-decoration:underline;text-underline-offset:3px}
+@media print{.km-answer small:has(a){display:none}}
+.km-index{max-width:1120px;padding:14px clamp(20px,4vw,32px);margin:auto;overflow-wrap:anywhere;line-height:1.55}
+.km-story .km-index{padding-inline:0}
+.km-index summary{cursor:pointer;color:var(--gold-ink);padding:10px 0}
+.km-index ul{list-style:none;padding:0}
+.km-index a{display:block;padding:10px 0;text-decoration:underline;text-underline-offset:4px}
 </style></head>
 <body class="inside" id="top">
 
@@ -93,9 +117,9 @@
 <!-- ============ ШАПКА (закреплена на всех блоках) ============ -->
 <header class="site-header">
   <div class="site-header__inner">
-    <a class="brand" href="../index.html" aria-label="Приход храма святых Кирилла и Мефодия — на главную">
+    <a class="brand" href="../index.html" aria-label="Приход храма святых равноапостольных Кирилла и Мефодия — на главную">
       <img src="../assets/img/emblem-small.webp" width="58" height="58" alt="">
-      <span class="brand__name">Приход храма<br><span class="slav">святых Кирилла и Мефодия</span><br>на Пулковских высотах</span>
+      <span class="brand__name">Приход храма свв. равноапп.<br><span class="slav">Кирилла и Мефодия</span><br>на Пулковских высотах</span>
     </a>
     <nav class="nav" aria-label="Основное меню">
       <ul class="nav__list">
@@ -121,20 +145,38 @@
 
 <main class="page" id="main"><section class="km-story"><div class="km-kicker">Молитвы и ответы на вопросы</div>
 <h1>Материалы прихода</h1>
-<nav class="km-topics" aria-label="Подборки"><a href="../materials/">Все темы</a>
+<nav class="km-tools" aria-label="Быстрые переходы">
+<a href="../prayer.html#prayer-kind">Подготовить записку</a>
+<a href="../calendar.html#schedule">Расписание</a>
+<a href="../contacts.html#rector">Связаться с приходом</a>
+
 </nav>
 
-<form class="km-find" action="./" method="get">
+<nav class="km-topics" aria-label="Подборки"><a href="../materials/" aria-current="true">Все темы</a>
+</nav>
 
-<input id="search" name="q" value="" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записки или календарь">
+<form class="km-find" action="./" method="get" role="search">
+
+<input id="search" name="q" value="" maxlength="120" type="search" autocomplete="off" aria-label="Поиск по материалам" placeholder="Например, записки или календарь">
 <button class="btn btn--gold">Найти</button></form><p role="status" id="matches"></p>
 
 
+<div data-other-results="">
 
 
-<h2>Разделы портала</h2><nav class="km-topics" aria-label="Разделы портала">
-<a href="../molitvy/">Молитвослов</a><a href="../calendar.html#gospel">Чтения дня</a><a href="../calendar.html">Церковный календарь</a><a href="../calendar.html#schedule">Богослужения</a><a href="../prayer.html">Записки</a><a href="../#questions">Задать вопрос священнику</a><a href="../#questions">Ответы на вопросы</a><a href="../saints.html">Святые Кирилл и Мефодий</a><a href="../about.html">О храме</a><a href="../place.html">Пулковские высоты</a><a href="../build.html">Строительство</a><a href="../build.html#reports">Отчёты о строительстве</a><a href="../#build">Игра «Сложи часовню»</a><a href="../chronicle.html">Летопись</a><a href="../events.html">События и фотографии</a><a href="../help.html">Как помочь</a><a href="../merch.html">Мерч</a><a href="../contacts.html">Контакты</a><a href="../contacts.html#route">Как добраться</a><a href="../documents.html">Документы</a>
-</nav>
+
+<p><a href="../#questions">Задать вопрос священнику лично</a></p>
+
+
+
+
+</div>
+
+
+
+<div data-other-results=""><h2>Разделы портала</h2><nav class="km-topics" aria-label="Разделы портала">
+<a href="../molitvy/">Молитвослов</a><a href="../calendar.html#gospel">Чтения дня</a><a href="../calendar.html">Церковный календарь</a><a href="../calendar.html#schedule">Богослужения</a><a href="../prayer.html">Записки</a><a href="../#questions">Задать вопрос священнику</a><a href="../questions.html">Ответы на вопросы</a><a href="../saints.html">Свв. равноапп. Кирилл и Мефодий</a><a href="../about.html">О храме</a><a href="../place.html">Пулковские высоты</a><a href="../build.html">Строительство</a><a href="../build.html#reports">Отчёты о строительстве</a><a href="../#build">Игра «Сложи часовню»</a><a href="../chronicle.html">Летопись</a><a href="../events.html">События и фотографии</a><a href="../help.html">Как помочь</a><a href="../merch.html">Мерч</a><a href="../contacts.html">Контакты</a><a href="../contacts.html#route">Как добраться</a><a href="../documents.html">Документы</a>
+</nav></div>
 </section>
 </main>
 <footer class="site-footer site-footer--dark" id="contacts">
@@ -154,7 +196,7 @@
       <a href="../chronicle.html">Летопись</a><a href="../build.html">Строительство</a><a href="../questions.html">Вопросы</a><a href="../contacts.html">Контакты</a>
     </nav>
     <div class="colophon__row">
-      <div class="colophon__info"><b>Приход храма Кирилла и Мефодия</b><a href="../contacts.html">Санкт-Петербург, Пулковские высоты</a></div>
+      <div class="colophon__info"><b>Приход храма свв. равноапп. Кирилла и Мефодия</b><a href="../contacts.html">Санкт-Петербург, Пулковские высоты</a></div>
       <div class="socials">
       <a href="https://vk.ru/club231851953" target="_blank" rel="noopener" aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.2c.4 3.6 2 5.6 3.3 6V7h3v3.6c1.3-.1 2.6-1.7 3.1-3.6h2.9c-.4 2.2-2 3.9-3.2 4.6 1.2.6 3 2.1 3.7 4.4h-3.2c-.6-1.6-1.9-2.8-3.3-3V17H12c-5.4 0-8.6-3.7-9-10z" fill="currentColor"></path></svg></a>
       <a href="https://t.me/hram_kirill_mefodiy" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5 2.8 11.4c-.9.4-.9 1.1 0 1.4l4.6 1.4 1.8 5.5c.2.6.5.7 1 .3l2.6-2.2 4.8 3.5c.8.5 1.4.2 1.6-.8L22 5.6c.3-1.2-.4-1.6-1-1.1zM9.6 14l8.5-6.5-6.9 7.4-.3 3.3z" fill="currentColor"></path></svg></a>
@@ -173,7 +215,7 @@
   <div class="mobile-menu__top">
     <a class="brand" href="../index.html" data-menu-close="">
       <img src="../assets/img/emblem-small.webp" loading="lazy" decoding="async" width="46" height="46" alt="">
-      <span class="brand__name">Приход храма<br><span class="slav">Кирилла и Мефодия</span></span>
+      <span class="brand__name">Приход храма свв. равноапп.<br><span class="slav">Кирилла и Мефодия</span></span>
     </a>
     <button class="burger" type="button" aria-label="Закрыть меню" data-menu-close=""><svg aria-hidden="true"><use href="#i-close"></use></svg></button>
   </div>
