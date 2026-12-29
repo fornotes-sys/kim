@@ -63,8 +63,29 @@ async function local(t,maintenance=false,seed=true){
   }
   return {list,get,post,upload}
  }
- return {origin,call,login,dir}
+ return {origin,call,login,dir,password}
 }
+
+test('Вход из материалов ведёт в разрешённый раздел и не принимает внешнюю ссылку',async t=>{
+ const {call,login,password}=await local(t,false,false)
+ const target='/admin/login?section=articles'
+ const entry=await call('/admin/articles')
+ assert.equal(entry.status,303)
+ assert.equal(entry.headers.get('location'),target)
+ const page=await call(target)
+ assert.equal(page.headers.get('x-robots-tag'),'noindex')
+ assert.equal(load(await page.text())('input[name=section]').val(),'articles')
+ const invalid=await call('/admin/login',{section:'articles',password:'invalid'})
+ assert.equal(invalid.status,401)
+ assert.equal(load(await invalid.text())('input[name=section]').val(),'articles')
+ const next=async fields=>(await call('/admin/login',fields)).headers.get('location')
+ assert.equal(await next({section:'articles',password}),'/admin/articles')
+ assert.equal(await next({section:'https://example.test/',password}),'/admin/today')
+ const owner=await login(),email='events@example.test'
+ const secret=randomUUID()
+ await owner.post({email,role:'staff',password:secret,rights:'events'},303,'users')
+ assert.equal(await next({section:'articles',email,password:secret}),'/admin/events')
+})
 
 function checkBatch(dir,loaded=[]){
  const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
