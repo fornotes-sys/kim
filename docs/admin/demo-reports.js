@@ -72,10 +72,44 @@ const demoReports = (() => {
   }
   return [...map.values()]
  }
+ const services={
+  yandex:{label:'Яндекс Вебмастер',source:'Яндекс',page:'/contacts.html',days:14,delay:2,zone:'Europe/Moscow'},
+  google:{label:'Google Search Console',source:'Google',page:'/calendar.html',days:180,delay:4,zone:'America/Los_Angeles'}
+ }
+ // Учебная загрузка дополняет историю. При пересечении окон уже показанные числа остаются прежними.
+ function download(provider,day,history={}){
+  if(!day)return history
+  const {source,page,days,delay}=services[provider]
+  for(let i=delay;i<=days;i++){
+   const row={day:shift(day,-i),source,page,kind:'search',n:20+i%15,k:i%6,automatic:true}
+   history[key(row)]??=row
+  }
+  return history
+ }
+ function sync(provider,state,at=new Date()){
+  const day=at.toLocaleDateString('sv-SE',{timeZone:services[provider].zone})
+  const history=state.history||download(provider,state.day)
+  const last=at.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'})
+  Object.assign(state,{active:true,day,last,history:download(provider,day,history)})
+ }
  function view(base,records,overrides,months,q,today){
   const end=q.end||today,period=['7','28','90'].includes(q.period)?q.period:'28'
   const start=shift(end,1-period),previous=shift(start,-period)
-  const rows=Object.values({...records.search,...overrides.search})
+  const automatic={}
+  const webmasters=Object.entries(services).map(([provider,{label,source}])=>{
+   const state=overrides.web?.[provider]||{}
+   const {active=false,last='',day}=state
+   Object.assign(automatic,state.history||download(provider,day))
+   return {provider,label,source,active,ready:true,last,latest:day?shift(day,-services[provider].delay):''}
+  })
+  const rows=Object.values({...automatic,...records.search,...overrides.search})
+  for(const item of webmasters){
+   const part=rows.filter(r=>r.kind==='search'&&r.source===item.source)
+   const totals=list=>list.length?{n:list.reduce((s,r)=>s+r.n,0),k:list.reduce((s,r)=>s+r.k,0),
+    days:new Set(list.map(r=>r.day)).size,manual:list.filter(r=>!r.automatic).length}:null
+   item.current=totals(part.filter(r=>r.day>=start&&r.day<=end))
+   item.before=totals(part.filter(r=>r.day>=previous&&r.day<start))
+  }
   const samples=Object.values({...records.formats,...overrides.formats})
   const totals=compare(rows,end,period,r=>r.kind,r=>({kind:r.kind}))
   const summary=['search','ai','ref'].map(kind=>totals.find(r=>r.kind===kind)||{kind})
@@ -98,7 +132,7 @@ const demoReports = (() => {
    return {...row,v,returns:ratio(v.returning,v.visitors),coverage:ratio(v.indexed,v.target),notes:ratio(v.noteDone,v.noteStart)}
   })
   const monthly={...base.monthly,month,periods,scopes,feast:q.feast,prior:q.prior}
-  return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,showMonth:!!q.month,showFormats:q.formats==='1'}
+  return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,webmasters,showWeb:q.web==='1',showMonth:!!q.month,showFormats:q.formats==='1'}
  }
- return {seed,view,parse,checkRange,saveMonth,key}
+ return {seed,view,parse,checkRange,saveMonth,key,sync}
 })()

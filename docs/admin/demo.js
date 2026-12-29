@@ -176,7 +176,15 @@ function seriesStatus(card){
 function render(name,data){
  return templates[name](data,undefined,(part,extra)=>render(part,{...data,...extra}))
 }
-const reportSamples=demoReports.seed(today)
+function exampleReports(){
+ // Закрепляем дату набора на всё время жизни вкладки, включая перезагрузки.
+ try{
+  db.sampleDay??=sessionStorage.getItem(key+'.day')||today
+  sessionStorage.setItem(key+'.day',db.sampleDay)
+ }catch{db.sampleDay??=today}
+ return demoReports.seed(db.sampleDay)
+}
+let reportSamples=exampleReports()
 function draw(preview=null){
  controller?.abort();controller=new AbortController()
  const raw=location.hash.slice(1)||'today', [path,anchor]=raw.split('#'),[k,qs]=path.split('?')
@@ -209,7 +217,7 @@ function draw(preview=null){
  }
  if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
  if(view==='worship')Object.assign(model,service)
- if(view==='series')Object.assign(model,{rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
+ if(view==='series')Object.assign(model,{section:'articles',rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
  if(section==='backups'){
   model.backups=db.backups.map((b,i)=>i===0||params.verify===b.name?b:{...b,health:''})
   if(params.verify){
@@ -224,6 +232,7 @@ function draw(preview=null){
  document.querySelector('#theme').href=({series:'series',today:'home'})[view] ? view.replace('today','home')+'.css?v=66':'panel.css?v=66'
  document.body.className=parsed.body.className
  document.body.replaceChildren(...parsed.body.childNodes)
+ if(section==='visibility')document.querySelector('#web > summary')?.insertAdjacentHTML('afterend','<p><b>Демо.</b> Подключение и загрузка работают на вымышленных данных в этой вкладке. Запросы в поисковые системы не отправляются.</p>')
  for(const a of document.links){
   let h=a.getAttribute('href')
   if(h.startsWith('/questions.html#answer-')){
@@ -292,7 +301,14 @@ function draw(preview=null){
  bind(controller.signal)
  scrollTo(0,0)
  if(preview)document.querySelector('.visibility textarea[readonly]')?.focus()
- else if(anchor)requestAnimationFrame(()=>{const el=document.getElementById(anchor);if(el?.tagName==='DETAILS')el.open=true;el?.scrollIntoView()})
+ else if(anchor)requestAnimationFrame(()=>{
+  const el=document.getElementById(anchor)
+  if(!el)return
+  if(el.tagName==='DETAILS')el.open=true
+  el.scrollIntoView()
+  const bar=document.querySelector('.mobile.top')
+  if(bar?.offsetHeight)scrollBy(0,-bar.offsetHeight-8)
+ })
  if(notice){message(notice);notice=''}
 }
 async function imageData(file){
@@ -310,10 +326,14 @@ function bind(signal){
  let opener
  function toggle(on){
   rail.classList.toggle('visible',on)
+  document.querySelector('main').inert=on
   toggles.forEach(t=>t.setAttribute('aria-expanded',String(on)))
   if(on){opener=document.activeElement;rail.querySelector('a')?.focus()}
   else opener?.focus()
  }
+ matchMedia('(max-width:950px)').addEventListener('change',e=>{
+  if(!e.matches&&rail.classList.contains('visible'))toggle(false)
+ },{signal})
  toggles.forEach(t=>t.onclick=()=>toggle(!rail.classList.contains('visible')))
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.classList.contains('visible'))toggle(false)},{signal})
  const day=document.querySelector('#service-day')
@@ -366,8 +386,8 @@ function previewText(title,body){
 }
 function reset(){
  if(!confirm('Сбросить изменения в этой вкладке и вернуть примеры?'))return
- try{sessionStorage.removeItem(key)}catch{}
- db=seed();search='';navigate('today')
+ try{sessionStorage.removeItem(key);sessionStorage.removeItem(key+'.day')}catch{}
+ db=seed();reportSamples=exampleReports();search='';navigate('today')
 }
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-reset]'))return reset()
@@ -392,6 +412,10 @@ document.addEventListener('submit',async e=>{
   if(section==='today')search=''
   if(section==='visibility'){
    try{demoReports.checkRange(v,today)}catch(err){return message(err.message)}
+   if(!url&&document.querySelector('#web')?.open){
+    fd.set('web','1')
+    return navigate('visibility?'+new URLSearchParams(fd)+'#web')
+   }
   }
   return navigate(section+'?'+new URLSearchParams(fd)+(url.includes('#')?'#'+url.split('#')[1]:''))
 
@@ -646,7 +670,19 @@ document.addEventListener('submit',async e=>{
   card.rev++;seriesStatus(card);kind='content';path+='?id='+card.id
  }else if(section==='visibility'){
   const filters=new URLSearchParams(params)
-  if(url.endsWith('/ai')){
+  if(url.endsWith('/webmasters')){
+   if(!['yandex','google'].includes(v.provider)||!['on','off','sync'].includes(op))return message('Выберите источник и действие.')
+   const web=db.overrides.web??={}
+   const state=web[v.provider]??={}
+   if(op==='off')state.active=false
+   else{
+    if(op==='on'?v.accept!=='yes':!state.active)return message('Подтвердите учебную загрузку.')
+    demoReports.sync(v.provider,state)
+   }
+   result=op==='off'?'Загрузка остановлена. Учебные данные сохранены.':'Обновили пример отчёта. Внешних запросов не было.'
+   filters.set('web','1')
+   path+='?'+filters+'#web'
+  }else if(url.endsWith('/ai')){
    if(v.op!=='review')return message('В демо внешние проверки отключены.')
    const {start,end,previous}=demoReports.view(db.report,reportSamples,db.overrides,db.months,params,today)
    const ai=demoAI(start,end,previous,today,v.aiMonth,db.ratings)

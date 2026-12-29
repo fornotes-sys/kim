@@ -67,3 +67,7 @@ body.studio:not(.today){padding:0}
 .ai-report .ai-setting label{margin:8px 0}
 .ai-report .v-line{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:start}
 @media(max-width:780px){.ai-report .v-line{grid-template-columns:1fr;gap:2px}.ai-report .filter label{width:100%}}
+.web-source{overflow-wrap:anywhere}
+.web-source small{display:block;color:#54615e;font-size:13px;text-transform:none;letter-spacing:normal;margin-top:5px}
+.web-source time{white-space:nowrap}
+.web-source .ai-setting button{margin:4px 8px 4px 0}
