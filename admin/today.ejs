@@ -6,8 +6,14 @@ const url=filter=>'?'+new URLSearchParams({day,filter})
 const worship='/admin/notes?day='+day
 const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
 %>
-<main><header>Управление приходом<em><a href="/">Открыть сайт　↗</a></em></header>
+<main><header>Управление приходом<em><% if(locals.fullPreview){ %>Закрытый просмотр<% }else{ %><a href="/">Открыть сайт　↗</a><% } %></em></header>
 <article><h1>Сегодня</h1><span><%=date[0].toUpperCase()+date.slice(1)%></span><em><% if(inbox){ %>Новых сообщений · <%=unreadCount%><% } %>　<% if(printAllowed){ %>Имён к печати · <%=total%><% } %></em></article>
+<% if(locals.fullPreview){ %>
+<div class="preview-links">
+<a href="/admin/articles"><%-icon(4)%><span>Материалы<small>200 черновиков · Только просмотр</small></span><%-icon(10)%></a>
+<a href="/admin/notes"><%-icon(2)%><span>Записки и поминовения<small>10 учебных записок · Можно проверить отметки</small></span><%-icon(10)%></a>
+</div>
+<% } %>
 <% if(primary&&backupWarning){ %><a class="backup-warning" role="alert" href="/admin/backups"><%=backupWarning%> <b>Проверить копии →</b></a><% } %>
 <div class="grid <%=!inbox||(!printAllowed&&!names.routes)?'single':''%>">
 <% if(inbox){ %><div class="paper mail"><section><h2>Входящие</h2><em></em><details class="find" <%=inbox.search?'open':''%>><summary aria-label="Поиск по сообщениям"><%-icon(9)%></summary>

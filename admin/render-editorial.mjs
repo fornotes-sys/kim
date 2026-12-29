@@ -11,7 +11,8 @@ import {draftBatches,packetLimit,privateProposals} from './article-proposals.mjs
 
 const env=process.env
 process.umask(0o077)
-const review=env.KIM_RENDER_MODE==='review'
+const fullPreview=env.KIM_RENDER_MODE==='preview'
+const review=fullPreview||env.KIM_RENDER_MODE==='review'
 function ensure(ok,message){if(!ok)throw Error(message)}
 async function start(){
  ensure(review||env.KIM_RENDER_MODE==='persistent','Выберите режим работы редакции.')
@@ -48,9 +49,10 @@ async function start(){
   const result=JSON.parse(prep.stdout)
   ensure(result.total===200&&!result.indexing,'Нарушена комплектность редакции.')
  }finally{rmSync(dir,{recursive:true,force:true})}
- const {server,editorialReady}=await import('./server.mjs')
+ const {server,editorialReady}=await import(fullPreview?'./server.mjs?preview':'./server.mjs')
  if(!server.listening)await once(server,'listening')
  await checkAccess(origin)
+ if(fullPreview)console.log('KiM preview ready: 15 sections, 200 article IDs, 10 sample notes, 2 forty-day series, login required, noindex')
  editorialReady()
  console.log('KiM ready: 200 verified article IDs, authenticated list and card 200, noindex')
 }
@@ -88,6 +90,20 @@ async function checkAccess(origin){
  const card=load(await (await request(list+'?id=200',200,cookie)).text())
  ensure(card('.reading h2').text().trim()&&card('.reading').text().trim().length>100,'Не удалось открыть карточку.')
  if(review)ensure(!card('.ar-review,.ar-read,button[value=approvePublish]').length,'Проверьте права на изменение.')
+ if(fullPreview){
+  const desk=load(await (await request('/admin/today',200,cookie)).text())
+  const sections=new Set(desk('#rail nav a').map((_,el)=>desk(el).attr('href')).get())
+  ensure(sections.size===15&&sections.has('/admin/articles')&&sections.has('/admin/notes'),'Проверьте разделы панели.')
+  await request('/admin/notes',303)
+  const rows=load(await (await request('/admin/notes',200,cookie)).text())
+  ensure(rows('#all-notes[open] .note-item').length===10&&rows('.note-item[data-rite=forty]').length===2&&
+   rows('.note-item[data-state=done]').length===1&&rows('.note-item[data-state=waiting]').length===7&&
+   rows('.note-item[data-rite=forty] summary').text().includes('осталось 37'),'Проверьте учебные записки.')
+  for(const path of sections){
+   if(!['/admin/articles','/admin/today','/admin/notes'].includes(path))await request(path,200,cookie)
+  }
+  await request('/admin/worship.js',200,cookie)
+ }
  await request('/admin/exit',303,cookie,{csrf})
  await request(list,303,cookie)
 }

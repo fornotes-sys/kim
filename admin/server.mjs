@@ -18,6 +18,7 @@ import {articles} from './articles.mjs'
 import {draftBatches,packetLimit,privateProposals} from './article-proposals.mjs'
 import multer from 'multer'
 import {worship,today} from './worship.mjs'
+import {seedPreviewNotes} from './preview-notes.mjs'
 import {mailSettings} from './mail-settings.mjs'
 import {setup} from './mail.mjs'
 import {team} from './team.mjs'
@@ -37,8 +38,13 @@ import {docs,seed,names,states,renderDocument} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
 const renderMode=env.KIM_RENDER_MODE
-const viewingOnly=renderMode==='review'
-if(renderMode&&(!['review','persistent'].includes(renderMode)||!env.KIM_ORIGIN?.startsWith('https://')))throw Error('Проверьте режим редакции и адрес HTTPS.')
+const fullPreview=renderMode==='preview'
+// Only the bootstrap can create a preview, after preparing a fresh temporary database.
+if(fullPreview&&!new URL(import.meta.url).searchParams.has('preview'))throw Error('Для просмотра запустите render-editorial.mjs.')
+const viewingOnly=renderMode==='review'||fullPreview
+const previewDay=fullPreview?today():null
+const previewSections=['articles','notes','questions','events','build','merch','contacts','visibility','routes','users','bank','metrics','backups','log']
+if(renderMode&&(!['review','preview','persistent'].includes(renderMode)||!env.KIM_ORIGIN?.startsWith('https://')))throw Error('Проверьте режим редакции и адрес HTTPS.')
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
 const key=Buffer.from(env.KIM_KEY||'','hex')
 if(!/^[a-f0-9]{64}$/i.test(env.KIM_KEY||'')||!env.KIM_PASSWORD||env.KIM_PASSWORD.length<16||env.KIM_PASSWORD.length>256)throw Error('Нужны KIM_KEY и KIM_PASSWORD')
@@ -68,18 +74,26 @@ const app=express(),sessions=new Map()
 app.disable('x-powered-by')
 // One local reverse proxy must overwrite X-Forwarded-For with the socket peer.
 if(env.KIM_TRUST_LOCAL_PROXY==='1')app.set('trust proxy',(address,hop)=>hop===0&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address))
-const maintenance=env.KIM_MAINTENANCE==='1'
+const maintenance=fullPreview||env.KIM_MAINTENANCE==='1'
 const policy=indexing({origin,get,maintenance})
 if(renderMode){
  if(policy.configured())throw Error('На временном сервере индексация должна быть выключена.')
  app.locals.viewingOnly=viewingOnly
+ app.locals.fullPreview=fullPreview
  const resources=new Set(['/admin/panel.css','/admin/studio.css','/admin/studio.js','/admin/article-form.js','/assets/img/emblem-small.webp','/assets/fonts/OldStandard-Regular.woff2'])
+ if(fullPreview){
+  for(const path of ['today','notes/worship','home.css','worship.js','photos.css','photos.js',...previewSections])resources.add('/admin/'+path)
+ }
  app.use((req,res,next)=>{
   res.set({'X-Robots-Tag':'noindex, nofollow','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
   const read=['GET','HEAD'].includes(req.method)
   if(req.path==='/healthz'&&read)return res.status(app.locals.editorialReady?200:503).type('text').send(app.locals.editorialReady?'ok':'starting')
   if(!viewingOnly)return next()
-  if(read&&['/','/admin','/admin/'].includes(req.path))return res.redirect(303,'/admin/articles')
+  if(read&&['/','/admin','/admin/'].includes(req.path))return res.redirect(303,fullPreview?'/admin/today':'/admin/articles')
+  if(fullPreview){
+   if(read&&/^\/assets\/img\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/i.test(req.path))return next()
+   if(req.method==='POST'&&['/admin/today','/admin/notes/worship'].includes(req.path))return next()
+  }
   if(read&&(resources.has(req.path)||['/admin/articles','/admin/login','/robots.txt'].includes(req.path)))return next()
   if(req.method==='POST'&&['/admin/login','/admin/exit'].includes(req.path))return next()
   return res.sendStatus(read?404:403)
@@ -113,8 +127,10 @@ admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worshi
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
 const mailRouter=express.Router()
-const connections=mailSettings({env,get,save,encrypt,decrypt,admin:mailRouter,sessions})
-const mail=setup({connections,record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+const mailEnv=fullPreview?{KIM_PASSWORD:env.KIM_PASSWORD}:env
+const connections=mailSettings({env:mailEnv,get,save,encrypt,decrypt,admin:mailRouter,sessions})
+const mail=setup({connections,record:k=>staff.record(k),env:mailEnv,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
+if(fullPreview)transaction(()=>seedPreviewNotes({db,encrypt,day:previewDay}))
 const staff=team({app,admin,db,file:join(home,'subscriptions.sqlite'),mail,check,encrypt,decrypt,token,origin,hash,get,save})
 const local=localBackups({db,copies,key,record:staff.record})
 let lastCPU=process.cpuUsage(),lastTime=performance.now(),lastNotice=0
@@ -128,23 +144,25 @@ setInterval(()=>{
   staff.record('overload','Сервер · '+Math.round(pct)+' % одного ядра за 5 минут')
  }
 },300000).unref()
-admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',recovery:mail.recovery,error:false}))
+admin.get('/login',(req,res)=>res.render('login',{question:req.query.question,articles:req.query.section==='articles',notes:fullPreview&&req.query.section==='notes',recovery:mail.recovery,error:false}))
 admin.post('/login',rateLimit({windowMs:900000,limit:10,skipSuccessfulRequests:true,message:'Слишком много попыток. Повторите через 15 минут.'}),(req,res)=>{
  let user=staff.login(req.body?.email??'',req.body?.password)
- if(viewingOnly&&user)user=user.primary?{role:'staff',email:'Просмотр',permissions:['articles'],review:true}:null
- if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',recovery:mail.recovery,error:true})
+ if(viewingOnly&&user)user=user.primary?{role:'staff',email:'Просмотр',permissions:fullPreview?[...previewSections,'worship']:['articles'],review:true}:null
+ if(!user)return res.status(401).render('login',{question:req.body?.question,articles:req.body?.section==='articles',notes:fullPreview&&req.body?.section==='notes',recovery:mail.recovery,error:true})
  for(const [sid,s] of sessions)if(s.until<=Date.now()||sid===req.sid)sessions.delete(sid)
  const id=token(),life=8*3600000
  staff.record('access',user.email)
  sessions.set(id,{...user,until:Date.now()+life,csrf:token()})
  const allowed=staff.allowed(user)
  let target=staff.home(user)
+ if(fullPreview&&req.body?.section==='notes'&&allowed.notes)target='/admin/notes'
  if(req.body?.section==='articles'&&allowed.articles)target='/admin/articles'
  if(/^[1-9]\d{0,14}$/.test(req.body?.question)&&allowed.questions)target='/admin/questions?open='+req.body.question+'#q-'+req.body.question
  res.cookie(cookie,id,{...opts,maxAge:life}).redirect(303,target)
 })
 admin.use((req,res,next)=>{
  if(req.user&&(viewingOnly?req.user.review===true:staff.current(req.user)))return next()
+ if(fullPreview&&['/notes','/notes/worship'].includes(req.path)&&req.method==='GET')return res.redirect(303,'/admin/login?section=notes')
  if(req.path==='/articles'&&req.method==='GET')return res.redirect(303,'/admin/login?section=articles')
  if(req.path==='/questions'&&/^[1-9]\d{0,14}$/.test(req.query.open))return res.redirect(303,'/admin/login?question='+req.query.open)
  res.redirect(303,'/admin/login')
@@ -198,7 +216,7 @@ admin.get('/today',dashboard)
 admin.post('/today',(req,res)=>req.body?.csrf===req.user.csrf?dashboard(req,res):res.sendStatus(403))
 function dashboard(req,res){
  const input=req.method==='POST'?req.body:{day:req.query.day,filter:req.query.filter,page:req.query.page}
- const ctx=shell(req.user),day=input.day??today()
+ const ctx=shell(req.user),day=input.day??previewDay??today()
  const service=ctx.printAllowed?services.view(day):null
  const pending=service?.groups.filter(g=>!g.done)||[]
  const counts=['health','repose'].map(kind=>pending.filter(g=>g.kind===kind).reduce((n,g)=>n+g.names.length,0))
@@ -364,7 +382,7 @@ function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  const bank=get('bank')
  const search=section==='visibility'?stats.view(req.query):null
  const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
-  services.view(req.query.day??today(),req.query.from,req.query.to):null
+  services.view(req.query.day??previewDay??today(),req.query.from,req.query.to):null
  const snapshotInfo=section==='backups'?local.view(req.query.verify):{}
  res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?{...editorial.view(req.query,req.user.email),uploadDrafts:draftBatches.filter(canImportDrafts).map(b=>b.name)}:null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
