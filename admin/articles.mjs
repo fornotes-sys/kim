@@ -1,6 +1,6 @@
 import {articleTasks} from './article-tasks.mjs'
 import {articleQueue} from './article-queue.mjs'
-import {proposals,isBatch149} from './article-proposals.mjs'
+import {proposals,draftBatches} from './article-proposals.mjs'
 import {sourceReview} from './source-review.mjs'
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
@@ -84,13 +84,14 @@ export function articles(db,check){
   db.prepare('INSERT INTO article_versions VALUES(?,?,?,?,?,?,?)').run(doc.id,rev,stage,actor,Date.now(),JSON.stringify(doc),comment)
  }
  // Called within the same transaction as the import receipt.
- function importBatch149({items,notes},actor='Редакционный план'){
-  check(items.length===36&&new Set(items.map(a=>a.id)).size===36&&items.every(a=>isBatch149(a.id)&&notes.has(a.id)))
+ function importBatch({batch,items,notes},actor='Редакционный план'){
+  check(draftBatches.includes(batch)&&items.length===batch.count&&new Set(items.map(a=>a.id)).size===batch.count&&
+   items.every(a=>/^\d{3}$/.test(a.id)&&+a.id>=batch.start&&+a.id<=batch.end&&notes.has(a.id)))
   const known=new Set(db.prepare('SELECT DISTINCT id FROM article_versions').all().map(row=>row.id))
   const pending=items.filter(a=>!known.has(a.id))
   const insert=db.prepare('INSERT INTO article_briefs(id,doc) VALUES(?,?)')
   for(const doc of pending){
-   add(doc,1,'draft',actor,'Подборка 125–160')
+   add(doc,1,'draft',actor,'Подборка '+batch.label)
    insert.run(doc.id,JSON.stringify(notes.get(doc.id)))
   }
   return pending.length
@@ -247,5 +248,5 @@ export function articles(db,check){
   }
   return doc.id
  }
- return {importBatch149,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
+ return {importBatch,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

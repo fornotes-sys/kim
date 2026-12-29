@@ -2,11 +2,11 @@
 export function articleQueue(items,query,actor,day,topicsFor){
  const {q='',status='',topic='',sort='draft',filter=''}=query
  const labels={draft:'Новые черновики сверху',topic:'По тематике',title:'По названию',edited:'Недавно дополнены',plan:'Ближайшая публикация',published:'Недавно опубликованы',update:'Срок дополнения'}
- const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124',batch149:'Статьи 125–160'}
+ const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124',batch149:'Статьи 125–160',batch150:'Статьи 161–200'}
  const normal=s=>s.toLowerCase().replaceAll('ё','е')
  const needle=normal(q.trim())
  const themes=new Map()
- const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0,batch149:0}
+ const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0,batch149:0,batch150:0}
  const rows=[]
  for(const item of items){
   const groups=topicsFor(item.id)
@@ -19,7 +19,7 @@ export function articleQueue(items,query,actor,day,topicsFor){
   const update=item.updateBy||item.reviewDate||''
   const publishLate=!!(active&&planned&&planned<Date.now()),updateLate=!!(active&&update&&update<day)
   const late=publishLate||updateLate
-  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124,batch149:+item.id>=125&&+item.id<=160}
+  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124,batch149:+item.id>=125&&+item.id<=160,batch150:+item.id>=161&&+item.id<=200}
   for(const key of Object.keys(flags))if(flags[key])counts[key]++
   if((status&&status!==item.stage)||(topic&&!categories.some(t=>t.key===topic))||(filter&&!flags[filter]))continue
   if(needle&&!normal([item.id,item.title,item.seo,item.query,item.answer,item.body,...readers.map(r=>r.actor)].join(' ')).includes(needle))continue
