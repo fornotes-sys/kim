@@ -1,0 +1,19 @@
+// Compile the actual server views without shipping the server, its database or draft texts.
+import fs from 'node:fs'
+import ejs from 'ejs'
+import {fileURLToPath} from 'node:url'
+process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const read=f=>fs.readFileSync(f,'utf8')
+const write=(name,body)=>fs.writeFileSync('../docs/admin/'+name,body)
+const views=new Map()
+function compile(name){
+ if(views.has(name))return
+ let source=read(name+'.ejs').replace(/<script[^>]*><\/script>/g,'')
+ if(name==='panel')source=source.replace('photo=i=>','photo=i=>i.image.startsWith("data:image/")?i.image:')
+ if(name==='rail')source=source.replace('Выйти','Сбросить демо')
+ views.set(name,ejs.compile(source,{client:true,compileDebug:false}).toString())
+ for(const match of source.matchAll(/include\(['"]([\w-]+)['"]/g))compile(match[1])
+}
+for(const name of ['panel','today','series','worship'])compile(name)
+write('views.js','const sample='+read('demo-sample.json')+'\nconst templates={'+Array.from(views,([key,value])=>JSON.stringify(key)+':'+value).join(',\n')+'}\n')
+for(const name of ['panel','home','studio','series'])write(name+'.css',read(name+'.css').replaceAll('/assets/','../assets/'))
