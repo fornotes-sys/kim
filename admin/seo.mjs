@@ -74,7 +74,7 @@ export function sitePolicy(app,{policy,origin,maintenance}){
  })
 }
 
-export function maps(origin,live,files){
+export function maps(origin,live,files,publishedAnswers=[]){
  const staticPaths=new Set(files.filter(f=>/^[a-z]+\.html$/.test(f)).map(f=>f==='index.html'?'/':'/'+f))
  const parts=new Map()
  const add=(name,rows)=>{
@@ -85,7 +85,9 @@ export function maps(origin,live,files){
  const pages=new Map([...staticPaths].map(path=>[path,0]))
  const sections=new Map([['/materials/',0]])
  if(prayerRows(list).length)sections.set('/molitvy/',0)
- for(const t of topics)if(list.some(a=>t.ids.includes(+a.id)))sections.set('/materials/topic/'+t.key+'/',0)
+ for(const t of topics){
+  if(list.some(a=>t.ids.includes(+a.id))||publishedAnswers.some(a=>a.category===t.key))sections.set('/materials/topic/'+t.key+'/',0)
+ }
  const articles=new Map()
  for(const a of list){
   const path=publicPath(a).split('#')[0]
@@ -100,10 +102,10 @@ export function maps(origin,live,files){
  parts.set('/sitemap.xml',index)
  return parts
 }
-export function registerMaps(app,origin,editorial,enabled){
+export function registerMaps(app,origin,editorial,enabled,answers=()=>[]){
  const files=readdirSync(new URL('../docs/',import.meta.url))
  app.get(/^\/sitemap(?:-[a-z]+)?\.xml$/,(req,res)=>{
-  const xml=enabled(res)&&maps(origin,editorial.live(),files).get(req.path)
+  const xml=enabled(res)&&maps(origin,editorial.live(),files,answers()).get(req.path)
   res.set('Cache-Control','no-store')
   if(!xml)return res.status(404).type('text').send('Not Found')
   res.removeHeader('X-Robots-Tag')

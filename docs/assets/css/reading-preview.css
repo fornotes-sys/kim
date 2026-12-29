@@ -10,5 +10,10 @@
 .rg-season{margin:24px 0;padding-top:16px;border-top:1px solid #aa874958}
 .rg-season h3{font-size:clamp(23px,3vw,30px);line-height:1.2}
 .rg-season a{display:block;padding:10px 0}
+.rg-archive{margin-top:24px}
+.rg-archive summary{cursor:pointer}
+.rg-archive h3{margin:18px 0 6px;font-size:22px}
+.rg-archive h3::first-letter{text-transform:uppercase}
+.rg-archive a{display:inline-grid;place-items:center;min-width:44px;min-height:44px}
 #kc-jump{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:20px auto}
 #kc-jump input{font:inherit;border:1px solid #aa874980;background:#fff8;border-radius:20px;max-width:100%;padding:8px 14px}

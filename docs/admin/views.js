@@ -3114,7 +3114,11 @@ function encode_char(c) {
     ; __append( include("monthly") )
     ; __append("\n")
     ; __append( include("formats") )
-    ; __append("\n<p>Показы и клики поступают из Яндекс Вебмастера, Google Search Console и таблиц. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>\n<form class=\"filter\">\n<label>Дней<select name=\"period\">")
+    ; __append("\n<p>Показы и клики поступают из Яндекс Вебмастера, Google Search Console и таблиц. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>\n<form class=\"filter\">\n")
+    ;  if(showWeb){
+    ; __append("<input type=\"hidden\" name=\"web\" value=\"1\">")
+    ;  }
+    ; __append("\n<label>Дней<select name=\"period\">")
     ;  for(const n of ['7','28','90']){ 
     ; __append("<option ")
     ; __append(escapeFn(n===period?'selected':''))
@@ -3201,7 +3205,12 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ;  if(preview){ 
     ; __append("<p>Проверено строк — ")
     ; __append(escapeFn(preview.length))
-    ; __append(". Данные ещё не записаны.</p><button name=\"op\" value=\"import\">Подтвердить замену</button> <a href=\"/admin/visibility\">Отменить</a>\n")
+    ; __append(". Данные ещё не записаны.</p><button name=\"op\" value=\"import\">Подтвердить замену</button> <a href=\"/admin/visibility?period=")
+    ; __append(escapeFn(period))
+    ; __append("&amp;end=")
+    ; __append(escapeFn(end))
+    ; __append(escapeFn(showWeb?'&web=1#web':''))
+    ; __append("\">Отменить</a>\n")
     ;  }else{ 
     ; __append("<button name=\"op\" value=\"preview\">Проверить строки</button>")
     ;  } 

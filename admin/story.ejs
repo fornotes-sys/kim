@@ -1,7 +1,8 @@
 <article class="km-story" id="material-<%=a.id%>">
-<div class="km-kicker">Кирилл и Мефодий · Пулковские высоты</div>
+<div class="km-kicker">Свв. равноапп. Кирилл и Мефодий · Пулковские высоты</div>
 <% if(primary){ %><h1><%=a.title%></h1><% }else{ %><h2><%=a.title%></h2><% } %>
-<% if(typeof preview!=="undefined"&&preview){ %><p class="km-by">Редакционный просмотр · <%=a.rev?"Версия "+a.rev:"Исходный текст"%></p><% }else{ %><div class="km-by"><%=a.author%> · Проверка — <%=a.reviewer%>, <%=date(a.checked)%> · Опубликовано <%=date(a.due)%></div>
+<% if(typeof preview!=="undefined"&&preview){ %><p class="km-by">Редакционный просмотр · <%=a.rev?"Версия "+a.rev:"Исходный текст"%></p><% }else{ const published=a.firstPublished??a.due %>
+<div class="km-by"><%=a.author%><% if(creditText){ %> · <%=creditText%><% } %> · Опубликовано <time datetime="<%=new Date(published).toISOString()%>"><%=date(published)%></time><% if(published<a.due){ %> · Обновлено <time datetime="<%=new Date(a.due).toISOString()%>"><%=date(a.due)%></time><% } %></div>
 <nav class="km-tools" aria-label="Навигация по материалам">
 <a href="/materials/">Все материалы и поиск</a>
 <% for(const group of groups){ %><a href="/materials/topic/<%=group.key%>/"><%=group.title%></a><% } %>

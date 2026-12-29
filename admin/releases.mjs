@@ -4,12 +4,17 @@ export function releases(db,check){
  token TEXT PRIMARY KEY,id TEXT,rev INTEGER,due INTEGER,actor TEXT,withdrawn INTEGER,
  FOREIGN KEY(id,rev) REFERENCES article_versions(id,rev));
  CREATE INDEX IF NOT EXISTS due_articles ON article_releases(id,withdrawn,due)`)
- const rows=(now=Date.now())=>db.prepare(`WITH ranked AS (
+ // A release withdrawn after going live is still part of the publication history.
+ const rows=(now=Date.now())=>db.prepare(`WITH history AS (
+ SELECT id,min(due) AS firstPublished FROM article_releases
+ WHERE due<=? AND (withdrawn IS NULL OR withdrawn>=due) GROUP BY id
+ ), ranked AS (
  SELECT *,row_number() OVER(PARTITION BY id,due>? ORDER BY due DESC,rowid DESC) AS position
  FROM article_releases WHERE withdrawn IS NULL)
- SELECT r.token,r.due,r.rev,v.doc FROM ranked r
+ SELECT r.token,r.due,r.rev,v.doc,h.firstPublished FROM ranked r
+ LEFT JOIN history h ON h.id=r.id
  JOIN article_versions v ON v.id=r.id AND v.rev=r.rev
- WHERE r.position=1 AND v.stage='approved' ORDER BY r.due DESC`).all(now).map(r=>({...JSON.parse(r.doc),token:r.token,due:r.due,rev:r.rev}))
+ WHERE r.position=1 AND v.stage='approved' ORDER BY r.due DESC`).all(now,now).map(r=>({...JSON.parse(r.doc),token:r.token,due:r.due,firstPublished:r.firstPublished,rev:r.rev}))
  function live(now=Date.now()){
   const byId=new Map()
   for(const a of rows(now))if(a.due<=now&&!byId.has(a.id))byId.set(a.id,a)
