@@ -31,6 +31,13 @@ test('Панель, публикация и проверка копии',async t
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const first=load(await read('/admin/today'))
+ assert.equal(first('.mail .row').length,1)
+ assert.equal(first('.print button:disabled').length,1)
+ assert.equal(first('.status').length,3)
+ assert.equal((await post('today',{csrf:'wrong',term:'Проверка'})).status,403)
+ assert.equal(load(await (await post('today',{term:'проверка'})).text())('.mail .row').length,1)
+ assert.equal(load(await (await post('today',{term:'нет такого вопроса'})).text())('.mail .row').length,0)
  const schedule={op:'add',day:'2098-01-01',time:'10:30'}
  assert.equal((await post('visit/schedule',schedule)).status,400)
  assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,303)
@@ -246,6 +253,9 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('notes/worship',{...assign,csrf:'wrong'})).status,403)
  assert.equal((await post('notes/worship',assign)).status,303)
  assert.equal((await post('notes/worship',assign)).status,400)
+ const homeSheet=load(await read('/admin/today?day='+day))
+ assert.equal(homeSheet('.stats b').first().text(),'1')
+ assert.equal(homeSheet('.action').attr('href'),pathW+'?day='+day+'#lists')
  const sheet=load(await read(pathW))
  assert.equal(sheet('.roll').text(),'Марии')
  assert.equal(sheet('.sheet').length,1)
@@ -253,6 +263,7 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('notes/worship',done)).status,303)
  assert.equal((await post('notes/worship',done)).status,400)
  assert.match(await read(pathW),/Осталось 39/)
+ assert.equal(load(await read('/admin/today?day='+day))('.print .action').length,0)
  assert.match(await read('/admin/notes'),/Поминовение подтверждено вручную/)
  assert.match(inbox,/Сбой &lt;script&gt;/)
  await post('forgot',{})
@@ -399,6 +410,8 @@ test('Панель, публикация и проверка копии',async t
  cookie=observer
  assert.equal((await call('/admin/log')).status,303)
  assert.equal(await loginStaff(),'/admin/merch')
+ const restricted=load(await read('/admin/today'))
+ assert.equal(restricted('.mail,.print,.status,[href="/admin/mailbox"],[href="/admin/notes/worship"]').length,0)
  const page=await read('/admin/merch')
  csrf=load(page)('[name=csrf]').val()
  const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',answer:'О здравии',seo:'Проверенный ответ',author:'Редактор',body:'Текст <script>тест</script>'}

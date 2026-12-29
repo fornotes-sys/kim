@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Подготовка к богослужению · КиМ</title><link rel="stylesheet" href="/admin/panel.css"><script defer src="/admin/worship.js"></script></head>
-<body class="worship"><main>
+<title>Подготовка к богослужению · КиМ</title><link rel="stylesheet" href="/admin/panel.css"><script defer src="/admin/worship.js?v=62"></script><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="worship studio"><%- include("rail") %><main>
 <% const date=d=>d.split('-').reverse().join('.') %>
 <a href="/admin/notes">← Все записки</a>
 <h1>Подготовка к богослужению</h1>
@@ -11,7 +11,7 @@
 <label>по<input name="to" type="date" value="<%=to%>"></label>
 <button>Показать</button></form>
 <p id="dateHint" hidden role="status">Нажмите «Показать», чтобы открыть списки на новую дату.</p><p>Период ограничивает только входящие. Сорокоусты включаются в каждую выбранную литургию с даты начала до 40 подтверждений. Одна литургия в день, по Москве.</p>
-<details class="box" <%=groups.length?'':'open'%>><summary>Новые записки · <%=inbox.length%></summary>
+<details id="choose" class="box" <%=groups.length?'':'open'%>><summary>Новые записки · <%=inbox.length%></summary>
 <% if(inbox.length){ %>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>">
 <p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>
@@ -22,7 +22,8 @@
 <div class="tools"><label>Вид требы<select name="rite"><% for(const [k,v] of Object.entries(rites)){ %><option value="<%=k%>"><%=v%></option><% } %></select></label>
 <button name="op" value="assign">Добавить на <%=date(day)%></button></div></form>
 <% }else{ %><p>Нет новых записок за выбранное время. Свободные просьбы остаются во входящих прихода.</p><% } %></details>
-<h2>Списки на <%=date(day)%></h2>
+<h2 id="lists">Списки на <%=date(day)%></h2>
+<% if(!groups.length){ %><button disabled>Печать / PDF</button> Добавьте записки на эту дату или выберите другой день.<% } %>
 <% if(groups.length){ %>
 <div class="tools"><label>Бумага<select id="paper"><option>A4</option><option>A5</option></select></label>
 <label>Размер имён<select id="size"><% for(const x of [16,20,24,28]){ %><option <%=x===20?'selected':''%>><%=x%></option><% } %></select></label>

@@ -11,7 +11,7 @@ const plan=read('releases.tsv').trim().split(/\r?\n/).slice(1).map(line=>{
  return {id,date:date.split('.').reverse().join('-'),series,title,format,brief,reading,link,condition,reviewers,minutes:+minutes}
 })
 const root='/articles/series'
-export function series({app,admin,staff,db,mail,origin,maintenance}){
+export function series({shell,app,admin,staff,db,mail,origin,maintenance}){
  db.exec(`CREATE TABLE IF NOT EXISTS series_work(
  id TEXT PRIMARY KEY,date TEXT,body TEXT,checked INTEGER DEFAULT 0,
  reviewer TEXT DEFAULT '',audio TEXT DEFAULT '',image INTEGER DEFAULT 0,rev INTEGER DEFAULT 0)`)
@@ -72,7 +72,7 @@ export function series({app,admin,staff,db,mail,origin,maintenance}){
   const card=rows.find(p=>p.id===req.query.id)
   if(req.query.id&&!card)return res.sendStatus(404)
   const feedback=db.prepare('SELECT kind,answer,sum(n) n90,sum(CASE WHEN day>=? THEN n ELSE 0 END) n28 FROM format_feedback WHERE day BETWEEN ? AND ? GROUP BY kind,answer').all(step(moscow(),-27),step(moscow(),-89),moscow())
-  res.render('series',{feedback,published,rows,card,styles,can,csrf:req.user.csrf,q:req.query})
+  res.render('series',{...shell(req.user),section:'articles',feedback,published,rows,card,styles,can,csrf:req.user.csrf,q:req.query})
  })
  admin.post(root,(req,res)=>{
   const {can}=staff.view('articles',req.user),b=req.body||{}
