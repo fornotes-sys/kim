@@ -207,7 +207,7 @@ admin.post('/notes/worship',(req,res)=>{
  req.user.notice=message
  const query=new URLSearchParams({day:req.body.day})
  for(const key of ['from','to'])if(req.body[key])query.set(key,req.body[key])
- res.redirect(303,'/admin/notes?'+query+'#lists')
+ res.redirect(303,'/admin/notes?'+query+(req.body.returnTo==='register'?'#all-notes':'#lists'))
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)

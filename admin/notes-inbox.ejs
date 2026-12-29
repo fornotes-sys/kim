@@ -1,9 +1,77 @@
-<details id="all-notes" class="box" <%=service?'':'open'%>><summary>Все записки и просьбы · <%=notes.length%></summary>
-<p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
-<% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
-<% for(const n of notes){ %>
-<article class="box note-item"><details><summary><%=n.title%> · <%=new Date(n.created).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'%> · № <%=n.id.slice(0,8)%></summary><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
-<h2><%=n.title%></h2><p>Принята сайтом<% if(n.state==='sent'){ %> · Передана в приход по почте<% } %><% if(n.confirmed){ %> · Поминовение подтверждено вручную, чтений — <%=n.confirmed%><% } %></p><p><%=n.body%></p>
-<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></details></article>
+<%
+const moscow=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
+const shortDate=d=>d.slice(2).split('-').reverse().join('.')
+const appointments=new Map(),onDay=new Map()
+if(service){
+ for(const item of service.assigned)appointments.set(item.id,item)
+ for(const group of service.groups)for(const item of group.items)onDay.set(item.id,group)
+}
+const rows=notes.map(n=>{
+ const item=appointments.get(n.id),group=onDay.get(n.id),request=n.kind==='request'
+ const state=request?'request':!service?(n.confirmed?'done':'unknown'):!item?'new':group?(group.done?'done':'waiting'):item.closed?'closed':'other'
+ return {n,item,group,request,state}
+})
+const states={request:'Свободная просьба',new:'Не назначено',waiting:'Ожидает',done:'Помянуто',closed:'Завершено',other:'Другая дата',unknown:'Нет отметки'}
+const mailState={sent:'Отправлено',pending:'В очереди',failed:'Ошибка'}
+%>
+<details id="all-notes" class="box" open>
+<summary>Все записки и просьбы · <%=rows.length%></summary>
+<% if(!ready){ %><p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p><% } %>
+<% if(!rows.length){ %><p>Записок пока нет.</p><% }else{ %>
+<% if(service){ %>
+<div class="nd-filters" role="group" aria-label="Показать записки" hidden>
+<% for(const [key,label] of [['all','Все'],['new','Без назначения'],['waiting','К поминовению'],['done','Помянуто'],['forty','Сорокоусты']]){
+ const count=rows.filter(r=>key==='all'||r.state===key||key==='forty'&&r.item?.rite==='forty').length %>
+<button type="button" data-filter="<%=key%>" aria-pressed="<%=key==='all'%>" <%=count?'':'disabled'%>><%=label%> <b><%=count%></b></button>
 <% } %>
+</div>
+<p class="nd-help">Печать и поминовение на <%=service.day.split('-').reverse().join('.')%>. Нажмите на строку, чтобы открыть записку.</p>
+<% } %>
+<div class="nd-register <%=service?'':'nd-view'%>" <% if(service){ %>id="assigned"<% } %>>
+<div class="nd-line nd-head" aria-hidden="true"><span>Принята</span><span>Записка</span><span>Имена</span>
+<% if(service){ %><span>Треба</span><span>Служба</span><span>Печать</span><% } %>
+<span>Поминовение</span><span>Почта</span></div>
+<% for(const {n,item,group,state,request} of rows){
+ const stamp=moscow.format(new Date(n.created)).replace(',','')
+ const names=request?[]:n.body.split('\n')
+ const forty=item?.rite==='forty'
+ const printState=!group?'—':item.printed?'Отмечена':'Нет отметки'
+%>
+<article class="note-item" data-state="<%=state%>" data-rite="<%=item?.rite||''%>">
+<details>
+<summary class="nd-line">
+<time class="nd-received" datetime="<%=new Date(n.created).toISOString()%>"><span class="nd-sr">Принята </span><%=stamp%></time>
+<strong class="nd-kind"><%=n.title%></strong>
+<span class="nd-names"><% if(request){ %>Открыть просьбу<% }else{ %><span><%=names.join(', ')%></span><b aria-label="Всего имён"><%=names.length%></b><% } %></span>
+<% if(service){ %>
+<span class="nd-rite"><%=item?service.rites[item.rite]:'—'%></span>
+<span class="nd-start"><% if(item){ %><% if(forty){ %>с <% } %><%=shortDate(item.start)%><% }else{ %>—<% } %></span>
+<span class="nd-paper"><span class="nd-label">Печать · </span><%=printState%></span>
+<% } %>
+<span class="nd-status"><span class="nd-label nd-caption">Поминовение</span><span class="nd-badge"><%=states[state]%></span><% if(forty){ %><b><%=item.total%> из 40</b><span class="nd-left"><span>осталось</span> <%=40-item.total%></span><% }else if(!service&&n.confirmed){ %> · <%=n.confirmed%><% } %></span>
+<span class="nd-mail <%=n.state%>"><span class="nd-label">Почта · </span><%=mailState[n.state]%></span>
+</summary>
+<div class="nd-card">
+<small>№ <%=n.id.slice(0,8)%> · Принята сайтом <%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск · <%=n.state==='sent'?'Принято почтовым сервером':n.state==='failed'?'Ошибка отправки':mailState[n.state]%></small>
+<p><strong><%=n.title%></strong> · <%=request?n.body:names.join(', ')%></p>
+<% if(n.confirmed){ %><p>Поминовение подтверждено вручную, чтений — <%=n.confirmed%>.</p><% } %>
+<% if(item){ %>
+<p><%=service.rites[item.rite]%> · <a href="?day=<%=item.start%><%=period%>"><%=item.start.split('-').reverse().join('.')%></a><% if(forty){ %> · <%=item.total%> из 40 · <%=item.closed?'Завершено':'Осталось '+(40-item.total)%><% } %></p>
+<% if(item.history){ %><p>Даты поминовений <% for(const d of item.history.split(',').sort()){ %><a href="?day=<%=d%><%=period%>"><%=d.split('-').reverse().join('.')%></a> <% } %></p><% } %>
+<% if(group&&(group.done||service.day<=service.now)){ %>
+<form method="post" action="/admin/notes/worship"><%- include('worship-fields') %>
+<input type="hidden" name="key" value="<%=group.key%>"><input type="hidden" name="scope" value="selected">
+<input type="hidden" name="selected" value="<%=n.id%>"><input type="hidden" name="returnTo" value="register">
+<button name="op" value="<%=group.done?'undo':'done'%>"><%=group.done?'Отменить поминовение':'Подтвердить поминовение'%> · <%=shortDate(service.day)%></button>
+</form>
+<% } %>
+<% if(!item.total&&!item.hasPrint){ %><form method="post" action="/admin/notes/worship"><%- include('worship-fields') %><input type="hidden" name="id" value="<%=n.id%>"><input type="hidden" name="returnTo" value="register"><button name="op" value="remove">Вернуть во входящие</button></form><% } %>
+<% }else if(request){ %><p>Свободная просьба не включается в списки к службе.</p>
+<% }else if(service){ %><a href="#choose">Добавить к службе</a><% } %>
+<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %>
+</div></details></article>
+<% } %>
+</div>
+<% } %>
+<% if(ready){ %><p class="nd-help">Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.</p><% } %>
 </details>

@@ -113,8 +113,8 @@ body.studio{display:block}
  .notes-desk .sheet .tools{margin:12px 0 4px}
 }
 @media screen and (max-width:740px){
- .studio .notes-desk .nd-day,.studio .notes-desk .nd-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .studio .notes-desk .tools.nd-day>:first-child,.notes-desk .nd-day button,.notes-desk .nd-day p,.notes-desk .nd-print>:first-child,.notes-desk #print{grid-column:1/-1;width:100%}
+ .studio .notes-desk .nd-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .notes-desk .nd-print>:first-child,.notes-desk #print{grid-column:1/-1;width:100%}
  .studio .notes-desk>details.box,.studio .notes-desk #lists,.studio .notes-desk .sheet,.studio .notes-desk .nd-day{padding-inline:13px}
  .studio .notes-desk .tools label{min-width:0}
  .studio .notes-desk .tools :is(select,input[type=date]){font-size:16px;padding:6px}
@@ -237,4 +237,105 @@ body.studio{display:block}
  .ar-status summary{padding:7px 0}
  .ar-list .story.ar-row{gap:8px 12px;padding:12px 14px}
  .ar-row .ar-title strong{font-size:16px}
+}
+/* One row per submission. Only the service sheets belong in the print layout. */
+@media screen{
+ .nd-shortcuts,.nd-filters:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+ .nd-shortcuts{justify-content:space-between;margin:10px 0;font-weight:600}
+ .nd-shortcuts a,.nd-heading a{padding:5px 0}
+ .studio:not(.today) main .nd-filters button{background:#eef3f0;color:#25564d;border-radius:6px;min-height:32px;width:auto;font:500 13px Arial;padding:6px 10px}
+ .studio:not(.today) main .nd-filters button[aria-pressed=true]{background:#16554e;color:white}
+ .studio:not(.today) main .nd-filters button:hover:enabled{box-shadow:inset 0 0 0 1px #16554e}
+ .nd-filters b{margin-left:4px}
+ .studio .notes-desk .nd-help{max-width:none;font-size:13px;color:#516562;margin:10px 0 6px}
+ .nd-register{container-type:inline-size}
+ .studio:not(.today) .notes-desk .line h1{margin:4px 0}
+ .studio .notes-desk .tools.nd-day{padding-block:10px;margin-bottom:4px}
+ .studio .notes-desk .tools.nd-day label{white-space:nowrap;display:flex;align-items:center;gap:8px}
+ .studio .notes-desk .tools.nd-day input[type=date]{margin:0;max-width:100%;width:150px}
+ .nd-period{margin-left:auto;align-self:center;color:#16554e}
+ .nd-period>div{display:flex;gap:10px;margin-top:8px}
+ .nd-period>summary{cursor:pointer}
+ .nd-period:not([open])>div{display:none}
+ .nd-received,.nd-start{white-space:nowrap}
+ .nd-register .note-item,.nd-register .note-item:has(details[open]){margin:0;padding:0;border-top:1px solid #e1e8e4}
+ .nd-register .nd-line{display:grid;grid-template-columns:12px 97px 122px minmax(0,1fr) 78px 67px 78px 204px 79px;align-items:center;gap:8px;font:13px/1.35 Arial;font-variant-numeric:tabular-nums}
+ .nd-view .nd-line{grid-template-columns:12px 97px 122px minmax(0,1fr) 164px 79px}
+ .nd-register .nd-head{background:#eff4f1;color:#46605b;font-size:12px;font-weight:600;border-radius:5px 5px 0 0;padding:8px 0}
+ .nd-head::before{content:''}
+ .nd-register .note-item summary{min-height:42px;padding:7px 0;list-style:none}
+ .nd-register summary::-webkit-details-marker{display:none}
+ .nd-register summary::before{content:'›';font:20px/1 Arial;text-align:center;color:#16554e}
+ .nd-register details[open] summary::before{transform:rotate(90deg)}
+ .nd-register summary:hover,.nd-register details[open]{background:#f4f8f6}
+ .nd-register .nd-sr,.nd-register .nd-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .nd-names,.nd-status{display:flex;align-items:center;gap:5px;min-width:0}
+ .nd-names>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .nd-names b{color:#4a625e;font-size:11px;background:#eff2ef;padding:2px 5px;border-radius:5px}
+ .nd-badge{background:#eef1f0;color:#475c57;border-radius:5px;font-weight:600;padding:3px 6px}
+ [data-state=waiting] .nd-badge{background:#fcf1d8;color:#78500e}
+ [data-state=done] .nd-badge,[data-state=closed] .nd-badge{background:#dbf2e7;color:#12583c}
+ .nd-paper,.nd-mail,.nd-received,.nd-start,.nd-left{color:#4a605b}
+ .nd-mail,.nd-paper,.nd-status{font-size:12px}
+ .nd-mail.failed{color:#a03923;font-weight:bold}
+ .nd-card{padding:2px 18px 14px;overflow-wrap:anywhere}
+ .nd-card small{letter-spacing:normal;font:13px/1.45 Arial;text-transform:none;color:#526662;margin:4px 0}
+ .nd-card p{white-space:pre-line}
+ .nd-card form{display:inline-block;margin:6px 6px 0 0}
+ .studio:not(.today) main .nd-card button[value=remove]{background:#e5efeb;color:#174e45}
+ @container (max-width:905px){
+  .nd-register .nd-line{font-size:12px;gap:5px;grid-template-columns:11px 87px 108px minmax(0,1fr) 68px 59px 70px 191px 71px}
+  .nd-view .nd-line{grid-template-columns:11px 87px 108px minmax(0,1fr) 142px 71px}
+  .nd-status,.nd-paper,.nd-mail{font-size:11.5px}
+  .nd-badge{padding:3px 4px}
+ }
+ @container (min-width:650px) and (max-width:785px){
+  .nd-register:not(.nd-view) .nd-line{grid-template-columns:10px 84px 104px minmax(0,1fr) 67px 58px 67px 108px 68px;gap:3px}
+  .nd-register .nd-status b,.nd-register .nd-left span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .nd-register .nd-left::before{content:'ост.'}
+  .nd-register .nd-status{gap:3px}
+  .nd-register [data-state=request] .nd-badge{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ }
+ @container (max-width:649px){
+  .nd-register .nd-head{display:none}
+  .nd-register .note-item .nd-line{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;font-size:13px;padding:10px 0}
+  .nd-register .nd-label{position:static;width:auto;height:auto;clip-path:none}
+  .nd-kind{order:1}
+  .nd-received{order:2;margin-left:auto;font-size:12px}
+  .nd-names{order:3;flex-basis:100%}
+  .nd-rite{order:4;font-weight:600}
+  .nd-start{order:5}
+  .nd-status{order:6;font-size:12px;flex-wrap:wrap}
+  .nd-status .nd-caption{color:#4a605b}
+  .nd-paper{order:7}
+  .nd-mail{order:8}
+  .note-item:is([data-state=new],[data-state=request]) :is(.nd-start,.nd-rite,.nd-paper){display:none}
+  .nd-card{padding:5px 8px 12px}
+ }
+ @container (max-width:470px){
+  .nd-register .note-item .nd-line{column-gap:8px}
+  .nd-status{flex-basis:100%;font-size:12px}
+  .nd-mail,.nd-paper{font-size:12px}
+ }
+}
+
+@media screen and (max-width:950px){
+ .studio:not(.today) .notes-desk header{padding:8px 0}
+ .studio:not(.today) .notes-desk .line{margin:6px 0}
+ .studio:not(.today) .notes-desk .line h1{font-size:26px}
+ .studio .notes-desk .tools.nd-day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .studio .notes-desk .tools.nd-day label{display:block}
+ .studio .notes-desk .tools.nd-day input[type=date]{width:100%;margin-top:4px}
+ .nd-period{grid-column:1/-1;margin:0}
+ .nd-period>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nd-shortcuts{margin:4px 0;font-size:13px}
+ .studio .notes-desk .tools.nd-day button{width:auto}
+ .studio:not(.today) main .nd-filters button{padding:6px;font-size:12px}
+ .nd-filters b{margin-left:1px}
+ .notes-desk>details>summary{padding:10px 0}
+}
+
+@media screen and (min-width:951px) and (max-width:1000px){
+ .studio:not(.today) main.notes-desk{padding-inline:16px}
+ .studio .notes-desk>details.box{padding-inline:12px}
 }
