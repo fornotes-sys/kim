@@ -1,0 +1,61 @@
+.studio svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.studio .top,.studio .bottom{display:none}
+#rail{background:#103c3b;color:#e0eae5;width:234px;position:fixed;inset:0 auto 0 0;padding:20px 14px;display:flex;flex-direction:column;gap:0;overflow:auto;z-index:5;font:14px Inter,Arial,sans-serif}
+#rail nav{display:block;overflow:visible}
+#rail nav a,#rail section{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;margin:0;padding:0 14px;min-height:37px;border-radius:7px}
+#rail svg{color:#bad0c9}
+#rail label{display:block;color:#a6bfb8;font:11px Inter,Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;margin:20px 14px 7px}
+#rail a:hover,#rail a[aria-current=page]{background:#ffffff19;color:#ffe1a4}
+#rail b{margin-left:auto;background:#edce94;color:#203e39;border-radius:20px;padding:2px 7px;font:600 12px Arial}
+#rail section{padding:0 2px 16px;border-bottom:1px solid #ffffff22;font:18px Old;gap:8px;flex-shrink:0}
+#rail img{width:52px}
+#rail small{display:block;font:12px Arial;color:#bacdc7;margin:3px 0;text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
+#rail form{margin-top:auto;padding:16px 10px 0}
+#rail .exit{background:none;border:none;color:white;width:auto;padding:6px 0;height:auto}
+@media screen{
+body.studio:not(.today){display:block;font:14px/1.45 Inter,Arial,sans-serif;background:#f7f6f1;color:#243634;padding-left:234px}
+.studio:not(.today) main{width:auto;max-width:1450px;margin:0 auto;padding:0 32px 55px;overflow-wrap:anywhere}
+.studio:not(.today) header{padding:16px 0}
+.studio:not(.today) h1{font:36px Old;margin:14px 0}
+.studio:not(.today) .btn,.studio:not(.today) main button{background:#16554e;color:white;border:0;border-radius:7px;padding:9px 14px;min-height:36px}
+.studio main button:disabled{opacity:.55;cursor:not-allowed}
+.studio:not(.today) main a:not(.btn){color:#16554e}
+.studio .q-item{margin:0;border-radius:0;border-bottom:0}
+.studio .q-item:last-of-type{border-bottom:1px solid #deded7}
+.studio .thread>summary{padding:9px 0}
+.studio.worship main{padding-top:18px}
+.studio :target{scroll-margin:20px}
+}
+@media screen and (max-width:950px){
+#rail{display:none;top:54px;bottom:64px;width:min(100%,360px);box-shadow:8px 8px 28px #14292333}
+#rail.visible{display:block}
+#rail nav a{min-height:44px}
+body.studio:not(.today){padding:0}
+.studio:not(.today) main{padding:10px 14px 90px}
+.studio:not(.today) h1{font-size:30px}
+.studio .mobile.top,.studio .mobile.bottom{display:flex;align-items:center;z-index:6}
+.studio .mobile.top{position:sticky;top:0;background:#103c3b;color:white;gap:10px;padding:0 16px;height:54px;font:18px Old}
+.studio .mobile.top img{width:35px}
+.studio .mobile.bottom{position:fixed;bottom:0;background:white;left:0;right:0;border-top:1px solid #deded7;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);justify-content:space-around}
+.studio .mobile .toggle{background:none;color:inherit;border:0;box-shadow:none;padding:0;width:44px;height:44px;margin:0 0 0 auto;display:grid;place-items:center}
+.studio .bottom a,.studio .bottom button.toggle{display:grid;justify-items:center;gap:4px;font:11px Inter,Arial,sans-serif;color:#566b68;text-decoration:none;margin:0;width:auto;min-width:44px;min-height:44px}
+.studio .bottom a[aria-current=page]{color:#14524b;font-weight:bold}
+.studio :target{scroll-margin-top:65px}
+.studio{scroll-padding-bottom:85px}
+}
+@media print{#rail,.studio .mobile{display:none!important}}
+@font-face{font-family:Old;src:url(../assets/fonts/OldStandard-Regular.woff2)}
+.studio.series-page{max-width:none;margin:0;padding:0}
+.studio.series-page main{padding-top:18px;max-width:1080px}
+.studio.series-page #rail form{background:none;padding:6px;border:0}
+@media screen and (min-width:951px) and (max-height:940px){
+ #rail{padding-top:12px}
+ #rail nav a{min-height:32px}
+ #rail label{margin:12px 14px 5px}
+ #rail section{padding-bottom:10px}
+}
+@media screen and (max-width:380px){
+ .studio .mobile.bottom a,.studio .bottom button.toggle{font-size:10px}
+ .studio .mobile.top{font-size:16px}
+}
+.studio main button:focus-visible,.studio a:focus-visible,.studio summary:focus-visible{outline:2px solid #bc892d;outline-offset:2px}
