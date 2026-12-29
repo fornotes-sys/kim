@@ -10,7 +10,7 @@ function addServiceExamples(notes){
  ]){
   if(notes.some(n=>n.id===id))continue
   const lines=names.split(' ')
-  notes.push({id,kind,title:sample.delivery[kind].title,created:now,state:'sent',body:lines.join('\n'),lines,rite,start:today,days:[],prints:[]})
+  notes.push({id,kind,title:sample.delivery[kind].title,created:now,state:'sent',body:lines.join('\n'),lines,rite,start:today,days:rite==='memorial'?[today]:[],prints:[today]})
  }
 }
 function seed(){
@@ -76,7 +76,7 @@ function sheets(day){
   n.received=new Date(n.created).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
   if(!n.rite){if((!params.from||n.received>=params.from)&&(!params.to||n.received<=params.to))inbox.push(n);continue}
   const limit=n.rite==='forty'?40:1,done=n.days.includes(day),closed=n.days.length>=limit
-  assigned.push({...n,limit,closed,total:n.days.length,history:n.days.join(','),hasPrint:n.prints.length})
+  assigned.push({...n,limit,closed,done,printed:n.prints.includes(day),total:n.days.length,history:n.days.join(','),hasPrint:n.prints.length})
   if(!done&&(closed||n.start>day||limit===1&&day!==n.start))continue
   const key=n.kind+n.rite+done
   let g=groups.find(g=>g.key===key)
@@ -581,7 +581,7 @@ document.addEventListener('submit',async e=>{
  let path=section,kind='settings',result='Изменения видны только в этой вкладке.',pendingRows
  try{
  if(section==='notes'&&url==='/admin/notes/worship'){
-  path=notesPath(service,'lists')
+  path=notesPath(service,v.returnTo==='register'?'all-notes':'lists')
   if(v.day!==service.day||document.querySelector('.worship [name=day][type=date]').value!==service.day)return message('Сначала нажмите «Показать».')
   if(op==='assign'){
    const ids=fd.getAll('id')

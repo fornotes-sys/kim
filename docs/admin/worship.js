@@ -8,7 +8,28 @@ window.KimWorship=(()=>{
   const picks=Array.from(main.querySelectorAll('.pick'))
   const forms='form[action="/admin/notes/worship"]'
   const started=day.defaultValue
-  if(location.hash.endsWith('#choose'))get('#choose').open=true
+  function reveal(target){
+   if(['choose','all-notes'].includes(target))get('#'+target).open=true
+   if(target==='assigned')get('#all-notes').open=true
+  }
+  reveal(location.hash.split('#').at(-1))
+  main.addEventListener('click',e=>{
+   const link=e.target.closest('a')
+   if(link)reveal(link.hash.split('#').at(-1))
+  },{signal})
+  const filters=get('.nd-filters')
+  if(filters){
+   filters.hidden=false
+   filters.addEventListener('click',e=>{
+    const button=e.target.closest('button[data-filter]')
+    if(!button)return
+    const filter=button.dataset.filter
+    for(const option of filters.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button))
+    for(const row of main.querySelectorAll('.note-item')){
+     row.hidden=filter!=='all'&&row.dataset.state!==filter&&row.dataset.rite!==filter
+    }
+   },{signal})
+  }
   for(const all of main.querySelectorAll('#choose .all')){
    const enabled=[...all.closest('fieldset').querySelectorAll('[name=id]:enabled')]
    all.disabled=!enabled.length
@@ -24,12 +45,13 @@ window.KimWorship=(()=>{
    const op=e.submitter?.value
    if(!['done','undo'].includes(op))return
    const subset=e.target.elements.scope?.value==='selected'
-   const count=e.target.querySelectorAll('[name=selected]:checked').length
+   const count=new FormData(e.target).getAll('selected').length
    if(subset&&!count){e.preventDefault();alert('Выберите хотя бы одну записку.');return}
    // The demo handles simulated confirmations in its own submit listener.
    if(signal)return
    const question=op==='done'?'Подтвердить поминовение':'Отменить подтверждение поминовения'
-   const which=subset?' для выбранных записок ('+count+')?':' для всего списка за эту дату?'
+   const which=e.target.elements.returnTo?.value==='register'?
+    ' для всех имён этой записки за '+started.split('-').reverse().join('.')+'?':subset?' для выбранных записок ('+count+')?':' для всего списка за эту дату?'
    if(!confirm(question+which))e.preventDefault()
   },{signal})
   function refresh(){

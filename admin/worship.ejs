@@ -2,12 +2,15 @@
 const period=(from?'&from='+from:'')+(to?'&to='+to:'') %>
 <form class="tools nd-day" method="get" action="/admin/notes">
 <label>Дата службы<input required name="day" type="date" value="<%=day%>"></label>
-<label>Приём записок с<input name="from" type="date" value="<%=from%>"></label>
-<label>по<input name="to" type="date" value="<%=to%>"></label>
 <button>Показать</button>
-<p>Период приёма действует только для новых записок.</p></form>
+<details class="nd-period" <%=from||to?'open':''%>>
+<summary>Период приёма новых записок</summary>
+<div><label>С<input name="from" type="date" value="<%=from%>"></label>
+<label>По<input name="to" type="date" value="<%=to%>"></label></div>
+</details></form>
 <p id="dateHint" hidden role="status">Нажмите «Показать», чтобы открыть списки на новую дату.</p>
-<%- include('notes-inbox') %>
+<div class="nd-shortcuts"><a href="#choose">Добавить к службе · <%=inbox.length%></a><a href="#lists">Списки и печать ↓</a></div>
+<%- include('notes-inbox',{period}) %>
 <details id="choose" class="box" <%=groups.length?'':'open'%>><summary>Добавить к службе · <%=inbox.length%></summary>
 <% if(inbox.length){ %>
 <form method="post" action="/admin/notes/worship"><%-include('worship-fields')%>
@@ -19,15 +22,8 @@ const period=(from?'&from='+from:'')+(to?'&to='+to:'') %>
 <div class="tools"><label>Вид требы<select name="rite"><% for(const [k,v] of Object.entries(rites)){ %><option value="<%=k%>"><%=v%></option><% } %></select></label>
 <button name="op" value="assign">Добавить на <%=date(day)%></button></div></form>
 <% }else{ %><p>Нет новых записок за выбранное время. Свободные просьбы доступны в разделе «Все записки и просьбы».</p><% } %></details>
-<details class="box" id="assigned"><summary>Назначенные записки и сорокоусты · <%=assigned.length%></summary>
-<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение.</p>
-<% for(const n of assigned){ %><div class="entry"><a href="?day=<%=n.start%><%=period%>"><%=date(n.start)%></a> · <%=rites[n.rite]%> · <%=n.title%>
-<p><%=n.lines.join(', ')%></p><b><%=n.total%> из <%=n.limit%> · <%=n.closed?'Завершено':'Осталось '+(n.limit-n.total)%></b>
-<% if(n.history){ %><details><summary>Даты поминовений</summary><% for(const d of n.history.split(',').sort()){ %><a href="?day=<%=d%><%=period%>"><%=date(d)%></a> <% } %></details><% } %>
-<% if(!n.total&&!n.hasPrint){ %><form method="post" action="/admin/notes/worship"><%-include('worship-fields')%><input type="hidden" name="id" value="<%=n.id%>"><button name="op" value="remove">Вернуть во входящие</button></form><% } %></div><% } %></details>
-
 <section id="lists">
-<div class="nd-heading"><h2>Списки на <%=date(day)%></h2><span id="selection" aria-live="polite"></span></div>
+<div class="nd-heading"><h2>Списки на <%=date(day)%></h2><a href="#all-notes">К запискам ↑</a><span id="selection" aria-live="polite"></span></div>
 <% if(groups.length){ %>
 <div class="tools nd-print">
 <label>Включить в печать<select id="pick-rite">
@@ -38,7 +34,7 @@ const period=(from?'&from='+from:'')+(to?'&to='+to:'') %>
 <label>Бумага<select id="paper"><option>A4</option><option>A5</option></select></label>
 <label>Размер имён<select id="size"><% for(const x of [16,20,24,28]){ %><option <%=x===20?'selected':''%>><%=x%></option><% } %></select></label>
 <button type="button" id="print"><%-include('icons',{n:3})%> Печать / PDF</button></div>
-<p>Проверьте выбранные списки и формат бумаги. Печать и поминовение отмечаются отдельно.</p>
+<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение. Печать и поминовение отмечаются отдельно.</p>
 <% }else{ %><p>На эту дату списков пока нет. Откройте «Добавить к службе» или выберите другую дату.</p><% } %>
 </section>
 <% for(const g of groups){ %>

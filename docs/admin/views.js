@@ -1035,7 +1035,7 @@ function encode_char(c) {
   with (locals || {}) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
     ; __append(escapeFn(section==='notes'?'Записки и поминовения':names[section]))
-    ; __append(" · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css?v=37\"><link rel=\"stylesheet\" href=\"/admin/studio.css?v=148\">")
+    ; __append(" · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css?v=37\"><link rel=\"stylesheet\" href=\"/admin/studio.css?v=154\">")
     ;  if(['merch','events','build'].includes(section)){
     ; __append("<link rel=\"stylesheet\" href=\"/admin/photos.css?v=1\">")
     ;  }
@@ -3890,12 +3890,16 @@ function encode_char(c) {
 const period=(from?'&from='+from:'')+(to?'&to='+to:'')
     ; __append("\n<form class=\"tools nd-day\" method=\"get\" action=\"/admin/notes\">\n<label>Дата службы<input required name=\"day\" type=\"date\" value=\"")
     ; __append(escapeFn(day))
-    ; __append("\"></label>\n<label>Приём записок с<input name=\"from\" type=\"date\" value=\"")
+    ; __append("\"></label>\n<button>Показать</button>\n<details class=\"nd-period\" ")
+    ; __append(escapeFn(from||to?'open':''))
+    ; __append(">\n<summary>Период приёма новых записок</summary>\n<div><label>С<input name=\"from\" type=\"date\" value=\"")
     ; __append(escapeFn(from))
-    ; __append("\"></label>\n<label>по<input name=\"to\" type=\"date\" value=\"")
+    ; __append("\"></label>\n<label>По<input name=\"to\" type=\"date\" value=\"")
     ; __append(escapeFn(to))
-    ; __append("\"></label>\n<button>Показать</button>\n<p>Период приёма действует только для новых записок.</p></form>\n<p id=\"dateHint\" hidden role=\"status\">Нажмите «Показать», чтобы открыть списки на новую дату.</p>\n")
-    ; __append( include('notes-inbox') )
+    ; __append("\"></label></div>\n</details></form>\n<p id=\"dateHint\" hidden role=\"status\">Нажмите «Показать», чтобы открыть списки на новую дату.</p>\n<div class=\"nd-shortcuts\"><a href=\"#choose\">Добавить к службе · ")
+    ; __append(escapeFn(inbox.length))
+    ; __append("</a><a href=\"#lists\">Списки и печать ↓</a></div>\n")
+    ; __append( include('notes-inbox',{period}) )
     ; __append("\n<details id=\"choose\" class=\"box\" ")
     ; __append(escapeFn(groups.length?'':'open'))
     ; __append("><summary>Добавить к службе · ")
@@ -3936,53 +3940,9 @@ const period=(from?'&from='+from:'')+(to?'&to='+to:'')
     ;  }else{
     ; __append("<p>Нет новых записок за выбранное время. Свободные просьбы доступны в разделе «Все записки и просьбы».</p>")
     ;  }
-    ; __append("</details>\n<details class=\"box\" id=\"assigned\"><summary>Назначенные записки и сорокоусты · ")
-    ; __append(escapeFn(assigned.length))
-    ; __append("</summary>\n<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение.</p>\n")
-    ;  for(const n of assigned){
-    ; __append("<div class=\"entry\"><a href=\"?day=")
-    ; __append(escapeFn(n.start))
-    ; __append(escapeFn(period))
-    ; __append("\">")
-    ; __append(escapeFn(date(n.start)))
-    ; __append("</a> · ")
-    ; __append(escapeFn(rites[n.rite]))
-    ; __append(" · ")
-    ; __append(escapeFn(n.title))
-    ; __append("\n<p>")
-    ; __append(escapeFn(n.lines.join(', ')))
-    ; __append("</p><b>")
-    ; __append(escapeFn(n.total))
-    ; __append(" из ")
-    ; __append(escapeFn(n.limit))
-    ; __append(" · ")
-    ; __append(escapeFn(n.closed?'Завершено':'Осталось '+(n.limit-n.total)))
-    ; __append("</b>\n")
-    ;  if(n.history){
-    ; __append("<details><summary>Даты поминовений</summary>")
-    ;  for(const d of n.history.split(',').sort()){
-    ; __append("<a href=\"?day=")
-    ; __append(escapeFn(d))
-    ; __append(escapeFn(period))
-    ; __append("\">")
-    ; __append(escapeFn(date(d)))
-    ; __append("</a> ")
-    ;  }
-    ; __append("</details>")
-    ;  }
-    ; __append("\n")
-    ;  if(!n.total&&!n.hasPrint){
-    ; __append("<form method=\"post\" action=\"/admin/notes/worship\">")
-    ; __append(include('worship-fields'))
-    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
-    ; __append(escapeFn(n.id))
-    ; __append("\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
-    ;  }
-    ; __append("</div>")
-    ;  }
-    ; __append("</details>\n\n<section id=\"lists\">\n<div class=\"nd-heading\"><h2>Списки на ")
+    ; __append("</details>\n<section id=\"lists\">\n<div class=\"nd-heading\"><h2>Списки на ")
     ; __append(escapeFn(date(day)))
-    ; __append("</h2><span id=\"selection\" aria-live=\"polite\"></span></div>\n")
+    ; __append("</h2><a href=\"#all-notes\">К запискам ↑</a><span id=\"selection\" aria-live=\"polite\"></span></div>\n")
     ;  if(groups.length){
     ; __append("\n<div class=\"tools nd-print\">\n<label>Включить в печать<select id=\"pick-rite\">\n<option value=\"pending\">Ожидают поминовения</option>\n<option value=\"all\">Все списки</option>\n")
     ;  for(const [code,title] of Object.entries(rites)){if(groups.some(g=>g.rite===code)){
@@ -4002,7 +3962,7 @@ const period=(from?'&from='+from:'')+(to?'&to='+to:'')
     ;  }
     ; __append("</select></label>\n<button type=\"button\" id=\"print\">")
     ; __append(include('icons',{n:3}))
-    ; __append(" Печать / PDF</button></div>\n<p>Проверьте выбранные списки и формат бумаги. Печать и поминовение отмечаются отдельно.</p>\n")
+    ; __append(" Печать / PDF</button></div>\n<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение. Печать и поминовение отмечаются отдельно.</p>\n")
     ;  }else{
     ; __append("<p>На эту дату списков пока нет. Откройте «Добавить к службе» или выберите другую дату.</p>")
     ;  }
@@ -4111,45 +4071,200 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; __append("<details id=\"all-notes\" class=\"box\" ")
-    ; __append(escapeFn(service?'':'open'))
-    ; __append("><summary>Все записки и просьбы · ")
-    ; __append(escapeFn(notes.length))
-    ; __append("</summary>\n<p>")
-    ; __append(escapeFn(ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'))
-    ; __append("</p>\n")
-    ;  if(!notes.length){
-    ; __append("<p>Записок пока нет.</p>")
+    ;
+const moscow=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
+const shortDate=d=>d.slice(2).split('-').reverse().join('.')
+const appointments=new Map(),onDay=new Map()
+if(service){
+ for(const item of service.assigned)appointments.set(item.id,item)
+ for(const group of service.groups)for(const item of group.items)onDay.set(item.id,group)
+}
+const rows=notes.map(n=>{
+ const item=appointments.get(n.id),group=onDay.get(n.id),request=n.kind==='request'
+ const state=request?'request':!service?(n.confirmed?'done':'unknown'):!item?'new':group?(group.done?'done':'waiting'):item.closed?'closed':'other'
+ return {n,item,group,request,state}
+})
+const states={request:'Свободная просьба',new:'Не назначено',waiting:'Ожидает',done:'Помянуто',closed:'Завершено',other:'Другая дата',unknown:'Нет отметки'}
+const mailState={sent:'Отправлено',pending:'В очереди',failed:'Ошибка'}
+
+    ; __append("\n<details id=\"all-notes\" class=\"box\" open>\n<summary>Все записки и просьбы · ")
+    ; __append(escapeFn(rows.length))
+    ; __append("</summary>\n")
+    ;  if(!ready){
+    ; __append("<p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p>")
     ;  }
     ; __append("\n")
-    ;  for(const n of notes){
-    ; __append("\n<article class=\"box note-item\"><details><summary>")
-    ; __append(escapeFn(n.title))
-    ; __append(" · ")
-    ; __append(escapeFn(new Date(n.created).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})))
-    ; __append(" · ")
-    ; __append(escapeFn(n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'))
-    ; __append(" · № ")
-    ; __append(escapeFn(n.id.slice(0,8)))
-    ; __append("</summary><small>")
-    ; __append(escapeFn(new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
-    ; __append(" · ")
-    ; __append(escapeFn(({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]))
-    ; __append(" · № ")
-    ; __append(escapeFn(n.id.slice(0,8)))
-    ; __append("</small>\n<h2>")
-    ; __append(escapeFn(n.title))
-    ; __append("</h2><p>Принята сайтом")
-    ;  if(n.state==='sent'){
-    ; __append(" · Передана в приход по почте")
+    ;  if(!rows.length){
+    ; __append("<p>Записок пока нет.</p>")
+    ;  }else{
+    ; __append("\n")
+    ;  if(service){
+    ; __append("\n<div class=\"nd-filters\" role=\"group\" aria-label=\"Показать записки\" hidden>\n")
+    ;  for(const [key,label] of [['all','Все'],['new','Без назначения'],['waiting','К поминовению'],['done','Помянуто'],['forty','Сорокоусты']]){
+ const count=rows.filter(r=>key==='all'||r.state===key||key==='forty'&&r.item?.rite==='forty').length
+    ; __append("\n<button type=\"button\" data-filter=\"")
+    ; __append(escapeFn(key))
+    ; __append("\" aria-pressed=\"")
+    ; __append(escapeFn(key==='all'))
+    ; __append("\" ")
+    ; __append(escapeFn(count?'':'disabled'))
+    ; __append(">")
+    ; __append(escapeFn(label))
+    ; __append(" <b>")
+    ; __append(escapeFn(count))
+    ; __append("</b></button>\n")
     ;  }
-    ;  if(n.confirmed){
-    ; __append(" · Поминовение подтверждено вручную, чтений — ")
+    ; __append("\n</div>\n<p class=\"nd-help\">Печать и поминовение на ")
+    ; __append(escapeFn(service.day.split('-').reverse().join('.')))
+    ; __append(". Нажмите на строку, чтобы открыть записку.</p>\n")
+    ;  }
+    ; __append("\n<div class=\"nd-register ")
+    ; __append(escapeFn(service?'':'nd-view'))
+    ; __append("\" ")
+    ;  if(service){
+    ; __append("id=\"assigned\"")
+    ;  }
+    ; __append(">\n<div class=\"nd-line nd-head\" aria-hidden=\"true\"><span>Принята</span><span>Записка</span><span>Имена</span>\n")
+    ;  if(service){
+    ; __append("<span>Треба</span><span>Служба</span><span>Печать</span>")
+    ;  }
+    ; __append("\n<span>Поминовение</span><span>Почта</span></div>\n")
+    ;  for(const {n,item,group,state,request} of rows){
+ const stamp=moscow.format(new Date(n.created)).replace(',','')
+ const names=request?[]:n.body.split('\n')
+ const forty=item?.rite==='forty'
+ const printState=!group?'—':item.printed?'Отмечена':'Нет отметки'
+
+    ; __append("\n<article class=\"note-item\" data-state=\"")
+    ; __append(escapeFn(state))
+    ; __append("\" data-rite=\"")
+    ; __append(escapeFn(item?.rite||''))
+    ; __append("\">\n<details>\n<summary class=\"nd-line\">\n<time class=\"nd-received\" datetime=\"")
+    ; __append(escapeFn(new Date(n.created).toISOString()))
+    ; __append("\"><span class=\"nd-sr\">Принята </span>")
+    ; __append(escapeFn(stamp))
+    ; __append("</time>\n<strong class=\"nd-kind\">")
+    ; __append(escapeFn(n.title))
+    ; __append("</strong>\n<span class=\"nd-names\">")
+    ;  if(request){
+    ; __append("Открыть просьбу")
+    ;  }else{
+    ; __append("<span>")
+    ; __append(escapeFn(names.join(', ')))
+    ; __append("</span><b aria-label=\"Всего имён\">")
+    ; __append(escapeFn(names.length))
+    ; __append("</b>")
+    ;  }
+    ; __append("</span>\n")
+    ;  if(service){
+    ; __append("\n<span class=\"nd-rite\">")
+    ; __append(escapeFn(item?service.rites[item.rite]:'—'))
+    ; __append("</span>\n<span class=\"nd-start\">")
+    ;  if(item){
+    ;  if(forty){
+    ; __append("с ")
+    ;  }
+    ; __append(escapeFn(shortDate(item.start)))
+    ;  }else{
+    ; __append("—")
+    ;  }
+    ; __append("</span>\n<span class=\"nd-paper\"><span class=\"nd-label\">Печать · </span>")
+    ; __append(escapeFn(printState))
+    ; __append("</span>\n")
+    ;  }
+    ; __append("\n<span class=\"nd-status\"><span class=\"nd-label nd-caption\">Поминовение</span><span class=\"nd-badge\">")
+    ; __append(escapeFn(states[state]))
+    ; __append("</span>")
+    ;  if(forty){
+    ; __append("<b>")
+    ; __append(escapeFn(item.total))
+    ; __append(" из 40</b><span class=\"nd-left\"><span>осталось</span> ")
+    ; __append(escapeFn(40-item.total))
+    ; __append("</span>")
+    ;  }else if(!service&&n.confirmed){
+    ; __append(" · ")
     ; __append(escapeFn(n.confirmed))
     ;  }
-    ; __append("</p><p>")
-    ; __append(escapeFn(n.body))
+    ; __append("</span>\n<span class=\"nd-mail ")
+    ; __append(escapeFn(n.state))
+    ; __append("\"><span class=\"nd-label\">Почта · </span>")
+    ; __append(escapeFn(mailState[n.state]))
+    ; __append("</span>\n</summary>\n<div class=\"nd-card\">\n<small>№ ")
+    ; __append(escapeFn(n.id.slice(0,8)))
+    ; __append(" · Принята сайтом ")
+    ; __append(escapeFn(new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
+    ; __append(" мск · ")
+    ; __append(escapeFn(n.state==='sent'?'Принято почтовым сервером':n.state==='failed'?'Ошибка отправки':mailState[n.state]))
+    ; __append("</small>\n<p><strong>")
+    ; __append(escapeFn(n.title))
+    ; __append("</strong> · ")
+    ; __append(escapeFn(request?n.body:names.join(', ')))
     ; __append("</p>\n")
+    ;  if(n.confirmed){
+    ; __append("<p>Поминовение подтверждено вручную, чтений — ")
+    ; __append(escapeFn(n.confirmed))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(item){
+    ; __append("\n<p>")
+    ; __append(escapeFn(service.rites[item.rite]))
+    ; __append(" · <a href=\"?day=")
+    ; __append(escapeFn(item.start))
+    ; __append(escapeFn(period))
+    ; __append("\">")
+    ; __append(escapeFn(item.start.split('-').reverse().join('.')))
+    ; __append("</a>")
+    ;  if(forty){
+    ; __append(" · ")
+    ; __append(escapeFn(item.total))
+    ; __append(" из 40 · ")
+    ; __append(escapeFn(item.closed?'Завершено':'Осталось '+(40-item.total)))
+    ;  }
+    ; __append("</p>\n")
+    ;  if(item.history){
+    ; __append("<p>Даты поминовений ")
+    ;  for(const d of item.history.split(',').sort()){
+    ; __append("<a href=\"?day=")
+    ; __append(escapeFn(d))
+    ; __append(escapeFn(period))
+    ; __append("\">")
+    ; __append(escapeFn(d.split('-').reverse().join('.')))
+    ; __append("</a> ")
+    ;  }
+    ; __append("</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(group&&(group.done||service.day<=service.now)){
+    ; __append("\n<form method=\"post\" action=\"/admin/notes/worship\">")
+    ; __append( include('worship-fields') )
+    ; __append("\n<input type=\"hidden\" name=\"key\" value=\"")
+    ; __append(escapeFn(group.key))
+    ; __append("\"><input type=\"hidden\" name=\"scope\" value=\"selected\">\n<input type=\"hidden\" name=\"selected\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\"><input type=\"hidden\" name=\"returnTo\" value=\"register\">\n<button name=\"op\" value=\"")
+    ; __append(escapeFn(group.done?'undo':'done'))
+    ; __append("\">")
+    ; __append(escapeFn(group.done?'Отменить поминовение':'Подтвердить поминовение'))
+    ; __append(" · ")
+    ; __append(escapeFn(shortDate(service.day)))
+    ; __append("</button>\n</form>\n")
+    ;  }
+    ; __append("\n")
+    ;  if(!item.total&&!item.hasPrint){
+    ; __append("<form method=\"post\" action=\"/admin/notes/worship\">")
+    ; __append( include('worship-fields') )
+    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(n.id))
+    ; __append("\"><input type=\"hidden\" name=\"returnTo\" value=\"register\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
+    ;  }
+    ; __append("\n")
+    ;  }else if(request){
+    ; __append("<p>Свободная просьба не включается в списки к службе.</p>\n")
+    ;  }else if(service){
+    ; __append("<a href=\"#choose\">Добавить к службе</a>")
+    ;  }
+    ; __append("\n")
     ;  if(n.state==='failed'&&ready&&write){
     ; __append("<form method=\"post\" action=\"/admin/notes\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
@@ -4157,7 +4272,13 @@ function encode_char(c) {
     ; __append(escapeFn(n.id))
     ; __append("\"><button>Отправить повторно</button></form>")
     ;  }
-    ; __append("</details></article>\n")
+    ; __append("\n</div></details></article>\n")
+    ;  }
+    ; __append("\n</div>\n")
+    ;  }
+    ; __append("\n")
+    ;  if(ready){
+    ; __append("<p class=\"nd-help\">Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.</p>")
     ;  }
     ; __append("\n</details>\n")
   }
@@ -5090,7 +5211,11 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append(icon(3))
     ; __append("Списки и печать</button>")
     ;  }
-    ; __append("</div>")
+    ; __append("\n<a class=\"link\" href=\"")
+    ; __append(escapeFn(worship))
+    ; __append("#all-notes\">Записки и поминовения ")
+    ; __append(icon(10))
+    ; __append("</a></div>")
     ;  }
     ; __append("\n")
     ;  if(names.routes){ const issue=links.find(l=>!l.ok)
