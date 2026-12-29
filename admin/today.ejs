@@ -6,7 +6,7 @@ const url=filter=>'?'+new URLSearchParams({day,filter})
 const worship='/admin/notes?day='+day
 const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
 %>
-<main><header>Управление приходом<em><% if(locals.fullPreview){ %>Закрытый просмотр<% }else{ %><a href="/">Открыть сайт　↗</a><% } %></em></header>
+<main><header>Управление приходом<em><% if(locals.fullPreview){ %>Закрытый просмотр<% }else{ %><a href="/"><%=locals.workstation?'Сайт на этом компьютере':'Открыть сайт'%>　↗</a><% } %></em></header>
 <article><h1>Сегодня</h1><span><%=date[0].toUpperCase()+date.slice(1)%></span><em><% if(inbox){ %>Новых сообщений · <%=unreadCount%><% } %>　<% if(printAllowed){ %>Имён к печати · <%=total%><% } %></em></article>
 <% if(locals.fullPreview){ %>
 <div class="preview-links">

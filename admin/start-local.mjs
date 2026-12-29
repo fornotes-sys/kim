@@ -1,11 +1,12 @@
 // Private workstation edition. Never use a hosted instance's database or credentials.
 import {spawn,spawnSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
-import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {homedir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {existsSync,lstatSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {once} from 'node:events'
+import {inspectStore,markReady} from './render-store.mjs'
+import {localHome,readKey,reserve} from './workstation.mjs'
+import {dirname,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline/promises'
-import {DatabaseSync} from 'node:sqlite'
 import {Writable} from 'node:stream'
 
 async function newPassword(){
@@ -29,46 +30,52 @@ async function newPassword(){
 async function start(){
  process.umask(0o077)
  const win=process.platform==='win32'
- const home=win?join(process.env.LOCALAPPDATA,'KiM-Editor-200'):join(homedir(),'.kim-editor-200')
- const keyFile=join(home,'local.key'),file=join(home,'kim.sqlite')
+ const home=localHome(),keyFile=join(home,'local.key')
  const source=resolve(process.env.KIM_DRAFTS_DIR||join(import.meta.dirname,'../private'))
  if(process.env.KIM_MAINTENANCE==='1')throw Error('Запуск во время обслуживания отключён.')
- if(existsSync(file)&&!existsSync(keyFile))throw Error('Восстановите файл local.key от этой базы из резервной копии.')
- mkdirSync(home,{recursive:true,mode:0o700})
- if(!existsSync(keyFile))writeFileSync(keyFile,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})
- const key=readFileSync(keyFile,'utf8').trim()
- if(!/^[a-f0-9]{64}$/.test(key))throw Error('Проверьте файл local.key.')
- const result=spawnSync(process.execPath,[join(import.meta.dirname,'prepare-editorial.mjs')],{
-  env:{KIM_DATA:home,KIM_DRAFTS_DIR:source},encoding:'utf8'
- })
- if(result.status!==0)throw Error(result.stderr||'Не удалось подготовить базу.')
- const {total,added}=JSON.parse(result.stdout)
- console.log('Статей в редакции — '+total+'. Добавлено — '+added+'.')
- const db=new DatabaseSync(file,{readOnly:true})
- let known
- try{known=JSON.parse(db.prepare("SELECT v FROM settings WHERE k='login'").get()?.v||'{}').salt}
- finally{db.close()}
- // setup() only needs the original password to initialise the salted verifier.
- const password=known?randomBytes(32).toString('hex'):await newPassword()
- const origin='http://127.0.0.1:3010',url=origin+'/admin/articles'
+ const releasePort=await reserve()
+ let key,password
+ try{
+  const fresh=!lstatSync(home,{throwIfNoEntry:false})
+  if(!fresh&&(!lstatSync(home).isDirectory()||!existsSync(join(home,'kim.sqlite'))))throw Error('В папке редакции нет основной базы. Проверьте копию перед запуском.')
+  key=fresh?randomBytes(32).toString('hex'):readKey(keyFile)
+  const before=fresh?{}:inspectStore(home,Buffer.from(key,'hex'))
+  const stage=fresh?mkdtempSync(join(dirname(home),'.kim-new-')):home
+  try{
+   const result=spawnSync(process.execPath,[join(import.meta.dirname,'prepare-editorial.mjs')],{
+    env:{KIM_DATA:stage,KIM_DRAFTS_DIR:source},encoding:'utf8'
+   })
+   if(result.status!==0)throw Error('Не удалось подготовить базу. Проверьте обе подборки, каталог данных и резервную копию.')
+   const {total,added}=JSON.parse(result.stdout)
+   if(total!==200||before.initialized&&added!==0)throw Error('Не удалось проверить все 200 статей.')
+   console.log('Статей в редакции — '+total+'. Добавлено — '+added+'.')
+   password=before.hasLogin?randomBytes(32).toString('hex'):await newPassword()
+   if(fresh){
+    writeFileSync(join(stage,'local.key'),key,{flag:'wx',mode:0o600})
+    renameSync(stage,home)
+   }
+  }finally{if(fresh&&existsSync(stage))rmSync(stage,{recursive:true,force:true})}
+ }finally{await releasePort()}
+ const origin='http://127.0.0.1:3010',url=origin+'/admin/today'
  for(const k of Object.keys(process.env))if(/^(KIM_|SMTP_|IMAP_|MAX_)/.test(k))delete process.env[k]
- Object.assign(process.env,{PORT:'3010',KIM_ORIGIN:origin,KIM_DATA:home,KIM_KEY:key,KIM_PASSWORD:password})
- const {server}=await import('./server.mjs')
+ Object.assign(process.env,{PORT:'3010',KIM_ORIGIN:origin,KIM_DATA:home,KIM_KEY:key,KIM_PASSWORD:password,KIM_SAMPLE_NOTES:'1'})
+ const {server,editorialReady}=await import('./server.mjs?local')
  delete process.env.KIM_PASSWORD
  delete process.env.KIM_KEY
- server.on('error',error=>{
-  console.error(error.code==='EADDRINUSE'?'Порт 3010 занят. Проверьте, не открыта ли уже редакция.':error.message)
-  process.exit(1)
- })
- server.once('listening',()=>{
-  console.log('Откройте '+url+'\nОсновной администратор оставляет почту пустой. Для священника создайте запись в разделе «Пользователи».')
-  console.log('Публикации видны только на этом компьютере. Для остановки нажмите Ctrl+C.')
-  console.log('Каталог данных — '+home)
-  if(win){
-   const browser=spawn(join(process.env.SystemRoot,'System32','rundll32.exe'),['url.dll,FileProtocolHandler',url],{stdio:'ignore',detached:true})
-   browser.on('error',()=>console.log('Откройте адрес в браузере вручную.'))
-   browser.unref()
-  }
- })
+ try{
+  if(!server.listening)await once(server,'listening')
+  const store=inspectStore(home,Buffer.from(key,'hex'))
+  if(!store.initialized)markReady(home)
+  if(!inspectStore(home,Buffer.from(key,'hex')).initialized)throw Error('Редакция не готова.')
+  editorialReady()
+ }catch(error){server.close();throw error}
+ console.log('Откройте '+url+'\nОсновной администратор оставляет почту пустой. Для священника создайте запись в разделе «Пользователи».')
+ console.log('Статьи и отметки сохраняются на этом компьютере. Синхронизации с Render нет. Для остановки нажмите Ctrl+C.')
+ console.log('Каталог данных — '+home)
+ if(win){
+  const browser=spawn(join(process.env.SystemRoot,'System32','rundll32.exe'),['url.dll,FileProtocolHandler',url],{stdio:'ignore',detached:true})
+  browser.on('error',()=>console.log('Откройте адрес в браузере вручную.'))
+  browser.unref()
+ }
 }
-start().catch(e=>{console.error(e.message);process.exitCode=1})
+start().catch(e=>{console.error(/^[А-ЯЁ]/.test(e.message)?e.message:'Запуск не удался. Проверьте каталог данных и версию Node.js.');process.exitCode=1})

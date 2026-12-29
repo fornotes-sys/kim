@@ -3,7 +3,7 @@
 <%- include('rail') %>
 <% const gallery=s==='events', isAlbum=gallery&&typeof album!=='undefined'&&album, editing=content&&form %>
 <main class="<%=editing||gallery?'photo-studio':s==='notes'?'notes-desk':''%>">
-<header><% if(editing){ %><a class="ph-back" href="<%=url%>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><%=names[s]%></a><% }else{ %><span>Управление приходом</span><% } %><% if(locals.fullPreview){ %><span><%=s==='notes'?'Учебные записки · Отметки сбрасываются при перезапуске':s==='articles'?'Только просмотр · 200 черновиков':'Только просмотр'%></span><% }else if(locals.viewingOnly){ %><span>Только просмотр · Черновики видны после входа</span><% }else{ %><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>">Открыть сайт</a><% } %></header>
+<header><% if(editing){ %><a class="ph-back" href="<%=url%>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><%=names[s]%></a><% }else{ %><span>Управление приходом</span><% } %><% if(locals.fullPreview){ %><span><%=s==='notes'?'Учебные записки · Отметки сбрасываются при перезапуске':s==='articles'?'Только просмотр · 200 черновиков':'Только просмотр'%></span><% }else if(locals.viewingOnly){ %><span>Только просмотр · Черновики видны после входа</span><% }else{ %><a target="_blank" rel="noopener" href="<%=content?'/'+s+'.html':'/'%>"><%=locals.workstation?'Сайт на этом компьютере':'Открыть сайт'%></a><% } %></header>
 <div class="line"><h1><%=editing?(s==='build'?(edit?'Редактирование этапа':'Новый этап'):s==='merch'?(edit?'Редактирование товара':'Новый товар'):isAlbum?(r.kind==='album'?'Редактирование альбома':'Новый фотоальбом'):(edit?'Редактирование фото':'Новая фотография')):s==='notes'?'Записки и поминовения':s==="routes"?"Связь":names[s]%></h1>
 <% if(gallery&&!form&&write){ %>
 <div class="ph-new">
@@ -67,6 +67,7 @@
 <div><dt>Сколько ещё поместится</dt><dd><%=storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')%></dd></div>
 </dl>
 <p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>
+<% if(locals.workstation){ %><p>Для полной копии закройте редакцию и запустите <b>Backup-KiM.cmd</b>. Сохраните файл ключа отдельно.</p><% } %>
 <% if(locals.durable){ %><p>Сервер сохраняет 24 последние проверенные почасовые копии. Ручные копии остаются на том же диске. Для защиты от потери диска храните резервный комплект отдельно.</p><% } %>
 <p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>
 <% if(write){ %><button>Создать и проверить копию</button><% } %></form>
