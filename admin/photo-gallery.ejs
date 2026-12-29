@@ -1,0 +1,25 @@
+<% const count=items.filter(i=>i.kind==='album').length %>
+<section class="ph-gallery" aria-label="Фото и альбомы">
+<div class="ph-toolbar">
+<div class="ph-filters" role="group" aria-label="Показать в галерее" hidden>
+<% for(const [key,text,n] of [['all','Все',items.length],['album','Альбомы',count],['photo','Фото',items.length-count]]){ %>
+<button type="button" aria-pressed="<%=key==='all'%>" data-filter="<%=key%>"><%=text%> <span><%=n%></span></button>
+<% } %>
+</div>
+<p>На сайте · <%=items.filter(i=>i.published).length%>　 Черновики · <%=items.filter(i=>!i.published).length%></p>
+</div>
+<div class="ph-library">
+<% for(const item of items){ const group=item.kind==='album' %>
+<a class="row ph-card" data-type="<%=group?'album':'photo'%>" <% if(write){ %>href="?edit=<%=item.id%>"<% } %>>
+<div class="ph-cover"><img src="<%=photo(item)%>" alt="<%=item.alt||''%>" loading="lazy">
+<% if(group){ %><span class="ph-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="15" height="15" rx="2"/><path d="M3 17V5q0-2 2-2h12"/></svg>Альбом · <%=item.photos.length%> фото</span><% } %>
+</div>
+<div class="ph-meta"><h3><%=item.title%></h3>
+<div><span class="ph-state" data-live="<%=!!item.published%>"><%=item.published?'На сайте':'Черновик'%></span>
+<% if(item.date){ %><time datetime="<%=item.date%>"><%=item.date.split('-').reverse().join('.')%></time><% } %></div></div>
+</a>
+<% } %>
+</div>
+<p class="ph-empty" <%=items.length?'hidden':''%>>Пока нет фотографий.</p>
+<% if(items.length){ %><p class="ph-footnote">На главной видны первые четыре публикации. От каждого альбома показывается обложка.</p><% } %>
+</section>

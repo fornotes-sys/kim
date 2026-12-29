@@ -1,19 +1,16 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Подготовка к богослужению · КиМ</title><link rel="stylesheet" href="/admin/panel.css"><script defer src="/admin/worship.js?v=62"></script><link rel="stylesheet" href="/admin/studio.css"></head>
-<body class="worship studio"><%- include("rail") %><main>
-<% const date=d=>d.split('-').reverse().join('.') %>
-<a href="/admin/notes">← Все записки</a>
-<h1>Подготовка к богослужению</h1>
-<% if(notice){ %><p role="status"><%=notice%></p><% } %>
-<form class="tools" method="get">
+<% const date=d=>d.split('-').reverse().join('.')
+const period=(from?'&from='+from:'')+(to?'&to='+to:'') %>
+<form class="tools nd-day" method="get" action="/admin/notes">
 <label>Дата службы<input required name="day" type="date" value="<%=day%>"></label>
-<label>Записки с<input name="from" type="date" value="<%=from%>"></label>
+<label>Приём записок с<input name="from" type="date" value="<%=from%>"></label>
 <label>по<input name="to" type="date" value="<%=to%>"></label>
-<button>Показать</button></form>
-<p id="dateHint" hidden role="status">Нажмите «Показать», чтобы открыть списки на новую дату.</p><p>Период ограничивает только входящие. Сорокоусты включаются в каждую выбранную литургию с даты начала до 40 подтверждений. Одна литургия в день, по Москве.</p>
-<details id="choose" class="box" <%=groups.length?'':'open'%>><summary>Новые записки · <%=inbox.length%></summary>
+<button>Показать</button>
+<p>Период приёма действует только для новых записок.</p></form>
+<p id="dateHint" hidden role="status">Нажмите «Показать», чтобы открыть списки на новую дату.</p>
+<%- include('notes-inbox') %>
+<details id="choose" class="box" <%=groups.length?'':'open'%>><summary>Добавить к службе · <%=inbox.length%></summary>
 <% if(inbox.length){ %>
-<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>">
+<form method="post" action="/admin/notes/worship"><%-include('worship-fields')%>
 <p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>
 <% for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue %>
 <fieldset><legend><%=batch[0].title%></legend><label><input type="checkbox" class="all"> Выбрать все доступные</label>
@@ -21,39 +18,50 @@
 <% } %>
 <div class="tools"><label>Вид требы<select name="rite"><% for(const [k,v] of Object.entries(rites)){ %><option value="<%=k%>"><%=v%></option><% } %></select></label>
 <button name="op" value="assign">Добавить на <%=date(day)%></button></div></form>
-<% }else{ %><p>Нет новых записок за выбранное время. Свободные просьбы остаются во входящих прихода.</p><% } %></details>
-<h2 id="lists">Списки на <%=date(day)%></h2>
-<% if(!groups.length){ %><button disabled>Печать / PDF</button> Добавьте записки на эту дату или выберите другой день.<% } %>
+<% }else{ %><p>Нет новых записок за выбранное время. Свободные просьбы доступны в разделе «Все записки и просьбы».</p><% } %></details>
+<details class="box" id="assigned"><summary>Назначенные записки и сорокоусты · <%=assigned.length%></summary>
+<p>Сорокоуст продолжается до 40 подтверждённых литургий. За одну дату по Москве учитывается одно поминовение.</p>
+<% for(const n of assigned){ %><div class="entry"><a href="?day=<%=n.start%><%=period%>"><%=date(n.start)%></a> · <%=rites[n.rite]%> · <%=n.title%>
+<p><%=n.lines.join(', ')%></p><b><%=n.total%> из <%=n.limit%> · <%=n.closed?'Завершено':'Осталось '+(n.limit-n.total)%></b>
+<% if(n.history){ %><details><summary>Даты поминовений</summary><% for(const d of n.history.split(',').sort()){ %><a href="?day=<%=d%><%=period%>"><%=date(d)%></a> <% } %></details><% } %>
+<% if(!n.total&&!n.hasPrint){ %><form method="post" action="/admin/notes/worship"><%-include('worship-fields')%><input type="hidden" name="id" value="<%=n.id%>"><button name="op" value="remove">Вернуть во входящие</button></form><% } %></div><% } %></details>
+
+<section id="lists">
+<div class="nd-heading"><h2>Списки на <%=date(day)%></h2><span id="selection" aria-live="polite"></span></div>
 <% if(groups.length){ %>
-<div class="tools"><label>Бумага<select id="paper"><option>A4</option><option>A5</option></select></label>
+<div class="tools nd-print">
+<label>Включить в печать<select id="pick-rite">
+<option value="pending">Ожидают поминовения</option>
+<option value="all">Все списки</option>
+<% for(const [code,title] of Object.entries(rites)){if(groups.some(g=>g.rite===code)){ %><option value="<%=code%>"><%=title%></option><% }} %>
+<option value="custom">Выбрать вручную</option></select></label>
+<label>Бумага<select id="paper"><option>A4</option><option>A5</option></select></label>
 <label>Размер имён<select id="size"><% for(const x of [16,20,24,28]){ %><option <%=x===20?'selected':''%>><%=x%></option><% } %></select></label>
-<button type="button" id="print">Печать / PDF</button></div>
-<p>Проверьте формат бумаги в диалоге печати. После печати отметьте результат отдельно. Если прочитали часть списка, отметьте только полностью прочитанные записки.</p>
-<% }else{ %><p>На эту дату списков пока нет. Выберите записки выше или измените дату службы.</p><% } %>
+<button type="button" id="print"><%-include('icons',{n:3})%> Печать / PDF</button></div>
+<p>Проверьте выбранные списки и формат бумаги. Печать и поминовение отмечаются отдельно.</p>
+<% }else{ %><p>На эту дату списков пока нет. Откройте «Добавить к службе» или выберите другую дату.</p><% } %>
+</section>
 <% for(const g of groups){ %>
-<section class="box sheet">
+<section class="box sheet" data-rite="<%=g.rite%>" data-done="<%=g.done%>">
 <label class="no"><input type="checkbox" class="pick" <%=g.done?'':'checked'%>> Включить в печать · <%=g.printed?'Распечатано':'Печать не отмечена'%> · <%=g.done?'Помянуто':'Ожидает поминовения'%></label>
 <small>Кирилл и Мефодий · Пулковские высоты</small>
-<h2><%=g.title%></h2><strong><%=rites[g.rite]%> · <%=date(day)%></strong>
+<div class="print-list">
+<div class="print-head"><div><h2><%=g.title%></h2><strong><%=rites[g.rite]%> · <%=date(day)%></strong></div></div>
+<div class="print-body">
 <p>Имён — <%=g.names.length%> · Записок — <%=g.items.length%></p>
 <div class="roll"><% for(const name of g.names){ %><div><%=name%></div><% } %></div>
-<form method="post" class="tools"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>"><input type="hidden" name="key" value="<%=g.key%>">
+</div></div>
+<form method="post" action="/admin/notes/worship" class="tools"><%-include('worship-fields')%><input type="hidden" name="key" value="<%=g.key%>">
 <% if(g.done){ %><button name="op" value="undo">Отменить подтверждение списка</button>
-<% }else{ %><% if(!g.printed){ %><button name="op" value="print">Распечатано</button><% }else{ %><button name="op" value="unprint">Снять отметку печати</button><% } %>
+<% }else{ %><% if(!g.printed){ %><button name="op" value="print">Отметить печать</button><% }else{ %><button name="op" value="unprint">Снять отметку печати</button><% } %>
 <% if(day<=now){ %><button name="op" value="done">Помянуто · весь список</button><% }else{ %>Подтверждение с <%=date(day)%><% } %><% } %></form>
 <% if(g.items.length>1&&day<=now){ %>
 <details class="no subset"><summary><%=g.done?'Отменить отметку у отдельных записок':'Помянули часть списка?'%></summary>
-<form method="post">
-<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>">
+<form method="post" action="/admin/notes/worship">
+<%-include('worship-fields')%>
 <input type="hidden" name="key" value="<%=g.key%>"><input type="hidden" name="scope" value="selected">
 <p>Отметка действует на все имена одной записки.</p>
 <% for(const n of g.items){ %><label class="entry"><input type="checkbox" name="selected" value="<%=n.id%>"> № <%=n.id.slice(0,8)%> · <%=date(n.received)%> · <%=n.lines.join(', ')%></label><% } %>
 <button name="op" value="<%=g.done?'undo':'done'%>"><%=g.done?'Отменить для выбранных':'Помянуто · только выбранные'%></button>
 </form></details><% } %>
 </section><% } %>
-<details class="box"><summary>Назначенные записки и остаток сорокоустов · <%=assigned.length%></summary>
-<% for(const n of assigned){ %><div class="entry"><a href="?day=<%=n.start%>"><%=date(n.start)%></a> · <%=rites[n.rite]%> · <%=n.title%>
-<p><%=n.lines.join(', ')%></p><b><%=n.total%> из <%=n.limit%> · <%=n.closed?'Завершено':'Осталось '+(n.limit-n.total)%></b>
-<% if(n.history){ %><details><summary>Даты поминовений</summary><% for(const d of n.history.split(',').sort()){ %><a href="?day=<%=d%>"><%=date(d)%></a> <% } %></details><% } %>
-<% if(!n.total&&!n.hasPrint){ %><form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>"><input type="hidden" name="id" value="<%=n.id%>"><button name="op" value="remove">Вернуть во входящие</button></form><% } %></div><% } %></details>
-</main></body></html>

@@ -3,6 +3,16 @@ const key='kim.demo.v66',now=Date.now(),date=n=>new Date(now+n*86400000).toLocal
 const rites={once:'Литургия',forty:'Сорокоуст',prayer:'Молебен',memorial:'Панихида'}
 const validEmail=s=>s.length<=254&&/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)
 function backup(time){return {name:String(time),time:new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:49152,health:'Исправна · пример'}}
+function addServiceExamples(notes){
+ for(const [id,kind,rite,names] of [
+  ['DEMO-M01','health','prayer','Светланы Нины Ксении'],
+  ['DEMO-P01','repose','memorial','Георгия Бориса Петра']
+ ]){
+  if(notes.some(n=>n.id===id))continue
+  const lines=names.split(' ')
+  notes.push({id,kind,title:sample.delivery[kind].title,created:now,state:'sent',body:lines.join('\n'),lines,rite,start:today,days:[],prints:[]})
+ }
+}
 function seed(){
  const names=['Мария','Иван','София','Павел','Анна','Ольга','Вера','Алексей','Николай','Татьяна','Сергей','Елена']
  const questions=['Как подготовить ребёнка к первой исповеди?','Можно ли прийти на службу с коляской?','Когда можно поговорить со священником?','Как подать записку о здравии родных?','Какие молитвы почитать перед дорогой?','С чего начать чтение Евангелия дома?','Можно ли крестить двух детей в один день?','Как добраться до поклонного креста?','Что взять с собой на крещение?','Будет ли молебен в воскресенье?','Как помочь на стройке храма?','Когда начинается вечерняя служба?']
@@ -18,6 +28,7 @@ function seed(){
   return {id:'DEMO-00'+(i+1),kind,title:sample.delivery[kind].title,created:now-(i?i*600000:345600000),state:i===7?'failed':'sent',body:s.split(' ').join('\n'),lines:s.split(' '),rite:i>=6?'':i===0||i===4?'forty':'once',start:i?today:date(-3),days:history,prints:[]}
  })
  const docs=['Как впервые прийти на службу','О чём пишут в записке','Домашнее чтение Евангелия'].map((title,i)=>({id:'0'+(i+1),title,answer:['Можно начать с короткого посещения.','В записке указывают имена тех, о ком просят помолиться.','Начните с небольшого отрывка.'][i],body:['Если вы впервые пришли в храм и не знаете, куда встать, спросите дежурного у входа.','Имена живых и усопших пишут отдельно. Если не знаете, как записать имя, уточните в храме.','Прочитайте несколько строк. Если какой-то стих вызвал вопрос, запишите его и спросите священника.'][i],author:'Редактор',stage:['draft','editing','review'][i],type:'Заметка',path:'Демо',rev:1,issues:['Проверка'],seo:title}))
+ addServiceExamples(notes)
  const example={sourceNote:'Учебный источник',sourceBy:'Редактор',rightsNote:'Учебный пример',rightsBy:'Редактор',linksOK:true,responsible:'Редактор',reviewDate:date(28)}
  Object.assign(docs[2],example)
  for(const [id,title,body] of [
@@ -44,12 +55,18 @@ function seed(){
 }
 let db,section,edit,service,params,controller,notice='',search=''
 try{db=JSON.parse(sessionStorage.getItem(key))}catch{}
-db??=seed()
+if(db)addServiceExamples(db.notes)
+else db=seed()
+// Keep edits in existing tabs and add only the new album example.
+for(const row of sample.rows){
+ if(row.kind==='album'&&!db.rows.some(r=>r.id===row.id))db.rows.push(structuredClone(row))
+}
 for(const v of db.visits){v.id??=v.day+'-'+v.time.replace(':','');v.rev??=1}
 db.overrides.search=demoReports.restoreSearch(db.overrides.search)
 function sheets(day){
  const groups=[],inbox=[],assigned=[]
  for(const n of db.notes){
+  if(!['health','repose'].includes(n.kind))continue
   n.confirmed=n.days.length
   n.received=new Date(n.created).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
   if(!n.rite){if((!params.from||n.received>=params.from)&&(!params.to||n.received<=params.to))inbox.push(n);continue}
@@ -62,6 +79,12 @@ function sheets(day){
   g.items.push(n);g.names.push(...n.lines);g.printed&&=n.prints.includes(day)
  }
  return {groups,inbox,assigned,rites,day,now:today,from:params.from||'',to:params.to||''}
+}
+function notesPath({day,from,to},anchor=''){
+ const query=new URLSearchParams({day})
+ if(from)query.set('from',from)
+ if(to)query.set('to',to)
+ return 'notes?'+query+(anchor?'#'+anchor:'')
 }
 const firstReading=Object.keys(demoRefs)[0],lastReading=Object.keys(demoRefs).at(-1)
 const readingOn=day=>Object.hasOwn(demoRefs,day)?demoRefs[day]:undefined
@@ -280,10 +303,10 @@ function demoVoice(){
 }
 function draw(preview=null){
  controller?.abort();controller=new AbortController()
- const raw=location.hash.slice(1)||'today', [path,anchor]=raw.split('#'),[k,qs]=path.split('?')
+ const raw=location.hash.slice(1)||'today', [path,anchor]=raw.replace(/^notes\/worship(?=[?#]|$)/,'notes').split('#'),[k,qs]=path.split('?')
  params=Object.fromEntries(new URLSearchParams(qs))
- section=Object.hasOwn(db.names,k)||['today','notes/worship','articles/series'].includes(k)?k:'today'
- const view=({'today':'today','notes/worship':'worship','articles/series':'series'})[section]||'panel'
+ section=Object.hasOwn(db.names,k)||['today','articles/series'].includes(k)?k:'today'
+ const view=({'today':'today','articles/series':'series'})[section]||'panel'
  service=sheets(/^\d{4}-\d\d-\d\d$/.test(params.day)?params.day:today)
  if(section==='events')db.visits=db.visits.filter(r=>moscowTime(r.day+'T'+r.time)>Date.now()).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))
  const items=db.rows.filter(r=>r.section===section).sort((a,b)=>a.position-b.position)
@@ -309,13 +332,12 @@ function draw(preview=null){
  }
  const model={...db,visits:section==='events'?db.visits:null,primary:true,ownerView:true,account:'Отец Кирилл · демо',printAllowed:true,section,items,edit,form:!!edit||params.edit==='new',enabled:true,ready:true,can:()=>true,write:true,stale:false,csrf:'',notice:'',probe:{ready:db.connections.every(c=>c.connected),...db.probe},mailNotice:null,testNotice:null,
  unreadCount:mail.filter(q=>!q.seen).length,questions:{...db.questions,open:Number(params.open),rows:mail.filter(q=>!unread||!q.seen),unread,more:false},
- report,editor:editor()}
+ report,editor:editor(),service:section==='notes'?service:null,album:section==='events'&&(edit?.kind==='album'||params.kind==='album')}
  if(section==='notes'){
   model.ready=db.connections.some(c=>c.kind==='smtp'&&c.connected)&&Object.values(db.delivery).some(r=>r.enabled&&r.to)
   model.notes=db.notes.slice().sort((a,b)=>Number(a.state==='sent')-Number(b.state==='sent')||b.created-a.created)
  }
  if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,delivery,overdue,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
- if(view==='worship')Object.assign(model,service)
  if(view==='series')Object.assign(model,{section:'articles',rows:db.series.map(seriesStatus).sort((a,b)=>a.date.localeCompare(b.date)),card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
  if(section==='backups'){
   model.backups=db.backups.map((b,i)=>i===0||params.verify===b.name?b:{...b,health:''})
@@ -358,7 +380,11 @@ function draw(preview=null){
    if(r){a.href='#articles/series?id='+r.id;a.onclick=event=>{event.preventDefault();previewText(r.title,r.body)};continue}
   }
   if(h.startsWith('/admin/contacts.csv')){a.dataset.export=h.split('=').pop();a.href='#contacts';continue}
-  if(h.startsWith('/admin/'))a.href='#'+h.slice(7)
+  if(h.startsWith('/admin/notes/worship'))h=h.replace('/admin/notes/worship','/admin/notes')
+  if(section==='notes'&&h.startsWith('?day=')){
+   const day=new URLSearchParams(h.split('#')[0]).get('day')
+   a.href='#'+notesPath({...service,day},h.split('#')[1]||'lists')
+  }else if(h.startsWith('/admin/'))a.href='#'+h.slice(7)
   else if(h.startsWith('?'))a.href='#'+section+h
   else if(h.startsWith('#'))a.href='#'+path+h
   else if(h.startsWith('/'))a.href='..'+h
@@ -399,27 +425,51 @@ function draw(preview=null){
   if(box.dataset.state==='received')box.querySelector('p[role=status]').textContent='Ответ получен в демо. Подключение к почте не проверялось.'
  }
  bind(controller.signal)
+ window.KimPhotos?.init()
  scrollTo(0,0)
  if(preview)document.querySelector('.visibility textarea[readonly]')?.focus()
- else if(anchor)requestAnimationFrame(()=>{
+ else if(anchor)showAnchor(anchor)
+ if(notice){message(notice);notice=''}
+}
+function showAnchor(anchor){
+ requestAnimationFrame(()=>{
   const el=document.getElementById(anchor)
   if(!el)return
-  if(el.tagName==='DETAILS')el.open=true
+  for(let parent=el;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true
   el.scrollIntoView()
   const bar=document.querySelector('.mobile.top')
   if(bar?.offsetHeight)scrollBy(0,-bar.offsetHeight-8)
  })
- if(notice){message(notice);notice=''}
+}
+async function demoPictures(section,previous,fields,files){
+ const plan=demoPhotos.planPhotos(section,previous,fields,files.length)
+ if(files.some(file=>!['image/png','image/webp','image/jpeg'].includes(file.type)||file.size>8*1024*1024)){
+  throw Error('Выберите JPEG, PNG или WebP до 8 МБ.')
+ }
+ if(files.reduce((sum,file)=>sum+file.size,0)>32*1024*1024)throw Error('За один раз можно загрузить до 32 МБ фотографий.')
+ const paths=[]
+ for(const file of files)paths.push(await imageData(file))
+ return demoPhotos.photoFields(previous,plan,paths)
 }
 async function imageData(file){
- if(!['image/png','image/webp','image/jpeg'].includes(file.type)||file.size>8388608)throw Error('Выберите JPEG, PNG или WebP до 8 МБ.')
- const bitmap=await createImageBitmap(file)
- const ratio=Math.min(1,1100/Math.max(bitmap.width,bitmap.height))
- const c=document.createElement('canvas')
- c.width=Math.max(1,bitmap.width*ratio);c.height=Math.max(1,bitmap.height*ratio)
- c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height)
- bitmap.close()
- return c.toDataURL('image/webp',.82)
+ let bitmap
+ try{
+  bitmap=await createImageBitmap(file)
+  if(bitmap.width*bitmap.height>32000000)throw Error()
+  // Store a small local preview. Leave room for a full album in sessionStorage.
+  const c=document.createElement('canvas')
+  let ratio=Math.min(1,1100/Math.max(bitmap.width,bitmap.height))
+  for(;;){
+   c.width=Math.max(1,Math.round(bitmap.width*ratio))
+   c.height=Math.max(1,Math.round(bitmap.height*ratio))
+   c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height)
+   const data=c.toDataURL('image/webp',.82)
+   if(!data.startsWith('data:image/'))throw Error()
+   if(data.length<=180000||Math.max(c.width,c.height)<=240)return data
+   ratio*=.75
+  }
+ }catch{throw Error('Нужна фотография JPEG, PNG или WebP до 32 мегапикселей.')}
+ finally{bitmap?.close()}
 }
 function bind(signal){
  const rail=document.querySelector('#rail'),toggles=document.querySelectorAll('.toggle')
@@ -438,33 +488,7 @@ function bind(signal){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.classList.contains('visible'))toggle(false)},{signal})
  const day=document.querySelector('#service-day')
  if(day){if(day.showPicker)day.form.classList.add('localized');day.onchange=()=>{if(day.value)day.form.requestSubmit()}}
- for(const all of document.querySelectorAll('.all'))all.onchange=()=>all.closest('fieldset').querySelectorAll('[name=id]:enabled').forEach(el=>el.checked=all.checked)
- const dateInput=document.querySelector('.worship [name=day][type=date]')
- if(dateInput){
-  const checkDate=()=>{
-   const changed=dateInput.value!==service.day
-   document.querySelector('#dateHint').hidden=!changed
-   document.querySelectorAll('main form[method=post] button').forEach(el=>el.disabled=changed)
-  }
-  dateInput.addEventListener('change',checkDate,{signal})
-  checkDate()
- }
- const print=document.querySelector('#print')
- if(print){
-  const size=document.querySelector('#size'),paper=document.querySelector('#paper')
-  const refresh=()=>{
-   document.body.style.setProperty('--names',size.value+'pt')
-   document.body.classList.toggle('compact',paper.value==='A5'||Number(size.value)>20)
-   for(const el of document.querySelectorAll('.pick'))el.closest('.sheet').classList.toggle('omit',!el.checked)
-   const changed=dateInput.value!==service.day
-   print.disabled=changed||!document.querySelector('.pick:checked')
-  }
-  document.addEventListener('change',refresh,{signal});refresh()
-  print.onclick=()=>{
-   const sheet=document.styleSheets[2],i=sheet.insertRule('@page { size:'+paper.value+';margin:14mm }',0)
-   window.print();sheet.deleteRule(i)
-  }
- }
+ window.KimWorship?.init(signal)
 }
 function message(text){
  document.querySelector('.demo-alert')?.remove()
@@ -501,14 +525,22 @@ document.addEventListener('click',e=>{
   download.download='kim-demo.csv';download.click();setTimeout(()=>URL.revokeObjectURL(download.href),1000);return
  }
  if(a.hash.startsWith('#today'))search=''
+ if(section==='notes'&&a.href===location.href&&a.hash.split('#')[2]){
+  e.preventDefault()
+  return showAnchor(a.hash.split('#')[2])
+ }
  if(a.href===location.href){e.preventDefault();draw()}
 })
 document.addEventListener('submit',async e=>{
+ if(e.defaultPrevented)return
  e.preventDefault()
  const form=e.target,url=e.submitter?.getAttribute('formaction')||form.getAttribute('action')||'',fd=new FormData(form),v=Object.fromEntries(fd),op=e.submitter?.value||v.op
  if(url==='/admin/exit')return reset()
  if(form.method==='get'){
-  if(section==='notes/worship'&&v.from&&v.to&&v.from>v.to)return message('Дата начала периода позже даты окончания.')
+  if(section==='notes'&&v.day){
+   if(v.from&&v.to&&v.from>v.to)return message('Дата начала периода позже даты окончания.')
+   return navigate(notesPath(v,url.split('#')[1]))
+  }
   if(section==='today')search=''
   if(section==='visibility'){
    try{demoReports.checkRange(v,today)}catch(err){return message(err.message)}
@@ -525,21 +557,26 @@ document.addEventListener('submit',async e=>{
   search=(v.term||'').trim()
   return navigate('today?day='+v.day)
  }
- let path=section,kind='settings',result='Изменения видны только в этой вкладке.'
+ let path=section,kind='settings',result='Изменения видны только в этой вкладке.',pendingRows
  try{
- if(section==='notes/worship'){
-  path+='?day='+service.day
+ if(section==='notes'&&url==='/admin/notes/worship'){
+  path=notesPath(service,'lists')
   if(v.day!==service.day||document.querySelector('.worship [name=day][type=date]').value!==service.day)return message('Сначала нажмите «Показать».')
   if(op==='assign'){
    const ids=fd.getAll('id')
-   if(!ids.length)return message('Выберите записки.')
+   if(!Object.hasOwn(rites,v.rite)||!ids.length||ids.length>300)return message('Выберите вид требы и до 300 записок.')
    const picked=service.inbox.filter(n=>ids.includes(n.id))
    if(picked.length!==ids.length||picked.some(n=>n.received>v.day))return message('Проверьте дату службы и обновите список записок.')
-   if(picked.some(n=>v.rite==='memorial'&&n.kind==='health'||v.rite==='prayer'&&n.kind==='repose'))return message('Проверьте вид требы.')
+   if(picked.some(n=>v.rite==='memorial'&&n.kind==='health'||v.rite==='prayer'&&n.kind==='repose'))return message('Для молебна выберите записки о здравии, для панихиды — об упокоении.')
    for(const n of picked)Object.assign(n,{rite:v.rite,start:v.day})
-  }else if(op==='remove')db.notes.find(n=>n.id===v.id).rite=''
-  else{
+  }else if(op==='remove'){
+   const row=db.notes.find(n=>n.id===v.id)
+   if(!row?.rite||row.days.length||row.prints.length)return message('Уже есть отметки. Обновите список.')
+   row.rite=''
+  }else{
    const group=service.groups.find(g=>g.key===v.key)
+   if(!group||!['done','undo','print','unprint'].includes(op)||group.done!==(op==='undo'))return message('Список изменился. Обновите страницу и проверьте имена.')
+   if(op==='done'&&v.day>today)return message('Подтвердить поминовение можно только в день службы или позднее.')
    const selected=group.items.filter(n=>!v.scope||fd.getAll('selected').includes(n.id))
    if(!selected.length)return message('Выберите записку.')
    if(['done','undo'].includes(op)&&!confirm('Изменить отметку поминовения в демо?'))return
@@ -601,10 +638,18 @@ document.addEventListener('submit',async e=>{
   const eventConfirmed=v.eventConfirmed==='yes',venue=v.venue?.trim()||'',address=v.address?.trim()||''
   if(eventConfirmed&&(!v.date||!venue||!address))return message('Укажите точную дату, площадку и адрес мероприятия.')
   if(!v.title.trim())return message('Укажите название.')
-  const image=v.photo?.size?await imageData(v.photo):edit?.image||''
+  if(form.dataset.saving)return
+  form.dataset.saving='1'
+  let fields
+  try{
+   fields=await demoPictures(section,edit,v,fd.getAll('photo').filter(file=>file.size>0))
+  }catch(err){
+   if(form.isConnected)message(err.message)
+   return
+  }finally{delete form.dataset.saving}
   if(!form.isConnected)return
-  const item={...edit,id:edit?.id||String(Date.now()),section,image,title:v.title.trim(),eventConfirmed,venue,address,rev:(edit?.rev||1)+1,body:v.body,position:Number(v.position),price:v.price,date:v.date,status:v.status,alt:v.alt,published:op==='publish'}
-  db.rows=db.rows.filter(r=>r.id!==item.id).concat(item);kind='content'
+  const item={...edit,id:edit?.id||String(Date.now()),section,...fields,title:v.title.trim(),eventConfirmed,venue,address,rev:(edit?.rev||1)+1,body:v.body,position:Number(v.position),price:v.price,date:v.date,status:v.status,published:op==='publish'}
+  pendingRows=db.rows.filter(r=>r.id!==item.id).concat(item);kind='content'
  }else if(section==='users'){
   const email=v.email.trim().toLowerCase(),selected=fd.getAll('rights'),permissions=[]
   if(!validEmail(email))return message('Проверьте адрес почты.')
@@ -727,6 +772,7 @@ document.addEventListener('submit',async e=>{
    kind='unsubscribe'
   }
  }else if(section==='notes'){
+  path=notesPath(service)
   if(v.kind){
    const fields={enabled:v.enabled==='yes'}
    for(const name of ['place','term','to','owner'])fields[name]=v[name].trim()
@@ -832,11 +878,20 @@ document.addEventListener('submit',async e=>{
   kind='content'
   path+='?id='+id
  }else return message('Это действие недоступно в демонстрационной панели.')
- db.activity.unshift({kind,stamp:Date.now(),actor:'Администратор',status:'Только демо'})
- db.activity.length=Math.min(200,db.activity.length)
- try{sessionStorage.setItem(key,JSON.stringify(db))}catch{result='Места в браузере недостаточно. Изменения до обновления страницы.'}
+ const activity=[{kind,stamp:Date.now(),actor:'Администратор',status:'Только демо'},...db.activity.slice(0,199)]
+ const next={...db,rows:pendingRows||db.rows,activity}
+ try{sessionStorage.setItem(key,JSON.stringify(next))}catch(error){
+  if(pendingRows&&error.name==='QuotaExceededError')return message('В браузере не хватает места. Изменения не сохранены. Попробуйте выбрать меньше снимков.')
+  result='Хранилище браузера недоступно. Изменения сохранятся до обновления страницы.'
+ }
+ db=next
  notice=result;navigate(path)
  }catch(err){console.error(err);message('Проверьте данные. Действие не выполнено.')}
 })
-window.addEventListener('hashchange',()=>draw())
+window.addEventListener('hashchange',event=>{
+ // Following an in-page link must not discard checked sheets or unfinished edits.
+ const [,path,anchor]=event.newURL.split('#')
+ if(!notice&&section==='notes'&&anchor&&event.oldURL.split('#')[1]===path)return showAnchor(anchor)
+ draw()
+})
 draw()

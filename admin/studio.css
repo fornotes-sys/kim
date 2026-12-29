@@ -71,3 +71,56 @@ body.studio:not(.today){padding:0}
 .web-source small{display:block;color:#54615e;font-size:13px;text-transform:none;letter-spacing:normal;margin-top:5px}
 .web-source time{white-space:nowrap}
 .web-source .ai-setting button{margin:4px 8px 4px 0}
+
+/* The inbox, service roster and print run share the same screen. */
+@media screen{
+ .studio:not(.today) main.notes-desk{max-width:1180px;padding-top:0}
+ .studio .notes-desk .line{margin:12px 0}
+ .studio .notes-desk .box,.notes-desk #lists,.notes-desk .nd-day{max-width:none;border-radius:12px;border:1px solid #dce1db;background:white}
+ .notes-desk .nd-day,.notes-desk #lists{padding:16px 20px}
+ .studio .notes-desk .tools{gap:10px 14px}
+ .studio .notes-desk .tools label{margin:0;font:600 14px/1.35 Arial;color:#294941}
+ .studio .notes-desk .tools :is(select,input[type=date]){margin-top:5px;height:40px;padding:8px 11px;background:white;border-radius:8px;font-size:15px;min-width:0;border-color:#cdd7d1}
+ .studio .notes-desk .tools button{min-height:40px;font-size:14px}
+ .studio .notes-desk .tools p,.studio .notes-desk #lists p{width:100%;margin:0;color:#586965;font-size:13px;max-width:none}
+ .studio .notes-desk>details.box{padding:0 20px}
+ .studio .notes-desk>details[open].box{padding-bottom:17px}
+ .notes-desk>details>summary{padding:14px 0;font:600 15px/1.4 Arial;color:#174e45;cursor:pointer}
+ .notes-desk>details>summary::marker{color:#508675}
+ .notes-desk .note-item>details>summary{font-weight:500;cursor:pointer}
+ .notes-desk #lists{margin-top:20px;background:#e8f1ec;border-color:#cedfd5}
+ .notes-desk .nd-heading{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;justify-content:space-between}
+ .notes-desk .nd-heading h2{font:600 20px/1.35 Arial;color:#153f38}
+ .notes-desk .nd-heading span{color:#305d54;font-size:14px}
+ .studio .notes-desk .nd-print{margin:14px 0}
+ .notes-desk #print{display:inline-flex;align-items:center;justify-content:center;gap:9px;margin-left:auto}
+ .studio .notes-desk .sheet{padding:16px 20px;margin-top:12px}
+ .notes-desk .sheet:has(.pick:checked){border-color:#9bb9ab;box-shadow:inset 4px 0 #297463}
+ .notes-desk .sheet>label.no{display:flex;align-items:center;gap:8px;text-align:left;margin:0 0 16px;font-weight:500;color:#375a53;border-bottom:1px solid #e6ebe7;padding-bottom:12px}
+ .notes-desk .sheet input[type=checkbox]{flex-shrink:0;margin:0}
+ .notes-desk .sheet .roll{max-width:720px;margin:12px auto;overflow-wrap:anywhere}
+ .notes-desk .sheet .print-body>p{margin:6px auto}
+ .notes-desk .sheet .tools button{background:#edf4f0;border:1px solid #cddbd4;color:#164e45}
+ .notes-desk .sheet .tools button:hover{background:#d9ebe1}
+ .notes-desk .tools button:hover,.notes-desk #print:hover{background-color:#0f453f}
+ .notes-desk.nd-stale .sheet{opacity:.7}
+ .notes-desk #dateHint{border-radius:8px}
+ .notes-desk .sheet .tools{margin:12px 0 4px}
+}
+@media screen and (max-width:740px){
+ .studio .notes-desk .nd-day,.studio .notes-desk .nd-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .studio .notes-desk .tools.nd-day>:first-child,.notes-desk .nd-day button,.notes-desk .nd-day p,.notes-desk .nd-print>:first-child,.notes-desk #print{grid-column:1/-1;width:100%}
+ .studio .notes-desk>details.box,.studio .notes-desk #lists,.studio .notes-desk .sheet,.studio .notes-desk .nd-day{padding-inline:13px}
+ .studio .notes-desk .tools label{min-width:0}
+ .studio .notes-desk .tools :is(select,input[type=date]){font-size:16px;padding:6px}
+ .notes-desk .sheet .tools button{width:100%}
+}
+@media print{
+ .notes-desk.nd-stale .sheet,.notes-desk .sheet:has(.pick:not(:checked)),.worship .demo-alert,.worship .demo-bar{display:none!important}
+ .notes-desk .sheet{max-width:none}
+ /* Повторяем вид требы, название и дату на продолжении списка. */
+ .notes-desk .sheet .print-list{display:table;width:100%;table-layout:fixed}
+ .notes-desk .sheet .print-head{display:table-header-group;break-inside:avoid}
+ .notes-desk .sheet .print-body{display:table-cell}
+ .notes-desk .sheet .roll{overflow-wrap:anywhere}
+}

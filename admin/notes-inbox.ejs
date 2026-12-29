@@ -1,0 +1,9 @@
+<details id="all-notes" class="box" <%=service?'':'open'%>><summary>Все записки и просьбы · <%=notes.length%></summary>
+<p><%=ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'%></p>
+<% if(!notes.length){ %><p>Записок пока нет.</p><% } %>
+<% for(const n of notes){ %>
+<article class="box note-item"><details><summary><%=n.title%> · <%=new Date(n.created).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=n.state==='failed'?'Ошибка отправки':n.state==='pending'?'В очереди':'Отправлено'%> · № <%=n.id.slice(0,8)%></summary><small><%=new Date(n.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> · <%=({sent:'Принято почтовым сервером',pending:'В очереди',failed:'Ошибка отправки'})[n.state]%> · № <%=n.id.slice(0,8)%></small>
+<h2><%=n.title%></h2><p>Принята сайтом<% if(n.state==='sent'){ %> · Передана в приход по почте<% } %><% if(n.confirmed){ %> · Поминовение подтверждено вручную, чтений — <%=n.confirmed%><% } %></p><p><%=n.body%></p>
+<% if(n.state==='failed'&&ready&&write){ %><form method="post" action="/admin/notes"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=n.id%>"><button>Отправить повторно</button></form><% } %></details></article>
+<% } %>
+</details>

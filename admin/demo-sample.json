@@ -642,6 +642,40 @@
     },
     {
       "section": "events",
+      "id": "temple-project",
+      "kind": "album",
+      "title": "Каким будет храм на Пулковских высотах",
+      "body": "На четырёх видах проекта можно рассмотреть колокольню, главный вход и купола будущего храма.",
+      "image": "assets/img/hero-temple-3-4.jpg",
+      "alt": "Фасад будущего храма с колокольней и двумя ярусами окон",
+      "cover": 1,
+      "photos": [
+        {
+          "image": "assets/img/hero-temple-photomontage.jpg",
+          "alt": "Место будущего храма среди жилых кварталов"
+        },
+        {
+          "image": "assets/img/hero-temple-3-4.jpg",
+          "alt": "Фасад будущего храма с колокольней и двумя ярусами окон"
+        },
+        {
+          "image": "assets/img/hero-temple-side.jpg",
+          "alt": "Вход в храм со стороны звонницы"
+        },
+        {
+          "image": "assets/img/temple-aerial.jpg",
+          "alt": "Купола и очертания кровли с высоты"
+        }
+      ],
+      "status": "",
+      "price": "",
+      "date": "",
+      "position": 5,
+      "published": true,
+      "rev": 1
+    },
+    {
+      "section": "events",
       "id": "parish",
       "title": "Встреча на месте будущего храма",
       "body": "Здесь, на Пулковских высотах, мы собираемся на молитву. На общем снимке самые маленькие прихожане стоят в первом ряду.",

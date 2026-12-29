@@ -68,6 +68,52 @@ async function registry(dir,dest){
  try{await backup(db,dest)}finally{db.close()}
  verify(dest,sha(dest))
 }
+const albumTitle='Учебный закрытый альбом'
+const captions=['Второй снимок','Обложка','Первый снимок']
+async function addAlbum(app){
+ const form=new FormData()
+ form.set('csrf',app.csrf)
+ form.set('title',albumTitle)
+ form.set('kind','album')
+ form.set('cover','1')
+ form.set('pictures',JSON.stringify([1,2,0].map((file,i)=>({file,alt:captions[i]}))))
+ for(const name of ['seal-red.webp','seal-gold.webp','event-choir.webp']){
+  form.append('photo',new Blob([fs.readFileSync(join(admin,'../docs/assets/img',name))]),name)
+ }
+ assert.equal((await app.call('/admin/events',form)).status,303)
+}
+
+async function verifyAlbum(dir,app){
+ const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
+ let album
+ try{
+  const rows=db.prepare("SELECT doc FROM items WHERE json_extract(doc,'$.kind')='album'").all()
+  assert.equal(rows.length,1)
+  album=JSON.parse(rows[0].doc)
+ }finally{db.close()}
+ assert.equal(album.published,false)
+ assert.equal(album.title,albumTitle)
+ assert.deepEqual(album.photos.map(p=>p.alt),captions)
+ assert.equal(album.cover,1)
+ assert.equal(album.image,album.photos[1].image)
+ assert.equal(album.alt,captions[1])
+ assert.equal(new Set(album.photos.map(p=>p.image)).size,3)
+ for(const {image} of album.photos){
+  assert.match(image,/^\/media\/[a-f0-9]{64}$/)
+  const privatePath=image.replace('/media/','/admin/image/')
+  const saved=await app.call(privatePath)
+  assert.equal(saved.status,200)
+  assert.equal(createHash('sha256').update(Buffer.from(await saved.arrayBuffer())).digest('hex'),image.slice(7))
+  for(const [path,status] of [[image,404],[privatePath,303]]){
+   const response=await fetch(app.base+path,{redirect:'manual',signal:AbortSignal.timeout(10000)})
+   assert.equal(response.status,status)
+   await response.body?.cancel()
+  }
+ }
+ for(const path of ['/','/events.html'])assert.ok(!(await app.get(path)).includes(albumTitle))
+ return album
+}
+
 async function boot(path){
  const s=createServer()
  s.listen(0,'127.0.0.1')
@@ -132,6 +178,8 @@ try{
  assert.equal(img.status,200)
  const bytes=Buffer.from(await img.arrayBuffer())
  assert.ok(bytes.length>100)
+ await addAlbum(original)
+ const album=await verifyAlbum(source,original)
  const narration='narration/01-text-'+'a'.repeat(64)+'.mp3'
  mkdir(join(source,'narration'));fs.writeFileSync(join(source,narration),randomBytes(1024))
  // The temporary database contains one extra, unapproved revision. Check it
@@ -184,6 +232,7 @@ try{
  const photo=await mirror.call(image)
  assert.equal(photo.status,200)
  assert.ok(bytes.equals(Buffer.from(await photo.arrayBuffer())))
+ assert.deepEqual(await verifyAlbum(target,mirror),album)
  assert.equal(sha(join(target,narration)),first.files[narration].sha256)
  assert.ok(!(await mirror.get('/admin/contacts.csv')).includes(contact))
  assert.ok((await mirror.get('/admin/contacts.csv?topic=family')).includes(contact))
@@ -197,7 +246,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)

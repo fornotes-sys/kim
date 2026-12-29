@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import {join,dirname,basename,resolve,sep} from 'node:path'
 import {createHash} from 'node:crypto'
+import {verifyMedia} from './backup-media.mjs'
 import {backup,DatabaseSync} from 'node:sqlite'
 
 const main='kim.sqlite',ledger='subscriptions.sqlite',manifest='manifest.json'
@@ -45,6 +46,7 @@ function inspect(file,role){
   check(db.prepare('PRAGMA integrity_check').get().integrity_check==='ok','SQLite integrity check failed')
   check(!db.prepare('PRAGMA foreign_key_check').get(),'SQLite references failed')
   for(const name of roles[role])check(db.prepare("SELECT 1 FROM sqlite_schema WHERE name=? AND type='table'").get(name),'Unexpected database role')
+  if(role===main)verifyMedia(db)
  }finally{db.close()}
 }
 async function snapshot(src,out){

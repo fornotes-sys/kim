@@ -48,7 +48,7 @@ export function worship(db,mail,check){
  }
  function change(b){
   const {day,op,rite}=b
-  const v=view(day)
+  const v=view(day,b.from,b.to)
   if(op==='assign'){
    const ids=[b.id].flat()
    check(Object.hasOwn(rites,rite)&&ids.length&&ids.length<=300,'Выберите до 300 записок')

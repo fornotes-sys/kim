@@ -3,7 +3,7 @@
 <%
 const icon=n=>include('icons',{n}),total=counts[0]+counts[1]
 const url=filter=>'?'+new URLSearchParams({day,filter})
-const worship='/admin/notes/worship?day='+day
+const worship='/admin/notes?day='+day
 const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
 %>
 <main><header>Управление приходом<em><a href="/">Открыть сайт　↗</a></em></header>
@@ -27,8 +27,8 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
 <% if(printAllowed){ %><div class="paper print"><section><h2>К богослужению</h2></section>
 <form class="date"><%-icon(5)%><label for="service-day"><%=new Date(day+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Moscow'})%></label><input id="service-day" aria-label="Дата службы" type="date" name="day" required value="<%=day%>"><button aria-label="Показать списки на дату"><%-icon(10)%></button></form>
 <% if(total){ %><div class="stats"><% counts.forEach((v,n)=>{ %><div><b><%=v%></b><small><%=n?'Об упокоении':'О здравии'%></small></div><% }) %></div>
-<a class="action" href="<%=worship%>#lists"><%-icon(3)%>Распечатать записки</a>
-<% }else{ %><p>На эту дату нет имён, ожидающих поминовения. Выберите другую дату или добавьте записки.</p><a class="link" href="<%=worship%>#choose">Выбрать записки →</a><button disabled><%-icon(3)%>Распечатать записки</button><% } %></div><% } %>
+<a class="action" href="<%=worship%>#lists"><%-icon(3)%>Списки и печать</a>
+<% }else{ %><p>На эту дату нет имён, ожидающих поминовения. Выберите другую дату или добавьте записки.</p><a class="link" href="<%=worship%>#choose">Выбрать записки →</a><button disabled><%-icon(3)%>Списки и печать</button><% } %></div><% } %>
 <% if(names.routes){ const issue=links.find(l=>!l.ok) %>
 <% if(issue){ %><a class="mobile health" href="<%=issue.url%>"><%-icon(7)%><%=issue.title%> · проверить<em>Связь →</em></a><% } %>
 <div class="paper"><section><h2>Связь</h2></section>
