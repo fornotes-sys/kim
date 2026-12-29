@@ -16,7 +16,8 @@ const mailState={sent:'Отправлено',pending:'В очереди',failed:
 %>
 <details id="all-notes" class="box" open>
 <summary>Все записки и просьбы · <%=rows.length%></summary>
-<% if(!ready){ %><p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p><% } %>
+<% if(locals.fullPreview){ %><p class="nd-help">Имена вымышлены. Можно назначить записку, распечатать список и отметить поминовение. Приём с сайта и отправка писем выключены.</p>
+<% }else if(!ready){ %><p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p><% } %>
 <% if(!rows.length){ %><p>Записок пока нет.</p><% }else{ %>
 <% if(service){ %>
 <div class="nd-filters" role="group" aria-label="Показать записки" hidden>

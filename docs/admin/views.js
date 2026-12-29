@@ -1063,7 +1063,11 @@ function encode_char(c) {
     ;  }else{
     ; __append("<span>Управление приходом</span>")
     ;  }
-    ;  if(locals.viewingOnly){
+    ;  if(locals.fullPreview){
+    ; __append("<span>")
+    ; __append(escapeFn(s==='notes'?'Учебные записки · Отметки сбрасываются при перезапуске':s==='articles'?'Только просмотр · 200 черновиков':'Только просмотр'))
+    ; __append("</span>")
+    ;  }else if(locals.viewingOnly){
     ; __append("<span>Только просмотр · Черновики видны после входа</span>")
     ;  }else{
     ; __append("<a target=\"_blank\" rel=\"noopener\" href=\"")
@@ -1093,6 +1097,12 @@ function encode_char(c) {
     ; __append("</p>")
     ;  }
     ; __append("\n\n")
+    ;  const locked=locals.fullPreview&&['users','bank','routes','contacts','metrics','backups'].includes(s)
+    ; __append("\n")
+    ;  if(locked){
+    ; __append("<fieldset class=\"preview-locked\" disabled>")
+    ;  }
+    ; __append("\n")
     ;  if(s==='mailbox'){
     ; __append( include('mailbox') )
     ; __append("\n")
@@ -1286,6 +1296,9 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ;  }
+    ;  if(locked){
+    ; __append("</fieldset>")
+    ;  }
     ; __append("</main></body></html>\n")
   }
   return __output;
@@ -1316,7 +1329,7 @@ function encode_char(c) {
   with (locals || {}) {
     ;
 const icon=n=>include('icons',{n})
-const menu=locals.viewingOnly?{...names}:{today:'Сегодня',...names}
+const menu=locals.viewingOnly&&!locals.fullPreview?{...names}:{today:'Сегодня',...names}
 if(names.questions)menu.questions='Входящие'
 if(names.notes)menu.notes='Записки и поминовения'
 if(names.routes)menu.routes='Связь'
@@ -4090,7 +4103,9 @@ const mailState={sent:'Отправлено',pending:'В очереди',failed:
     ; __append("\n<details id=\"all-notes\" class=\"box\" open>\n<summary>Все записки и просьбы · ")
     ; __append(escapeFn(rows.length))
     ; __append("</summary>\n")
-    ;  if(!ready){
+    ;  if(locals.fullPreview){
+    ; __append("<p class=\"nd-help\">Имена вымышлены. Можно назначить записку, распечатать список и отметить поминовение. Приём с сайта и отправка писем выключены.</p>\n")
+    ;  }else if(!ready){
     ; __append("<p>Приём выключен. Настройте SMTP и адрес прихода на сервере.</p>")
     ;  }
     ; __append("\n")
@@ -5061,7 +5076,13 @@ const url=filter=>'?'+new URLSearchParams({day,filter})
 const worship='/admin/notes?day='+day
 const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
 
-    ; __append("\n<main><header>Управление приходом<em><a href=\"/\">Открыть сайт　↗</a></em></header>\n<article><h1>Сегодня</h1><span>")
+    ; __append("\n<main><header>Управление приходом<em>")
+    ;  if(locals.fullPreview){
+    ; __append("Закрытый просмотр")
+    ;  }else{
+    ; __append("<a href=\"/\">Открыть сайт　↗</a>")
+    ;  }
+    ; __append("</em></header>\n<article><h1>Сегодня</h1><span>")
     ; __append(escapeFn(date[0].toUpperCase()+date.slice(1)))
     ; __append("</span><em>")
     ;  if(inbox){
@@ -5074,6 +5095,18 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append(escapeFn(total))
     ;  }
     ; __append("</em></article>\n")
+    ;  if(locals.fullPreview){
+    ; __append("\n<div class=\"preview-links\">\n<a href=\"/admin/articles\">")
+    ; __append(icon(4))
+    ; __append("<span>Материалы<small>200 черновиков · Только просмотр</small></span>")
+    ; __append(icon(10))
+    ; __append("</a>\n<a href=\"/admin/notes\">")
+    ; __append(icon(2))
+    ; __append("<span>Записки и поминовения<small>10 учебных записок · Можно проверить отметки</small></span>")
+    ; __append(icon(10))
+    ; __append("</a>\n</div>\n")
+    ;  }
+    ; __append("\n")
     ;  if(primary&&backupWarning){
     ; __append("<a class=\"backup-warning\" role=\"alert\" href=\"/admin/backups\">")
     ; __append(escapeFn(backupWarning))

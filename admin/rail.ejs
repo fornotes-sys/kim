@@ -1,6 +1,6 @@
 <%
 const icon=n=>include('icons',{n})
-const menu=locals.viewingOnly?{...names}:{today:'Сегодня',...names}
+const menu=locals.viewingOnly&&!locals.fullPreview?{...names}:{today:'Сегодня',...names}
 if(names.questions)menu.questions='Входящие'
 if(names.notes)menu.notes='Записки и поминовения'
 if(names.routes)menu.routes='Связь'

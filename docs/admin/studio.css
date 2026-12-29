@@ -339,3 +339,12 @@ body.studio{display:block}
  .studio:not(.today) main.notes-desk{padding-inline:16px}
  .studio .notes-desk>details.box{padding-inline:12px}
 }
+
+@media screen{
+ .studio main .preview-locked{min-width:0;margin:0;padding:0;border:0}
+ .preview-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;margin:0 0 20px}
+ .preview-links a{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid #c6dbd3;border-radius:12px;background:#eef5f1;color:#154e47;font:600 16px/1.35 Arial}
+ .preview-links a:hover{background:#e2f0e9}
+ .preview-links a svg:last-child{margin-left:auto}
+ .preview-links a small{display:block;color:#46645f;margin-top:3px;font:400 13px/1.4 Arial}
+}

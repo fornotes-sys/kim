@@ -28,8 +28,8 @@ test('Render · без HTTPS или исходных подборок редак
  }
 })
 
-if(packets.length===2)test('Render · 200 статей после входа, приватный просмотр без изменения базы',async t=>{
- const env={...base,TMPDIR:home(t)}
+async function launch(t,mode){
+ const env={...base,KIM_RENDER_MODE:mode,TMPDIR:home(t)}
  for(const {file,batch} of packets){
   const packed=brotliCompressSync(readFileSync(file)).toString('base64')
   for(const [i,part] of packed.match(/.{1,12000}/g).entries())env['KIM_PACKET_'+batch.start+'_'+String(i).padStart(2,'0')]=part
@@ -48,6 +48,11 @@ if(packets.length===2)test('Render · 200 статей после входа, п
   if((await call('/healthz').catch(()=>undefined))?.status===200){ready=true;break}
  }
  assert.ok(ready)
+ return call
+}
+
+if(packets.length===2)test('Render · 200 статей после входа, приватный просмотр без изменения базы',async t=>{
+ const call=await launch(t,'review')
  const sign=await call('/admin/login','',{password,section:'articles'})
  assert.equal(sign.status,303)
  const session=sign.headers.get('set-cookie')
@@ -72,4 +77,61 @@ if(packets.length===2)test('Render · 200 статей после входа, п
  assert.equal(list('#rail a').length,1)
  assert.equal((await call('/admin/exit',cookie,{csrf})).status,303)
  assert.equal((await call('/admin/articles',cookie)).status,303)
+})
+
+if(packets.length===2)test('Render · полная панель с учебными записками и закрытыми черновиками',async t=>{
+ const call=await launch(t,'preview')
+ const notes='/admin/notes',worship=notes+'/worship'
+ for(const path of ['/admin/today','/admin/articles',notes,worship,'/admin/users']){
+  const r=await call(path)
+  assert.equal(r.status,303)
+  assert.ok(r.headers.get('location').startsWith('/admin/login'))
+  assert.match(r.headers.get('x-robots-tag'),/noindex/)
+ }
+ const login=(await call(notes)).headers.get('location')
+ assert.equal(login,'/admin/login?section=notes')
+ assert.equal(load(await (await call(login)).text())('input[name=section]').val(),'notes')
+ const signed=await call('/admin/login','',{password,section:'notes'})
+ assert.equal(signed.headers.get('location'),notes)
+ const cookie=signed.headers.get('set-cookie').split(';')[0]
+ const read=async path=>{
+  const r=await call(path,cookie)
+  assert.equal(r.status,200,path)
+  assert.match(r.headers.get('x-robots-tag'),/noindex/)
+  return load(await r.text())
+ }
+ const home=await read('/admin/today')
+ assert.equal(home('#rail nav a').length,15)
+ assert.deepEqual(home('.preview-links a').map((_,a)=>home(a).attr('href')).get(),['/admin/articles',notes])
+ const list=await read('/admin/articles')
+ assert.deepEqual(list('.ar-tabs a b').slice(0,5).toArray().map(el=>list(el).text()),['200','200','0','200','0'])
+ const article=await read('/admin/articles?id=200')
+ assert.equal(article('.ar-review,.ar-read,button[name=op],.workflow').length,0)
+ const page=await read(notes)
+ const csrf=page('#rail [name=csrf]').val()
+ assert.equal(page('#all-notes[open] .note-item').length,10)
+ assert.equal(page('#choose .entry').length,2)
+ assert.equal(page('.note-item[data-state=waiting]').length,7)
+ assert.equal(page('.note-item[data-state=done]').length,1)
+ assert.equal(page('.sheet').length,6)
+ assert.equal(page('.sheet .pick:checked').length,5)
+ const row='.note-item[data-rite=forty]'
+ const entry=page(row).filter((_,e)=>page(e).find('.nd-left').text().includes('37'))
+ const id=entry.find('[name=selected]').val(),day=page('.nd-day [name=day]').val()
+ const form={op:'done',day,csrf,key:entry.find('[name=key]').val(),scope:'selected',selected:id,returnTo:'register'}
+ assert.equal((await call(worship,cookie,{...form,csrf:'invalid'})).status,403)
+ assert.equal((await call(worship,cookie,form)).headers.get('location'),notes+'?day='+day+'#all-notes')
+ assert.equal((await call(worship,cookie,form)).status,400)
+ const updated=await read(notes)
+ assert.match(updated(row+'[data-state=done] summary').text(),/4 из 40.*осталось 36/s)
+ const key=updated(row+'[data-state=done] [name=key]').val()
+ assert.equal((await call(worship,cookie,{...form,op:'undo',key})).status,303)
+ assert.match((await read(notes))(row+' summary').text(),/3 из 40.*осталось 37/s)
+ for(const path of ['/admin/articles','/admin/users','/admin/visibility/indexing','/admin/notes/delivery','/admin/mailbox','/admin/forgot','/notes','/api/questions']){
+  assert.equal((await call(path,cookie,{csrf,op:'approvePublish',id:'200'})).status,403,path)
+ }
+ for(const path of ['/sitemap.xml','/admin/contacts.csv','/admin/reset',packets[1].items[0].path])assert.equal((await call(path,cookie)).status,404)
+ assert.match(await (await call('/robots.txt')).text(),/Disallow: \//)
+ assert.equal((await call('/admin/exit',cookie,{csrf})).status,303)
+ assert.equal((await call(notes,cookie)).status,303)
 })
