@@ -507,22 +507,7 @@ async function imageData(file){
  finally{bitmap?.close()}
 }
 function bind(signal){
- const rail=document.querySelector('#rail'),toggles=document.querySelectorAll('.toggle')
- let opener
- function toggle(on){
-  rail.classList.toggle('visible',on)
-  document.querySelector('main').inert=on
-  toggles.forEach(t=>t.setAttribute('aria-expanded',String(on)))
-  if(on){opener=document.activeElement;rail.querySelector('a')?.focus()}
-  else opener?.focus()
- }
- matchMedia('(max-width:950px)').addEventListener('change',e=>{
-  if(!e.matches&&rail.classList.contains('visible'))toggle(false)
- },{signal})
- toggles.forEach(t=>t.onclick=()=>toggle(!rail.classList.contains('visible')))
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.classList.contains('visible'))toggle(false)},{signal})
- const day=document.querySelector('#service-day')
- if(day){if(day.showPicker)day.form.classList.add('localized');day.onchange=()=>{if(day.value)day.form.requestSubmit()}}
+ window.KimStudio.init(signal)
  window.KimWorship?.init(signal)
 }
 function message(text){

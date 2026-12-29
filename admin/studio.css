@@ -1,6 +1,6 @@
 .studio svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .studio .top,.studio .bottom{display:none}
-#rail{background:#103c3b;color:#e0eae5;width:234px;position:fixed;inset:0 auto 0 0;padding:20px 14px;display:flex;flex-direction:column;gap:0;overflow:auto;z-index:5;font:14px Inter,Arial,sans-serif}
+#rail{background:#103c3b;color:#e0eae5;width:234px;padding:20px 14px;display:flex;flex-direction:column;gap:0;z-index:5;font:14px Inter,Arial,sans-serif}
 #rail nav{display:block;overflow:visible}
 #rail nav a,#rail section{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;margin:0;padding:0 14px;min-height:37px;border-radius:7px}
 #rail svg{color:#bad0c9}
@@ -13,8 +13,12 @@
 #rail form{margin-top:auto;padding:16px 10px 0}
 #rail .exit{background:none;border:none;color:white;width:auto;padding:6px 0;height:auto}
 @media screen{
-body.studio:not(.today){display:block;font:14px/1.45 Inter,Arial,sans-serif;background:#f7f6f1;color:#243634;padding-left:234px}
-.studio:not(.today) main{width:auto;max-width:1450px;margin:0 auto;padding:0 32px 55px;overflow-wrap:anywhere}
+body.studio{display:grid;grid-template-columns:234px minmax(0,1fr);align-items:start}
+body.studio>main{width:100%;min-width:0;margin-inline:auto}
+/* The page carries the entire menu up until its bottom reaches the viewport. */
+#rail{position:sticky;inset:auto;min-height:100vh;top:min(0px,calc(100vh - var(--rail-height)));overflow:visible}
+body.studio:not(.today){font:14px/1.45 Inter,Arial,sans-serif;background:#f7f6f1;color:#243634}
+.studio:not(.today) main{max-width:1450px;margin-block:0;padding:0 32px 55px;overflow-wrap:anywhere}
 .studio:not(.today) header{padding:16px 0}
 .studio:not(.today) h1{font:36px Old;margin:14px 0}
 .studio:not(.today) .btn,.studio:not(.today) main button{background:#16554e;color:white;border:0;border-radius:7px;padding:9px 14px;min-height:36px}
@@ -27,10 +31,11 @@ body.studio:not(.today){display:block;font:14px/1.45 Inter,Arial,sans-serif;back
 .studio :target{scroll-margin:20px}
 }
 @media screen and (max-width:950px){
-#rail{display:none;top:54px;bottom:64px;width:min(100%,360px);box-shadow:8px 8px 28px #14292333}
+body.studio{display:block}
+#rail{display:none;position:fixed;inset:54px auto 64px 0;min-height:0;overflow:auto;width:min(100%,360px);box-shadow:8px 8px 28px #14292333}
 #rail.visible{display:block}
 #rail nav a{min-height:44px}
-body.studio:not(.today){padding:0}
+#rail form{position:static}
 .studio:not(.today) main{padding:10px 14px 90px}
 .studio:not(.today) h1{font-size:30px}
 .studio .mobile.top,.studio .mobile.bottom{display:flex;align-items:center;z-index:6}
