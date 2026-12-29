@@ -224,6 +224,7 @@ function draw(preview=null){
  document.querySelector('#theme').href=({series:'series',today:'home'})[view] ? view.replace('today','home')+'.css?v=66':'panel.css?v=66'
  document.body.className=parsed.body.className
  document.body.replaceChildren(...parsed.body.childNodes)
+ if(section==='visibility')document.querySelector('#web > summary').insertAdjacentHTML('afterend','<p><b>Демо.</b> Подключение и загрузка работают на вымышленных данных в этой вкладке. Запросы в поисковые системы не отправляются.</p>')
  for(const a of document.links){
   let h=a.getAttribute('href')
   if(h.startsWith('/questions.html#answer-')){
@@ -292,7 +293,14 @@ function draw(preview=null){
  bind(controller.signal)
  scrollTo(0,0)
  if(preview)document.querySelector('.visibility textarea[readonly]')?.focus()
- else if(anchor)requestAnimationFrame(()=>{const el=document.getElementById(anchor);if(el?.tagName==='DETAILS')el.open=true;el?.scrollIntoView()})
+ else if(anchor)requestAnimationFrame(()=>{
+  const el=document.getElementById(anchor)
+  if(!el)return
+  if(el.tagName==='DETAILS')el.open=true
+  el.scrollIntoView()
+  const bar=document.querySelector('.mobile.top')
+  if(bar?.offsetHeight)scrollBy(0,-bar.offsetHeight-8)
+ })
  if(notice){message(notice);notice=''}
 }
 async function imageData(file){
@@ -646,7 +654,19 @@ document.addEventListener('submit',async e=>{
   card.rev++;seriesStatus(card);kind='content';path+='?id='+card.id
  }else if(section==='visibility'){
   const filters=new URLSearchParams(params)
-  if(url.endsWith('/ai')){
+  if(url.endsWith('/webmasters')){
+   if(!['yandex','google'].includes(v.provider)||!['on','off','sync'].includes(op))return message('Выберите источник и действие.')
+   const web=db.overrides.web??={}
+   const state=web[v.provider]??={}
+   if(op==='off')state.active=false
+   else{
+    if(op==='on'?v.accept!=='yes':!state.active)return message('Подтвердите учебную загрузку.')
+    Object.assign(state,{active:true,day:today,last:new Date().toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'})})
+   }
+   result=op==='off'?'Загрузка остановлена. Учебные данные сохранены.':'Обновили пример отчёта. Внешних запросов не было.'
+   filters.set('web','1')
+   path+='?'+filters+'#web'
+  }else if(url.endsWith('/ai')){
    if(v.op!=='review')return message('В демо внешние проверки отключены.')
    const {start,end,previous}=demoReports.view(db.report,reportSamples,db.overrides,db.months,params,today)
    const ai=demoAI(start,end,previous,today,v.aiMonth,db.ratings)

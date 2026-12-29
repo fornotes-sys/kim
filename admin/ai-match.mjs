@@ -44,6 +44,19 @@ function pageFor(url,paths){
  return paths.has(path)?path:''
 }
 
+// The webmaster properties are scoped to one origin, without mirrors.
+// Only retain known public routes. Never retain a query, fragment or reader URL.
+export function searchPageResolver(origin,live){
+ const paths=routes(live)
+ return value=>{
+  const url=webAddress(value)
+  if(!url||url.protocol!=='https:'||url.origin!==origin)return ''
+  const path=pageFor(url,paths)
+  if(path.startsWith('/molitvy/read/')||path==='/materials/'&&(url.searchParams.has('q')||url.searchParams.has('edition')))return ''
+  return path
+ }
+}
+
 // Require both the dedication and a local qualifier in the same name.
 // Other parishes honour the same saints, including a church in Kupchino.
 const building='(?:храм(?:а|е|ом|у)?|церк(?:овь|ви|овью)|приход(?:а|е|ом|у)?)'

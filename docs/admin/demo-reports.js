@@ -75,7 +75,24 @@ const demoReports = (() => {
  function view(base,records,overrides,months,q,today){
   const end=q.end||today,period=['7','28','90'].includes(q.period)?q.period:'28'
   const start=shift(end,1-period),previous=shift(start,-period)
-  const rows=Object.values({...records.search,...overrides.search})
+  // Учебная загрузка добавляет страницы. Повтор и остановка сохраняют уже полученный период.
+  const automatic={}
+  const webmasters=[['yandex','Яндекс Вебмастер','Яндекс','/contacts.html',14,2],['google','Google Search Console','Google','/calendar.html',180,4]].map(([provider,label,source,page,days,delay])=>{
+   const {active=false,last='',day}=overrides.web?.[provider]||{}
+   if(day)for(let i=delay;i<=days;i++){
+    const row={day:shift(day,-i),source,page,kind:'search',n:20+i%15,k:i%6,automatic:true}
+    automatic[key(row)]=row
+   }
+   return {provider,label,source,active,ready:true,last,latest:day?shift(day,-delay):''}
+  })
+  const rows=Object.values({...automatic,...records.search,...overrides.search})
+  for(const item of webmasters){
+   const part=rows.filter(r=>r.kind==='search'&&r.source===item.source)
+   const totals=list=>list.length?{n:list.reduce((s,r)=>s+r.n,0),k:list.reduce((s,r)=>s+r.k,0),
+    days:new Set(list.map(r=>r.day)).size,manual:list.filter(r=>!r.automatic).length}:null
+   item.current=totals(part.filter(r=>r.day>=start&&r.day<=end))
+   item.before=totals(part.filter(r=>r.day>=previous&&r.day<start))
+  }
   const samples=Object.values({...records.formats,...overrides.formats})
   const totals=compare(rows,end,period,r=>r.kind,r=>({kind:r.kind}))
   const summary=['search','ai','ref'].map(kind=>totals.find(r=>r.kind===kind)||{kind})
@@ -98,7 +115,7 @@ const demoReports = (() => {
    return {...row,v,returns:ratio(v.returning,v.visitors),coverage:ratio(v.indexed,v.target),notes:ratio(v.noteDone,v.noteStart)}
   })
   const monthly={...base.monthly,month,periods,scopes,feast:q.feast,prior:q.prior}
-  return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,showMonth:!!q.month,showFormats:q.formats==='1'}
+  return {...base,start,end,period,previous,items,summary,byTopic,monthly,formats,webmasters,showWeb:q.web==='1',showMonth:!!q.month,showFormats:q.formats==='1'}
  }
  return {seed,view,parse,checkRange,saveMonth,key}
 })()

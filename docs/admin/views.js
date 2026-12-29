@@ -3114,7 +3114,7 @@ function encode_char(c) {
     ; __append( include("monthly") )
     ; __append("\n")
     ; __append( include("formats") )
-    ; __append("\n<p>Показы и клики загружаются из отчётов. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>\n<form class=\"filter\">\n<label>Дней<select name=\"period\">")
+    ; __append("\n<p>Показы и клики поступают из Яндекс Вебмастера, Google Search Console и таблиц. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>\n<form class=\"filter\">\n<label>Дней<select name=\"period\">")
     ;  for(const n of ['7','28','90']){ 
     ; __append("<option ")
     ; __append(escapeFn(n===period?'selected':''))
@@ -3133,6 +3133,8 @@ function encode_char(c) {
     ; __append(" днями, начиная с ")
     ; __append(escapeFn(previous))
     ; __append(".</p>\n")
+    ; __append( include('webmasters') )
+    ; __append("\n")
     ; __append( include('ai-monitor') )
     ; __append("\n")
     ;  const labels={search:'Поиск',ai:'Цитирования в ответах ИИ · ручной импорт',ref:'Переходы по источнику'}
@@ -3189,7 +3191,7 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ;  if(can('importVisibility')){ 
     ; __append("\n<details class=\"box\" ")
     ; __append(escapeFn(preview?'open':''))
-    ; __append("><summary>Загрузить сводку из таблицы</summary>\n<p>Одна строка на дату, источник и адрес. Разделитель — табуляция или точка с запятой. Вставляйте без заголовков. До 500 строк.</p>\n<p>Для Яндекс или Google укажите дату, источник, путь страницы, показы, клики. Для ChatGPT, Алиса, Perplexity, Gemini или Copilot — дату, источник, путь, число проверенных ответов, число ответов со ссылкой. Считайте каждый ответ один раз на страницу.</p>\n<p>Только числа и путь без параметров. Не добавляйте тексты вопросов и имена. Повторный импорт заменит данные за тот же день по тому же источнику и пути.</p>\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append("><summary>Загрузить сводку из таблицы</summary>\n<p>Одна строка на дату, источник и адрес. Разделитель — табуляция или точка с запятой. Вставляйте без заголовков. До 500 строк.</p>\n<p>Для Яндекс или Google укажите дату, источник, путь страницы, показы, клики. Для ChatGPT, Алиса, Perplexity, Gemini или Copilot — дату, источник, путь, число проверенных ответов, число ответов со ссылкой. Считайте каждый ответ один раз на страницу.</p>\n<p>Только числа и путь без параметров. Не добавляйте тексты вопросов и имена. Если день, источник и адрес совпадают, в отчёт попадёт последняя строка из таблицы. Данные API сохранятся отдельно.</p>\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<textarea aria-label=\"Строки отчёта\" name=\"raw\" rows=\"6\" required ")
     ; __append(escapeFn(preview?'readonly':''))
@@ -3376,6 +3378,112 @@ function encode_char(c) {
     ; __append("\">\n<p>Код серии берите из номера выпуска. W — лист недели, V — беседа, C — памятка, P — разговор с ребёнком, G — совместное занятие, L — письмо соседям.</p>\n<p>Одна строка на дату, серию и действие. Используйте opens, audio, downloads или contacts. Повторный импорт заменяет число за день.</p>\n<label>Сводка за день или несколько дней<textarea name=\"raw\" rows=\"5\" required placeholder=\"ГГГГ-ММ-ДД;W;downloads;12\"></textarea></label>\n<label><input required type=\"checkbox\" name=\"verified\" value=\"yes\"> Проверил итоги. Данные обезличены, тестовые посещения исключены. По детским занятиям учтены только наблюдения взрослых.</label>\n<button>Загрузить сводку</button>\n</form>")
     ;  } 
     ; __append("</details>\n")
+  }
+  return __output;
+
+},
+"webmasters":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ; __append("<details class=\"box ai-report\" id=\"web\" ")
+    ; __append(escapeFn(showWeb?'open':''))
+    ; __append(">\n")
+    ;  const activeCount=webmasters.filter(r=>r.active).length
+    ; __append("\n<summary>Статистика поиска · ")
+    ; __append(escapeFn(activeCount?'включено '+activeCount+' из 2':'автозагрузка выключена'))
+    ; __append(escapeFn(webmasters.some(r=>r.active&&r.issue)?' · проверьте отчёт':''))
+    ; __append("</summary>\n<p>Обновление каждый день в 12:00 по Москве. У Яндекса берём последние две недели, у Google при первом подключении — до 180 дней. Свежие данные могут поступать с задержкой.</p>\n")
+    ;  const totals=v=>!v?'Нет данных':v.k.toLocaleString('ru')+' из '+v.n.toLocaleString('ru')+' · CTR '+(v.n?(100*v.k/v.n).toLocaleString('ru',{maximumFractionDigits:2})+' %':'—')
+    ; __append("\n")
+    ;  for(const r of webmasters){
+    ; __append("\n<section class=\"web-source\">\n<h3>")
+    ; __append(escapeFn(r.label))
+    ; __append("</h3>\n<p><strong>")
+    ; __append(escapeFn(!r.active?'Выключено':!r.ready?'Приостановлено':r.busy?'Идёт загрузка':r.queued?'В очереди':'Включено'))
+    ; __append("</strong>")
+    ; __append(escapeFn(r.last?' · Последняя успешная проверка '+r.last+' мск':''))
+    ; __append("</p>\n")
+    ;  if(r.issue){
+    ; __append("<p role=\"status\">")
+    ; __append(escapeFn(r.issue))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(r.latest){
+    ; __append("<p>Данные сервиса по <time datetime=\"")
+    ; __append(escapeFn(r.latest))
+    ; __append("\">")
+    ; __append(escapeFn(r.latest.split('-').reverse().join('.')))
+    ; __append("</time></p>")
+    ;  }
+    ; __append("\n")
+    ;  if(r.skipped){
+    ; __append("<p>Пропущено строк с неизвестными или закрытыми адресами — ")
+    ; __append(escapeFn(r.skipped))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n<div class=\"v-line\"><b>Клики и показы</b>\n")
+    ;  for(const [label,value] of [['Сейчас',r.current],['Ранее',r.before]]){
+    ; __append("\n<span>")
+    ; __append(escapeFn(label))
+    ; __append(" · ")
+    ; __append(escapeFn(totals(value)))
+    ;  if(value){
+    ; __append("<small>Дней с данными — ")
+    ; __append(escapeFn(value.days))
+    ; __append(" из ")
+    ; __append(escapeFn(period))
+    ; __append(". Строк из таблицы — ")
+    ; __append(escapeFn(value.manual))
+    ; __append(".</small>")
+    ;  }
+    ; __append("</span>\n")
+    ;  }
+    ; __append("</div>\n")
+    ;  if(ownerView&&(r.active||r.ready)){
+    ; __append("\n<form method=\"post\" action=\"/admin/visibility/webmasters\" class=\"ai-setting\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"provider\" value=\"")
+    ; __append(escapeFn(r.provider))
+    ; __append("\">\n<input type=\"hidden\" name=\"period\" value=\"")
+    ; __append(escapeFn(period))
+    ; __append("\"><input type=\"hidden\" name=\"end\" value=\"")
+    ; __append(escapeFn(end))
+    ; __append("\">\n")
+    ;  if(r.active){
+    ; __append("\n")
+    ;  if(r.ready&&!r.busy&&!r.queued){
+    ; __append("<button name=\"mode\" value=\"sync\">Обновить сейчас</button>")
+    ;  }
+    ; __append("\n<button name=\"mode\" value=\"off\">Остановить загрузку</button>\n")
+    ;  }else if(r.ready){
+    ; __append("\n<label><input required type=\"checkbox\" name=\"accept\" value=\"yes\"> Домен подтверждён. Разрешаю чтение статистики.</label>\n<button name=\"mode\" value=\"on\">Включить и загрузить</button>\n")
+    ;  }
+    ; __append("\n</form>\n")
+    ;  }
+    ; __append("\n</section>\n")
+    ;  }
+    ; __append("\n<p>Считаем только известные публичные страницы. При совпадении дня, источника и адреса берём строку из ручного импорта. Сумма по страницам может отличаться от общего итога в кабинете. Даты Google приведены по тихоокеанскому времени США.</p>\n<p>Загрузка не меняет настройки индексации. Для просмотра новых данных обновите страницу.</p>\n</details>\n")
   }
   return __output;
 

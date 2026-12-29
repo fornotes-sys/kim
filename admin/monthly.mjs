@@ -1,4 +1,5 @@
 import {moscow,step,validDay} from './readings.mjs'
+import {reportRows} from './visibility.mjs'
 const labels={
  visitors:'Читатели за 28 дней',returning:'Из них вернулись',
  target:'Целевые страницы',indexed:'Из них в индексе',
@@ -8,7 +9,7 @@ const labels={
  subscriptions:'Подтвердили подписку'
 }
 export const ratio=(n,d)=>n==null||!d?'нет данных':(100*n/d).toLocaleString('ru-RU',{maximumFractionDigits:2})+' %'
-export function monthly(db,check){
+export function monthly(db,check,origin=''){
  db.exec('CREATE TABLE IF NOT EXISTS summary_month(month TEXT,scope TEXT,rev INTEGER,totals TEXT,PRIMARY KEY(month,scope))')
  const get=(month,scope)=>db.prepare('SELECT * FROM summary_month WHERE month=? AND scope=?').get(month,scope)
  function valid(month){
@@ -31,7 +32,7 @@ export function monthly(db,check){
   db.prepare('INSERT OR REPLACE INTO summary_month VALUES(?,?,?,?)').run(b.month,b.scope,(old?.rev||0)+1,JSON.stringify(totals))
  }
  function search(start,end){
-  const r=db.prepare("SELECT sum(n) shows,sum(k) clicks,count(DISTINCT day) days FROM visibility WHERE kind='search' AND day BETWEEN ? AND ?").get(start,end)
+  const r=db.prepare(`SELECT sum(n) shows,sum(k) clicks,count(DISTINCT day) days FROM ${reportRows} WHERE kind='search' AND day BETWEEN ? AND ?`).get(origin,origin,start,end)
   return {start,end,...r,ctr:ratio(r.clicks,r.shows)}
  }
  function view({month=moscow().slice(0,7),feast,prior}={}){
