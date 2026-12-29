@@ -15,6 +15,8 @@ import {revision,allowedVisit} from './privacy.mjs'
 import {visitRows,visitRoutes} from './visit.mjs'
 import {portal,pilotPreview} from './portal.mjs'
 import {articles} from './articles.mjs'
+import {packetName,packetLimit,privateProposals} from './article-proposals.mjs'
+import multer from 'multer'
 import {worship,today} from './worship.mjs'
 import {mailSettings} from './mail-settings.mjs'
 import {setup} from './mail.mjs'
@@ -200,6 +202,41 @@ admin.post('/notes/worship',(req,res)=>{
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
+// Keep the private packet outside both the public checkout and the web root.
+const packetPath=join(home,packetName)
+const canImportDrafts=()=>!maintenance&&!get('drafts125to160').done
+function loadDrafts(bytes,actor){
+ let packet,added
+ try{packet=privateProposals(bytes)}
+ catch{throw new Invalid('Нужен исходный файл '+packetName+' без изменений. Черновики не добавлены.')}
+ transaction(()=>{
+  check(canImportDrafts(),'Подборка уже загружена или идёт обслуживание сайта.')
+  added=editorial.importBatch149(packet,actor)
+  save('drafts125to160',{done:true,added,at:Date.now()})
+ })
+ return added
+}
+if(canImportDrafts()&&fs.existsSync(packetPath)){
+ try{
+  const stat=fs.statSync(packetPath)
+  check(stat.isFile()&&stat.size<=packetLimit)
+  loadDrafts(fs.readFileSync(packetPath))
+ }catch{console.warn('Не удалось добавить черновики №125–160. Проверьте файл и доступ к базе.')}
+}
+const receivePacket=multer({storage:multer.memoryStorage(),limits:{fileSize:packetLimit,files:1,fields:1,fieldSize:128}}).single('packet')
+admin.post('/articles/drafts',(req,res,next)=>{
+ const {can}=staff.view('articles',req.user)
+ if(!can('articles')||!can('editArticles')||maintenance)return res.sendStatus(403)
+ receivePacket(req,res,err=>{
+  if(err)return next(new Invalid('Проверьте файл подборки №125–160.'))
+  if(req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
+  try{
+   const added=loadDrafts(req.file?.buffer,req.user.email||'Администратор')
+   req.user.notice='Добавлено в черновики — '+added+'. Сохранённые статьи остались без изменений.'
+   res.redirect(303,'/admin/articles?filter=batch149')
+  }catch(e){next(e)}
+ })
+})
 visitRoutes(admin,get,save,check,{app,list,mail,origin,encrypt,decrypt,hash,token,
  file:join(home,'subscriptions.sqlite'),maintenance,formsEnabled,record:(k,actor)=>staff.record(k,actor)})
 admin.get('/articles/pilot/:id',(req,res)=>{
@@ -298,7 +335,7 @@ function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
   services.view(req.query.day??today(),req.query.from,req.query.to):null
  const snapshotInfo=section==='backups'?local.view(req.query.verify):{}
- res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query,req.user.email):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?{...editorial.view(req.query,req.user.email),uploadDrafts:canImportDrafts()}:null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),...snapshotInfo,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}

@@ -12,9 +12,12 @@ import {portal} from './portal.mjs'
 import {publicPath} from './topics.mjs'
 import {readings} from './readings.mjs'
 import {suggestions} from './search.mjs'
-import {proposals} from './article-proposals.mjs'
+import {proposals,privateProposals} from './article-proposals.mjs'
 import {join} from 'node:path'
 const briefs=proposals(join(import.meta.dirname,'../project')).notes
+
+const packet=process.env.KIM_DRAFTS_FILE?privateProposals(readFileSync(process.env.KIM_DRAFTS_FILE)):null
+if(packet)for(const [id,note] of packet.notes)briefs.set(id,note)
 
 const origin='https://parish.invalid'
 const app=express(),policy=indexing({origin,get:()=>({})})
@@ -133,7 +136,7 @@ async function crawl(){
    check(item&&item.mainEntityOfPage===url&&item.headline===root.children('h1,h2').text()&&
     item.description===a.answer&&ans.children('p').text()===a.answer&&ans.find('a').first().attr('href')===path+'#short-answer-'+a.id,path+' ответ '+a.id)
    check(JSON.stringify([...refs])===JSON.stringify(item?.citation||[]),path+' источники '+a.id)
-   const notes=briefs.has(a.id)?Object.values(briefs.get(a.id)):[suggestions.get(a.id).note]
+   const notes=briefs.has(a.id)?[briefs.get(a.id).basis,briefs.get(a.id).question]:[suggestions.get(a.id).note]
    check(notes.every(note=>!note||!html.includes(note)),path+' внутренняя заметка '+a.id)
    if(refs.size)cited++
    for(const ref of refs)sources.add(ref)
@@ -173,8 +176,8 @@ try{
  assert.equal(policy.open(),false)
  assert.equal(await get('/robots.txt'),'User-agent: *\nDisallow: /\n')
  summary.full=await crawl()
- const extra=editor.view({}).additional
- assert.equal(extra.length,24)
+ const extra=[...editor.view({}).additional,...(packet?.items||[])]
+ assert.equal(extra.length,packet?60:24)
  live=[...rows,...extra.map(a=>({...a,author:'Тестовый автор',reviewer:'Тестовый редактор',checked:Date.UTC(2026,0,1),due:Date.UTC(2026,0,2)}))]
  for(const key of ['id','title','seo','query'])assert.equal(new Set(live.map(a=>a[key])).size,live.length,'Повтор поля '+key)
  for(const a of extra){

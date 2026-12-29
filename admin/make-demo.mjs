@@ -14,6 +14,7 @@ function compile(name){
  if(views.has(name))return
  let source=read(name+'.ejs').replace(/<script[^>]*><\/script>/g,'')
  if(name==='panel')source=source.replace('photo=i=>','photo=i=>i.image.startsWith("data:image/")?i.image:')
+ if(name==='article-list')source=source.replace("<%- include('article-upload') %>",'')
  if(name==='rail')source=source.replace('Выйти','Сбросить демо')
  views.set(name,ejs.compile(source,{client:true,compileDebug:false}).toString().replace(/[ \t]+$/gm,''))
  for(const match of source.matchAll(/include\(['"]([\w-]+)['"]/g))compile(match[1])

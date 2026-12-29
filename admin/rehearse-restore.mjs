@@ -1,5 +1,5 @@
 // Run from the checkout root: node admin/rehearse-restore.mjs
-// Test data only. No path, URL, credentials or application configuration accepted.
+// The optional KIM_DRAFTS_FILE supplies articles only to the initial test database.
 import fs from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -8,6 +8,7 @@ import {createSet,verifySet,restoreSet} from './recovery-set.mjs'
 import {checkOrigin} from './check-origin.mjs'
 import {revision} from './privacy.mjs'
 import {sourceReview} from './source-review.mjs'
+import {privateProposals} from './article-proposals.mjs'
 import {once} from 'node:events'
 import {spawn,execFileSync} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
@@ -15,6 +16,9 @@ import {DatabaseSync,backup} from 'node:sqlite'
 import {createServer} from 'node:net'
 import assert from 'node:assert/strict'
 const admin=import.meta.dirname
+const bundleName='KiM-Drafts-125-160.json'
+const bundle=process.env.KIM_DRAFTS_FILE?privateProposals(fs.readFileSync(process.env.KIM_DRAFTS_FILE)):null
+const originals=new Map(bundle?.items.map(doc=>[doc.id,doc]))
 const key=randomBytes(32).toString('hex'),password=randomBytes(20).toString('hex')
 const contact='sample@example.test',draft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
 const root=fs.mkdtempSync(join(tmpdir(),'kim-rehearsal-'))
@@ -48,13 +52,28 @@ function verifyDrafts(dir){
  const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
  try{
   const rows=db.prepare('SELECT id,rev,stage,doc FROM article_versions ORDER BY id,rev').all()
-  const plan=rows.filter(row=>row.rev===1)
+  const plan=rows.filter(row=>row.rev===1&&!originals.has(row.id))
+  const marker=db.prepare("SELECT v FROM settings WHERE k='drafts125to160'").get()
+  if(bundle){
+   assert.equal(originals.size,36)
+   const extra=rows.filter(row=>originals.has(row.id))
+   assert.equal(extra.length,36)
+   const briefs=new Map(db.prepare('SELECT id,doc FROM article_briefs').all().map(row=>[row.id,row.doc]))
+   for(const {id,rev,doc} of extra){
+    assert.equal(rev,1)
+    // Keep private drafts and editorial notes out of assertion diagnostics.
+    assert.ok(doc===JSON.stringify(originals.get(id)),'Проверьте текст материала '+id)
+    assert.ok(briefs.has(id)&&briefs.get(id)===JSON.stringify(bundle.notes.get(id)),'Проверьте пометки к материалу '+id)
+   }
+   const mark=JSON.parse(marker.v)
+   assert.ok(mark.done&&mark.added===36)
+  }else assert.equal(marker,undefined)
   assert.equal(plan.length,12)
   for(const [i,row] of plan.entries()){
    assert.equal(row.id,String(i+1).padStart(2,'0'))
    assert.ok(sourceReview(JSON.parse(row.doc))?.matches,'Повторите сверку материала '+row.id)
   }
-  assert.equal(rows.length,13)
+  assert.equal(rows.length,13+originals.size)
   assert.ok(rows.every(row=>row.stage==='draft'))
   const update=JSON.parse(rows.find(row=>row.id==='11'&&row.rev===2).doc)
   assert.equal(update.body,exerciseText)
@@ -155,6 +174,7 @@ async function stop(c){
  }
 }
 try{
+ if(bundle)fs.copyFileSync(process.env.KIM_DRAFTS_FILE,join(source,bundleName))
  const original=await boot(source)
  const sub=new URLSearchParams({email:contact,source:'merch',adult:'yes',consent:revision,topic:'news'})
  sub.append('topic','family')
@@ -225,6 +245,7 @@ try{
  const restored=await restoreSet(archive,latest,target)
  assert.equal(restored.release,first.release)
  assert.equal(restored.ledgerAt,current.ledgerAt)
+ assert.equal(fs.existsSync(join(target,bundleName)),false)
  const mirror=await boot(target)
  verifyDrafts(target)
  const article=load(await mirror.get('/admin/articles?id=11'))
@@ -250,7 +271,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12+originals.size,...(bundle?{newDrafts:originals.size}:{}),draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)

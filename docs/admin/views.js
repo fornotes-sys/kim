@@ -961,11 +961,11 @@ const sample={
 function articleQueue(items,query,actor,day,topicsFor){
  const {q='',status='',topic='',sort='draft',filter=''}=query
  const labels={draft:'Новые черновики сверху',topic:'По тематике',title:'По названию',edited:'Недавно дополнены',plan:'Ближайшая публикация',published:'Недавно опубликованы',update:'Срок дополнения'}
- const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124'}
+ const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124',batch149:'Статьи 125–160'}
  const normal=s=>s.toLowerCase().replaceAll('ё','е')
  const needle=normal(q.trim())
  const themes=new Map()
- const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0}
+ const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0,batch149:0}
  const rows=[]
  for(const item of items){
   const groups=topicsFor(item.id)
@@ -978,7 +978,7 @@ function articleQueue(items,query,actor,day,topicsFor){
   const update=item.updateBy||item.reviewDate||''
   const publishLate=!!(active&&planned&&planned<Date.now()),updateLate=!!(active&&update&&update<day)
   const late=publishLate||updateLate
-  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124}
+  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124,batch149:+item.id>=125&&+item.id<=160}
   for(const key of Object.keys(flags))if(flags[key])counts[key]++
   if((status&&status!==item.stage)||(topic&&!categories.some(t=>t.key===topic))||(filter&&!flags[filter]))continue
   if(needle&&!normal([item.id,item.title,item.seo,item.query,item.answer,item.body,...readers.map(r=>r.actor)].join(' ')).includes(needle))continue
@@ -2289,11 +2289,36 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
     ;  }
     ; __append("\n<p>")
     ; __append(escapeFn(topicsFor(doc.id).map(t=>t.title).join(' · ')))
-    ; __append("</p>\n<p>")
+    ; __append("</p>\n")
+    ;  if(brief){
+    ; __append("\n")
+    ;  if(brief.phrase===doc.query){
+    ; __append("<p>Поиск по сайту и Вордстат № ")
+    ; __append(escapeFn(doc.ws))
+    ; __append(" · ")
+    ; __append(escapeFn(doc.query))
+    ; __append("</p>\n")
+    ;  }else{
+    ; __append("<p>Поиск по сайту · ")
+    ; __append(escapeFn(doc.query))
+    ; __append("</p>\n")
+    ;  if(brief.phrase){
+    ; __append("<p>Близкий запрос Вордстата № ")
+    ; __append(escapeFn(doc.ws))
+    ; __append(" · ")
+    ; __append(escapeFn(brief.phrase))
+    ; __append("</p>")
+    ;  }
+    ;  }
+    ; __append("\n")
+    ;  }else{
+    ; __append("<p>")
     ; __append(escapeFn(doc.ws&&doc.ws!=='—'?'Вордстат № '+doc.ws:'Поисковый запрос'))
     ; __append(" · ")
     ; __append(escapeFn(doc.query))
-    ; __append("</p>\n<form method=\"post\" class=\"workflow\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append("</p>")
+    ;  }
+    ; __append("\n<form method=\"post\" class=\"workflow\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(doc.id))
@@ -2383,14 +2408,18 @@ function encode_char(c) {
   with (locals || {}) {
     ;  const f=queue,selected=(left,right)=>left===right?'selected':'',allDrafts=[...missing.filter(a=>Number(a.id)>0),...additional]
     ; __append("\n<div class=\"ar-options\">\n")
+    ;  if(can('editArticles')&&typeof uploadDrafts!=='undefined'&&uploadDrafts){
+    ; __append("\n")
+    ;  }
+    ; __append("\n")
     ;  if(can('editArticles')&&(missing.length||additional.length)){
     ; __append("\n<details class=\"ar-import\" ")
     ; __append(escapeFn(!count?'open':''))
     ; __append(">\n<summary>Добавить черновики <b>")
     ; __append(escapeFn(allDrafts.length||''))
     ; __append("</b></summary>\n<div class=\"ar-sources\">\n")
-    ;  for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['new','Новые статьи 101–124'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){
- const group=key==='new'?additional:missing.filter(a=>batch(a.id)===key);if(!group.length)continue
+    ;  for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['new','Статьи 101–124'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){
+ const group=[...missing,...additional].filter(a=>batch(a.id)===key);if(!group.length)continue
     ; __append("\n<details><summary>")
     ; __append(escapeFn(label))
     ; __append(" · ")
@@ -2466,7 +2495,7 @@ function encode_char(c) {
     ; __append("</p>")
     ;  }else{
     ; __append("\n<nav class=\"ar-tabs\" aria-label=\"Состояние статей\">\n")
-    ;  for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124']]){if(key==='extra'&&!f.counts.extra)continue;
+    ;  for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124'],['batch149','№ 125–160']]){if(['extra','batch149'].includes(key)&&!f.counts[key])continue;
     ; __append("\n<a href=\"")
     ; __append(escapeFn(f.link({filter:key,status:'',page:1})))
     ; __append("\" ")
@@ -2498,7 +2527,7 @@ function encode_char(c) {
     ; __append("</option>")
     ;  }
     ; __append("</select></label>\n<label>Показать<select name=\"filter\"><option value=\"\">Все статьи</option>")
-    ;  for(const [k,v] of Object.entries(f.filters)){if(k==='extra'&&!f.counts.extra)continue;
+    ;  for(const [k,v] of Object.entries(f.filters)){if(['extra','batch149'].includes(k)&&!f.counts[k])continue;
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\" ")
