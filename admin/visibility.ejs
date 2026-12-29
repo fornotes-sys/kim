@@ -13,13 +13,14 @@
 <section class="visibility">
 <%- include("monthly") %>
 <%- include("formats") %>
-<p>Показы и клики загружаются из отчётов. Цитирование означает, что при проверке ответа в нём нашли ссылку на эту страницу.</p>
+<p>Показы и клики загружаются из отчётов. Автоматические наблюдения, ручные проверки и переходы по ссылкам учитываются отдельно.</p>
 <form class="filter">
 <label>Дней<select name="period"><% for(const n of ['7','28','90']){ %><option <%=n===period?'selected':''%>><%=n%></option><% } %></select></label>
 <label>По дату включительно<input type="date" name="end" value="<%=end%>" required></label>
 <button>Показать</button></form>
 <p>С <%=start%> по <%=end%>. Сравнение с предыдущими <%=period%> днями, начиная с <%=previous%>.</p>
-<% const labels={search:'Поиск',ai:'Цитирования в ответах ИИ',ref:'Переходы по источнику'}
+<%- include('ai-monitor') %>
+<% const labels={search:'Поиск',ai:'Цитирования в ответах ИИ · ручной импорт',ref:'Переходы по источнику'}
 const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' переходов':(kind==='search'?'Клики / показы ':'Ссылки / проверки ')+v.k+' / '+v.n+(v.n?' · '+(100*v.k/v.n).toFixed(1)+'%':'') %>
 <div class="v-cards"><% for(const s of summary){ %><section class="box"><h2><%=labels[s.kind]%></h2>
 <strong><%=describe(s.kind,s.current)%></strong><p>Ранее · <%=describe(s.kind,s.before)%></p></section><% } %></div>

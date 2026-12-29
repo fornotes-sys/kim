@@ -76,6 +76,13 @@ test('Панель, публикация и проверка копии',async t
  const seoScreen=await read('/admin/visibility')
  assert.match(seoScreen,/Индексация портала/)
  assert.match(seoScreen,/Закрыта/)
+ assert.match(seoScreen,/Автоматическая проверка цитирования · выключена/)
+ assert.equal(load(seoScreen)('#ai .ai-setting').length,4)
+ assert.equal((await post('visibility/ai',{op:'configure',mode:'on',provider:'google',accept:'yes'})).status,400)
+ assert.equal((await post('visibility/ai',{op:'configure',mode:'off',provider:'openai',csrf:'bad'})).status,403)
+ assert.equal((await post('visibility/ai',{op:'configure',mode:'off',provider:'openai'})).status,303)
+ assert.equal((await call('/admin/visibility?aiMonth=bad')).status,400)
+ assert.equal((await call('/ai-monitor.mjs')).status,404)
  assert.equal((await post('visibility/indexing',{mode:'open',confirm:base})).status,400)
  assert.equal((await call('/')).headers.get('x-robots-tag'),'noindex')
  const priestInbox=await read('/admin/questions')
@@ -397,6 +404,7 @@ test('Панель, публикация и проверка копии',async t
  await qAction(1,5,'reply',{body:'Тест'},403)
  for(const page of ['questions','bank','visibility','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)
+ for(const op of ['configure','recover','review'])assert.equal((await post('visibility/ai',{op})).status,403)
  assert.equal((await post('notes/worship',done)).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
  const loginStaff=async()=>{
@@ -405,7 +413,7 @@ test('Панель, публикация и проверка копии',async t
   return result.headers.get('location')
  }
  const rights=new URLSearchParams({csrf,email,role:'staff'})
- for(const k of ['merch','editArticles','editEvents','fund','contacts','checkBank','users'])rights.append('rights',k)
+ for(const k of ['merch','editArticles','editEvents','fund','contacts','checkBank','users','visibility','importVisibility'])rights.append('rights',k)
  assert.equal((await call('/admin/users',rights)).status,303)
  cookie=observer
  assert.equal((await call('/admin/log')).status,303)
@@ -414,6 +422,10 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(restricted('.mail,.print,.status,[href="/admin/mailbox"],[href="/admin/notes/worship"]').length,0)
  const page=await read('/admin/merch')
  csrf=load(page)('[name=csrf]').val()
+ const staffReport=load(await read('/admin/visibility?ai=1'))
+ assert.equal(staffReport('#ai').length,1)
+ assert.equal(staffReport('.ai-options').length,0)
+ for(const op of ['configure','recover'])assert.equal((await post('visibility/ai',{op,mode:'off',provider:'google'})).status,403)
  const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',answer:'О здравии',seo:'Проверенный ответ',author:'Редактор',body:'Текст <script>тест</script>'}
  assert.equal((await post('articles',draft)).status,303)
  assert.equal((await post('articles',draft)).status,400)
