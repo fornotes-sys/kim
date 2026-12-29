@@ -8,6 +8,7 @@ import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility} from './visibility.mjs'
+import {registerMonitor} from './ai-routes.mjs'
 import {moscow} from './readings.mjs'
 import {upcoming,visitRoutes} from './visit.mjs'
 import {portal,pilotPreview} from './portal.mjs'
@@ -259,6 +260,7 @@ admin.post('/articles',(req,res)=>{
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
 const stats=visibility(db,check,editorial.live)
+const monitor=registerMonitor({db,env,origin,get,save,check,maintenance,live:editorial.live,admin,staff})
 const months=monthly(db,check)
 const formatStats=formatReport(db,check)
 admin.post('/visibility/formats',(req,res)=>{
@@ -304,7 +306,7 @@ function panel(req,res,preview=null,raw=''){
  const files=section==='backups'?backupFiles():[]
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{...shell(req.user),goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{...shell(req.user),goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...stats.view(req.query),ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
