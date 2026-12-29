@@ -8,6 +8,7 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
 %>
 <main><header>Управление приходом<em><a href="/">Открыть сайт　↗</a></em></header>
 <article><h1>Сегодня</h1><span><%=date[0].toUpperCase()+date.slice(1)%></span><em><% if(inbox){ %>Новых сообщений · <%=unreadCount%><% } %>　<% if(printAllowed){ %>Имён к печати · <%=total%><% } %></em></article>
+<% if(primary&&backupWarning){ %><a class="backup-warning" role="alert" href="/admin/backups"><%=backupWarning%> <b>Проверить копии →</b></a><% } %>
 <div class="grid <%=!inbox||(!printAllowed&&!names.routes)?'single':''%>">
 <% if(inbox){ %><div class="paper mail"><section><h2>Входящие</h2><em></em><details class="find" <%=inbox.search?'open':''%>><summary aria-label="Поиск по сообщениям"><%-icon(9)%></summary>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>"><input name="term" placeholder="Поиск по вопросам" aria-label="Поиск по вопросам" maxlength="80" value="<%=inbox.search%>"><button>Найти</button><a href="?day=<%=day%>">Сбросить</a></form></details></section>

@@ -4,6 +4,7 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test.mjs \"*.test.mjs\"",
+    "check:release": "node make-demo.mjs --check && npm test && node audit-materials.mjs --check && npm run audit:search && node rehearse-restore.mjs",
     "audit:search": "node audit-launch.mjs && node audit-search.mjs && node audit-coverage.mjs"
   },
   "dependencies": {

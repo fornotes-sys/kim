@@ -55,8 +55,17 @@
 <% if(bank.configured&&can("checkBank")){ %><form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><label>Идентификатор платежа · PaymentId<input name="payment" inputmode="numeric" required></label><button name="action" value="check">Запросить статус</button></form><% } %><% if(bank.configured&&write){ %>
 <details class="box"><summary>Отключить терминал</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name="action" value="clear">Удалить настройки терминала</button></form></details><% } %>
 <% }else{ %>
-<form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><h2><%=stale?'Нужна свежая копия':'Последняя копия'%></h2>
-<p><%=backups[0]?.health%></p><p>Ежечасно сохраняются и проверяются материалы, загруженные фото и настройки на этом сервере. Исходники, реестр подписок и ключ шифрования в эту копию не входят. Время московское.</p>
+<form method="post" action="<%=url%>" class="box backup-summary"><input type="hidden" name="csrf" value="<%=csrf%>">
+<h2>Последняя копия</h2>
+<% if(backupWarning){ %><p role="alert" class="backup-warning"><%=backupWarning%></p><% } %>
+<% if(backups.length){ %><p><%=backups[0].time%> по Москве · <%=backups[0].health%></p><% } %>
+<dl class="backup-figures">
+<div><dt>Свободно на диске</dt><dd><%=storage.available%></dd></div>
+<div><dt>Размер копии</dt><dd>≈ <%=storage.estimate%></dd></div>
+<div><dt>Сколько ещё поместится</dt><dd><%=storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')%></dd></div>
+</dl>
+<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>
+<p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>
 <% if(write){ %><button>Создать и проверить копию</button><% } %></form>
 <% for(const f of backups){ %><div class="line file"><span><%=f.time%> · <%=Math.ceil(f.size/1024)%> КБ</span><span><%=f.health%></span><a href="?verify=<%=f.name%>">Проверить</a></div><% } %>
 <% } %></main></body></html>

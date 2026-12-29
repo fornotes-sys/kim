@@ -28,4 +28,9 @@ for(const a of rows){
  const sources=new Set($('a[href^="https://"]').map((_,el)=>$(el).attr('href')).get())
  lines.push([a.id,a.ws,q,all,ru,spb,base(a),group.join(' '),base(a)+'#short-answer-'+a.id,sources.size,links.join(' '),a.seo,a.answer,note])
 }
-process.stdout.write(lines.map(row=>row.join('\t')).join('\n')+'\n')
+const report=lines.map(row=>row.join('\t')).join('\n')+'\n'
+if(process.argv.includes('--check')){
+ const expected=readFileSync(new URL('../project/audit-100.tsv',import.meta.url),'utf8').replaceAll('\r\n','\n')
+ assert.ok(report===expected,'Реестр project/audit-100.tsv расходится с материалами. Сверьте изменения перед выпуском.')
+ console.log('Реестр совпал · 100 материалов')
+}else process.stdout.write(report)

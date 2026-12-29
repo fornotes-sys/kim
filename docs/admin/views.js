@@ -1186,13 +1186,29 @@ function encode_char(c) {
     ;  }else{
     ; __append("\n<form method=\"post\" action=\"")
     ; __append(escapeFn(url))
-    ; __append("\" class=\"box\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append("\" class=\"box backup-summary\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
-    ; __append("\"><h2>")
-    ; __append(escapeFn(stale?'Нужна свежая копия':'Последняя копия'))
-    ; __append("</h2>\n<p>")
-    ; __append(escapeFn(backups[0]?.health))
-    ; __append("</p><p>Ежечасно сохраняются и проверяются материалы, загруженные фото и настройки на этом сервере. Исходники, реестр подписок и ключ шифрования в эту копию не входят. Время московское.</p>\n")
+    ; __append("\">\n<h2>Последняя копия</h2>\n")
+    ;  if(backupWarning){
+    ; __append("<p role=\"alert\" class=\"backup-warning\">")
+    ; __append(escapeFn(backupWarning))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(backups.length){
+    ; __append("<p>")
+    ; __append(escapeFn(backups[0].time))
+    ; __append(" по Москве · ")
+    ; __append(escapeFn(backups[0].health))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n<dl class=\"backup-figures\">\n<div><dt>Свободно на диске</dt><dd>")
+    ; __append(escapeFn(storage.available))
+    ; __append("</dd></div>\n<div><dt>Размер копии</dt><dd>≈ ")
+    ; __append(escapeFn(storage.estimate))
+    ; __append("</dd></div>\n<div><dt>Сколько ещё поместится</dt><dd>")
+    ; __append(escapeFn(storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')))
+    ; __append("</dd></div>\n</dl>\n<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>\n<p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>\n")
     ;  if(write){
     ; __append("<button>Создать и проверить копию</button>")
     ;  }
@@ -3141,8 +3157,18 @@ function encode_char(c) {
     ; __append(escapeFn(r.report))
     ; __append("</textarea></label>\n<p>Неизвестные суммы оставьте пустыми. Указывайте общие итоги по учёту прихода. Тестовые операции в них не входят.</p>\n<button>Опубликовать отчёт</button></form></details>\n")
     ;  }}else{
-    ; __append("\n<details class=\"box\"><summary>Проверка пожертвований · только DEMO</summary>\n<p>Эти операции не меняют сбор на сайте. Сверяйте результат после возвращения из банка.</p>\n")
-    ;  if(payments.ready){
+    ; __append("\n<details class=\"box\" ")
+    ; __append(escapeFn(demoPayment?'open':''))
+    ; __append("><summary>Проверка пожертвований · только DEMO</summary>\n<p>Эти операции не меняют сбор на сайте. Сверяйте результат после возвращения из банка.</p>\n")
+    ;  if(demoPayment){
+    ; __append("\n<p>Тестовый заказ создан. ")
+    ; __append(escapeFn(goals[demoPayment.goal]))
+    ; __append(" · ")
+    ; __append(escapeFn(demoPayment.amount))
+    ; __append(" ₽.</p>\n<p><a class=\"btn\" href=\"")
+    ; __append(escapeFn(demoPayment.url))
+    ; __append("\" target=\"_blank\" rel=\"noopener noreferrer\">Открыть тестовую форму банка</a></p>\n<p>После обновления страницы ссылка исчезнет. Чтобы проверить платёж, нажмите «Сверить» у нужного заказа.</p>\n")
+    ;  }else if(payments.ready){
     ; __append("<form method=\"post\" action=\"/admin/giving/init\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -3155,7 +3181,7 @@ function encode_char(c) {
     ; __append(escapeFn(label))
     ; __append("</option>")
     ;  }
-    ; __append("</select></label>\n<label>Сумма, ₽<input required type=\"number\" name=\"amount\" min=\"1\" max=\"9999999\"></label><button>Открыть тестовую форму банка</button></form>\n")
+    ; __append("</select></label>\n<label>Сумма, ₽<input required type=\"number\" name=\"amount\" min=\"1\" max=\"9999999\"></label><button>Создать тестовый заказ</button></form>\n")
     ;  }else{
     ; __append("<p>Для проверки нужен HTTPS и тестовый терминал DEMO.</p>")
     ;  }
@@ -4544,7 +4570,13 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("Имён к печати · ")
     ; __append(escapeFn(total))
     ;  }
-    ; __append("</em></article>\n<div class=\"grid ")
+    ; __append("</em></article>\n")
+    ;  if(primary&&backupWarning){
+    ; __append("<a class=\"backup-warning\" role=\"alert\" href=\"/admin/backups\">")
+    ; __append(escapeFn(backupWarning))
+    ; __append(" <b>Проверить копии →</b></a>")
+    ;  }
+    ; __append("\n<div class=\"grid ")
     ; __append(escapeFn(!inbox||(!printAllowed&&!names.routes)?'single':''))
     ; __append("\">\n")
     ;  if(inbox){

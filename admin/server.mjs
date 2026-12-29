@@ -21,11 +21,12 @@ import {setup} from './mail.mjs'
 import {team} from './team.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
-import {snapshotDigest,verifyMedia,BackupMediaError} from './backup-media.mjs'
+import {decryptStored} from './backup-settings.mjs'
+import {localBackups} from './local-backups.mjs'
 import {PhotoError} from './photo-plan.mjs'
 import {photoUpload,photoPaths,preparePhotos} from './photos.mjs'
 import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
+import {randomBytes,createCipheriv,createHash} from 'node:crypto'
 import {resolve,join} from 'node:path'
 import fs from 'node:fs'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
@@ -56,45 +57,8 @@ function encrypt(value){
  const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv)
  return Buffer.concat([iv,c.update(value,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
 }
-function decrypt(value){
- const b=Buffer.from(value,'base64'),c=createDecipheriv('aes-256-gcm',key,b.subarray(0,12))
- c.setAuthTag(b.subarray(-16))
- return Buffer.concat([c.update(b.subarray(12,-16)),c.final()]).toString()
-}
+const decrypt=value=>decryptStored(key,value)
 const hash=v=>createHash('sha256').update(v).digest('hex')
-const backupFiles=()=>fs.readdirSync(copies).filter(n=>/^\d{13}\.sqlite$/.test(n)).sort().reverse()
-function snapshot(){
- const name=Date.now()+'.sqlite',file=join(copies,name)
- db.prepare('VACUUM INTO ?').run(file+'.tmp')
- fs.writeFileSync(file+'.sha256',snapshotDigest(file+'.tmp'))
- fs.renameSync(file+'.tmp',file)
- return name
-}
-function verify(name){
- let copy
- try{
-  const path=join(copies,name)
-  if(snapshotDigest(path)!==fs.readFileSync(path+'.sha256','utf8'))return 'Контрольная сумма не совпала'
-  copy=new DatabaseSync(path,{readOnly:true})
-  if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')return 'Ошибка SQLite'
-  const bank=JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='bank'").get()?.v||'{}')
-  if(bank.secret)decrypt(bank.secret)
-  for(const entry of Object.values(JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='delivery'").get()?.v||'{}')))decrypt(entry)
-  return 'Исправна · записей '+verifyMedia(copy)
- }catch(error){
-  return error instanceof BackupMediaError?error.message:'Ошибка проверки файла или ключа'
- }finally{copy?.close()}
-}
-function auto(){
- try{
-  const latest=backupFiles()[0]
-  if(!latest||Date.now()-Number(latest.slice(0,13))>=3600000){
-   const name=snapshot()
-   staff.record(verify(name).startsWith('Исправна')?'backup':'alarm','Сервер')
-  }
- }catch{staff.record('alarm','Сервер');console.error('Не удалось создать резервную копию')}
-}
-
 const app=express(),sessions=new Map()
 app.disable('x-powered-by')
 // One local reverse proxy must overwrite X-Forwarded-For with the socket peer.
@@ -132,6 +96,7 @@ const mailRouter=express.Router()
 const connections=mailSettings({env,get,save,encrypt,decrypt,admin:mailRouter,sessions})
 const mail=setup({connections,record:k=>staff.record(k),env,app,admin,db,save,get,origin,sessions,token,hash,encrypt,decrypt})
 const staff=team({app,admin,db,file:join(home,'subscriptions.sqlite'),mail,check,encrypt,decrypt,token,origin,hash,get,save})
+const local=localBackups({db,copies,key,record:staff.record})
 let lastCPU=process.cpuUsage(),lastTime=performance.now(),lastNotice=0
 setInterval(()=>{
  const now=performance.now(),diff=process.cpuUsage(lastCPU)
@@ -217,7 +182,7 @@ function dashboard(req,res){
   if(bot.mailErrors)links.push({title:'Почтовые уведомления',ok:false,url:'/admin/routes',warning:'Проверить · '+bot.mailErrors})
   links.push({title:'MAX',ok:!maintenance&&bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.maxErrors,url:'/admin/routes#max',warning:maintenance?'Приостановлено':bot.maxErrors?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
  }
- res.render('today',{...ctx,section:'today',day,now:today(),counts,links,
+ res.render('today',{...ctx,section:'today',day,now:today(),counts,links,backupWarning:ctx.primary?local.warning():'',
   inbox:ctx.names.questions?desk.overview(input):null})
 }
 admin.get('/notes/worship',(req,res)=>{
@@ -315,17 +280,15 @@ function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  const items=list().filter(i=>i.section===section)
  const edit=items.find(i=>i.id===req.query.edit)
  const bank=get('bank')
- const files=section==='backups'?backupFiles():[]
  const search=section==='visibility'?stats.view(req.query):null
  const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
   services.view(req.query.day??today(),req.query.from,req.query.to):null
- const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
- if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ const snapshotInfo=section==='backups'?local.view(req.query.verify):{}
+ res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
- bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
- stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
+ bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),...snapshotInfo,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
+ if(section==='bank')delete req.user.demoPayment
  delete req.user.notice
 }
 admin.post('/:section',photoUpload,async(req,res)=>{
@@ -336,8 +299,8 @@ admin.post('/:section',photoUpload,async(req,res)=>{
  const amount=k=>{const v=field(k,12);check(/^\d{1,12}$/.test(v),'Укажите сумму в целых рублях');return Number(v)}
  if(['users','routes','contacts'].includes(s))staff.update(s,b,req.user)
  else if(s==='notes'){mail.retry(field('id'));message='Повторная отправка запрошена'}else if(s==='backups'){
-  const name=snapshot()
-  message='Новая копия. '+verify(name)
+  try{message='Новая копия. '+local.create(req.user.email)}
+  catch{throw new Invalid(local.warning()||'Не удалось создать копию. Проверьте хранилище.')}
  }else if(s==='metrics'){
   const ya=field('ya'),ga=field('ga').toUpperCase(),active=b.active==='on'
   check(!ya||/^[1-9]\d{3,11}$/.test(ya),'Нужен числовой номер счётчика')
@@ -397,7 +360,6 @@ admin.post('/:section',photoUpload,async(req,res)=>{
  }
  if(['merch','events','build'].includes(s))staff.record('content',req.user.email)
  if(['bank','metrics'].includes(s))staff.record('settings',req.user.email)
- if(s==='backups')staff.record(message.includes('Исправна')?'backup':'alarm',req.user.email)
  req.user.notice=message
  res.redirect(303,'/admin/'+s)
 })
@@ -443,6 +405,6 @@ app.use((err,req,res,next)=>{
  const known=err instanceof Invalid||err instanceof PhotoError
  res.status(known?400:500).type('text').send(known?err.message:'Ошибка сервера. Проверьте конфигурацию и доступность хранилища.')
 })
+function auto(){setTimeout(auto,local.tick()).unref()}
 auto()
-setInterval(auto,3600000).unref()
 app.listen(port,'127.0.0.1',()=>console.log(origin+'/admin/'))
