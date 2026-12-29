@@ -71,7 +71,8 @@ export function newsletter({app,admin,db,file,mail,encrypt,decrypt,token,origin,
   if(!mail.enabled||req.get('origin')!==origin)return res.sendStatus(403)
   const {email,source,consent,adult,topic}=req.body||{}
   const topics=[...new Set([topic].flat())]
-  if(!address(email)||consent!=='yes'||adult!=='yes'||typeof source!=='string'||!Object.hasOwn(sources,source)||
+  if(consent!==revision)return reply(res.status(400),'Обновите страницу, прочитайте условия подписки и подтвердите согласие.')
+  if(!address(email)||adult!=='yes'||typeof source!=='string'||!Object.hasOwn(sources,source)||
    !topics.length||topics.some(t=>typeof t!=='string'||!Object.hasOwn(channels,t)))return reply(res,'Укажите свою почту, выберите хотя бы одну тему и подтвердите согласие.')
   const to=email.toLowerCase(),person=hash('newsletter:'+to),now=Date.now(),code=token()
   expire()

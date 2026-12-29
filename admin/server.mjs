@@ -21,6 +21,7 @@ import {setup} from './mail.mjs'
 import {team} from './team.mjs'
 import express from 'express'
 import {rateLimit} from 'express-rate-limit'
+import {snapshotDigest,verifyMedia,BackupMediaError} from './backup-media.mjs'
 import {PhotoError} from './photo-plan.mjs'
 import {photoUpload,photoPaths,preparePhotos} from './photos.mjs'
 import {DatabaseSync} from 'node:sqlite'
@@ -29,7 +30,7 @@ import {resolve,join} from 'node:path'
 import fs from 'node:fs'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
 import {validDay} from './readings.mjs'
-import {docs,seed,names,states,renderPage} from './site.mjs'
+import {docs,seed,names,states,renderDocument} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
@@ -65,7 +66,7 @@ const backupFiles=()=>fs.readdirSync(copies).filter(n=>/^\d{13}\.sqlite$/.test(n
 function snapshot(){
  const name=Date.now()+'.sqlite',file=join(copies,name)
  db.prepare('VACUUM INTO ?').run(file+'.tmp')
- fs.writeFileSync(file+'.sha256',hash(fs.readFileSync(file+'.tmp')))
+ fs.writeFileSync(file+'.sha256',snapshotDigest(file+'.tmp'))
  fs.renameSync(file+'.tmp',file)
  return name
 }
@@ -73,24 +74,16 @@ function verify(name){
  let copy
  try{
   const path=join(copies,name)
-  if(hash(fs.readFileSync(path))!==fs.readFileSync(path+'.sha256','utf8'))return 'Контрольная сумма не совпала'
+  if(snapshotDigest(path)!==fs.readFileSync(path+'.sha256','utf8'))return 'Контрольная сумма не совпала'
   copy=new DatabaseSync(path,{readOnly:true})
   if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')return 'Ошибка SQLite'
   const bank=JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='bank'").get()?.v||'{}')
   if(bank.secret)decrypt(bank.secret)
   for(const entry of Object.values(JSON.parse(copy.prepare("SELECT v FROM settings WHERE k='delivery'").get()?.v||'{}')))decrypt(entry)
-  const rows=copy.prepare('SELECT doc FROM items').all()
-  const exists=copy.prepare('SELECT 1 FROM media WHERE id=?')
-  for(const row of rows){
-   const entry=JSON.parse(row.doc)
-   if(entry.kind==='album'&&(!entry.image||entry.photos?.[entry.cover]?.image!==entry.image))return 'Нет фотографии'
-   for(const image of photoPaths(entry)){
-    if(!image&&entry.kind==='album')return 'Нет фотографии'
-    if(image.startsWith('/media/')&&!exists.get(image.slice(7)))return 'Нет фотографии'
-   }
-  }
-  return 'Исправна · записей '+rows.length
- }catch{return 'Ошибка проверки файла или ключа'}finally{copy?.close()}
+  return 'Исправна · записей '+verifyMedia(copy)
+ }catch(error){
+  return error instanceof BackupMediaError?error.message:'Ошибка проверки файла или ключа'
+ }finally{copy?.close()}
 }
 function auto(){
  try{
@@ -236,7 +229,9 @@ admin.post('/notes/worship',(req,res)=>{
  let message
  transaction(()=>{message=services.change(req.body)})
  req.user.notice=message
- res.redirect(303,'/admin/notes?day='+req.body.day+'#lists')
+ const query=new URLSearchParams({day:req.body.day})
+ for(const key of ['from','to'])if(req.body[key])query.set(key,req.body[key])
+ res.redirect(303,'/admin/notes?'+query+'#lists')
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
@@ -425,7 +420,7 @@ app.use((req,res,next)=>{
  next()
 })
 app.use(publicCache(db))
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery(),formsEnabled)
+const pageHTML=(page,privateView=false)=>renderDocument(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery(),formsEnabled)
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express.urlencoded({extended:false,limit:'1kb'}),(req,res)=>{

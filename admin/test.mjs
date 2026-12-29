@@ -285,9 +285,17 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(load(await read('/admin/today?day='+day))('.print a[href="'+pathW+'?day='+day+'#choose"]').length,1)
  const assign={day,op:'assign',id:noteId,rite:'forty'}
  assert.equal((await post('notes/worship',{...assign,csrf:'wrong'})).status,403)
- const assigned=await post('notes/worship',assign)
+ const period='?day='+day+'&from='+day+'&to='+day
+ const periodPage=load(await read(legacyW+period))
+ for(const key of ['from','to'])assert.equal(periodPage('#choose input[name='+key+']').val(),day)
+ assert.equal((await post('notes/worship',{...assign,from:'2099-01-01'})).status,400)
+ assert.equal((await post('notes/worship',{...assign,from:day,to:'2026-02-31'})).status,400)
+ const assigned=await post('notes/worship',{...assign,from:day,to:day})
  assert.equal(assigned.status,303)
- assert.equal(assigned.headers.get('location'),pathW+'?day='+day+'#lists')
+ assert.equal(assigned.headers.get('location'),pathW+period+'#lists')
+ const afterAssign=load(await read(pathW+period))
+ for(const key of ['from','to'])assert.equal(afterAssign('.sheet input[name='+key+']').val(),day)
+ assert.equal(afterAssign('#assigned a').first().attr('href'),period)
  assert.equal((await post('notes/worship',assign)).status,400)
  const homeSheet=load(await read('/admin/today?day='+day))
  assert.equal(homeSheet('.stats b').first().text(),'1')
@@ -297,9 +305,9 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(sheet('.sheet').length,1)
  assert.equal(sheet('.sheet form[action="/admin/notes/worship"]').length,1)
  const done={day,op:'done',key:sheet('.sheet [name=key]').val()}
- const confirmed=await post('notes/worship',done)
+ const confirmed=await post('notes/worship',{...done,from:'2099-01-01'})
  assert.equal(confirmed.status,303)
- assert.equal(confirmed.headers.get('location'),pathW+'?day='+day+'#lists')
+ assert.equal(confirmed.headers.get('location'),pathW+'?day='+day+'&from=2099-01-01#lists')
  assert.equal((await post('notes/worship',done)).status,400)
  assert.match(await read(pathW),/Осталось 39/)
  assert.equal(load(await read('/admin/today?day='+day))('.print .action').length,0)
@@ -581,12 +589,20 @@ test('Панель, публикация и проверка копии',async t
  const sub=new URLSearchParams({email:subscriber,source:'merch'})
  await call('/subscribe',sub)
  assert.ok(!letters().some(m=>m.to===subscriber))
- sub.set('consent','yes')
+ const agreement=load(await read('/'))('form[action="/subscribe"] [name=consent]').val()
+ assert.equal(agreement,revision)
+ sub.set('consent',agreement)
  await call('/subscribe',sub)
  assert.ok(!letters().some(m=>m.to===subscriber))
  sub.set('adult','yes')
  sub.set('topic','news')
  sub.append('topic','family')
+ for(const prior of ['yes','2025-01-01']){
+  sub.set('consent',prior)
+  assert.equal((await call('/subscribe',sub)).status,400)
+  assert.ok(!letters().some(m=>m.to===subscriber))
+ }
+ sub.set('consent',agreement)
  await call('/subscribe',sub)
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
@@ -615,7 +631,7 @@ test('Панель, публикация и проверка копии',async t
  await issue('preview',newsDraft)
  assert.equal((await issue('send',{confirm:'yes',nonce:await nonce()})).status,403)
  const opener='opening@example.test'
- const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:'yes'})
+ const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:revision})
  await call('/subscribe',notify)
  const link=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
  assert.match(await read(link),/Одно письмо/)

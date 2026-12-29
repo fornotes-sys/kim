@@ -3479,6 +3479,7 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ;  const date=d=>d.split('-').reverse().join('.')
+const period=(from?'&from='+from:'')+(to?'&to='+to:'')
     ; __append("\n<form class=\"tools nd-day\" method=\"get\" action=\"/admin/notes\">\n<label>Дата службы<input required name=\"day\" type=\"date\" value=\"")
     ; __append(escapeFn(day))
     ; __append("\"></label>\n<label>Приём записок с<input name=\"from\" type=\"date\" value=\"")
@@ -3493,11 +3494,9 @@ function encode_char(c) {
     ; __append(escapeFn(inbox.length))
     ; __append("</summary>\n")
     ;  if(inbox.length){
-    ; __append("\n<form method=\"post\" action=\"/admin/notes/worship\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\">\n<p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>\n")
+    ; __append("\n<form method=\"post\" action=\"/admin/notes/worship\">")
+    ; __append(include('worship-fields'))
+    ; __append("\n<p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>\n")
     ;  for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue
     ; __append("\n<fieldset><legend>")
     ; __append(escapeFn(batch[0].title))
@@ -3535,6 +3534,7 @@ function encode_char(c) {
     ;  for(const n of assigned){
     ; __append("<div class=\"entry\"><a href=\"?day=")
     ; __append(escapeFn(n.start))
+    ; __append(escapeFn(period))
     ; __append("\">")
     ; __append(escapeFn(date(n.start)))
     ; __append("</a> · ")
@@ -3555,6 +3555,7 @@ function encode_char(c) {
     ;  for(const d of n.history.split(',').sort()){
     ; __append("<a href=\"?day=")
     ; __append(escapeFn(d))
+    ; __append(escapeFn(period))
     ; __append("\">")
     ; __append(escapeFn(date(d)))
     ; __append("</a> ")
@@ -3563,11 +3564,9 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ;  if(!n.total&&!n.hasPrint){
-    ; __append("<form method=\"post\" action=\"/admin/notes/worship\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append("<form method=\"post\" action=\"/admin/notes/worship\">")
+    ; __append(include('worship-fields'))
+    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(n.id))
     ; __append("\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
     ;  }
@@ -3611,13 +3610,13 @@ function encode_char(c) {
     ; __append(escapeFn(g.printed?'Распечатано':'Печать не отмечена'))
     ; __append(" · ")
     ; __append(escapeFn(g.done?'Помянуто':'Ожидает поминовения'))
-    ; __append("</label>\n<small>Кирилл и Мефодий · Пулковские высоты</small>\n<h2>")
+    ; __append("</label>\n<small>Кирилл и Мефодий · Пулковские высоты</small>\n<div class=\"print-list\">\n<div class=\"print-head\"><div><h2>")
     ; __append(escapeFn(g.title))
     ; __append("</h2><strong>")
     ; __append(escapeFn(rites[g.rite]))
     ; __append(" · ")
     ; __append(escapeFn(date(day)))
-    ; __append("</strong>\n<p>Имён — ")
+    ; __append("</strong></div></div>\n<div class=\"print-body\">\n<p>Имён — ")
     ; __append(escapeFn(g.names.length))
     ; __append(" · Записок — ")
     ; __append(escapeFn(g.items.length))
@@ -3627,11 +3626,9 @@ function encode_char(c) {
     ; __append(escapeFn(name))
     ; __append("</div>")
     ;  }
-    ; __append("</div>\n<form method=\"post\" action=\"/admin/notes/worship\" class=\"tools\"><input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\"><input type=\"hidden\" name=\"key\" value=\"")
+    ; __append("</div>\n</div></div>\n<form method=\"post\" action=\"/admin/notes/worship\" class=\"tools\">")
+    ; __append(include('worship-fields'))
+    ; __append("<input type=\"hidden\" name=\"key\" value=\"")
     ; __append(escapeFn(g.key))
     ; __append("\">\n")
     ;  if(g.done){
@@ -3654,11 +3651,9 @@ function encode_char(c) {
     ;  if(g.items.length>1&&day<=now){
     ; __append("\n<details class=\"no subset\"><summary>")
     ; __append(escapeFn(g.done?'Отменить отметку у отдельных записок':'Помянули часть списка?'))
-    ; __append("</summary>\n<form method=\"post\" action=\"/admin/notes/worship\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
-    ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(day))
-    ; __append("\">\n<input type=\"hidden\" name=\"key\" value=\"")
+    ; __append("</summary>\n<form method=\"post\" action=\"/admin/notes/worship\">\n")
+    ; __append(include('worship-fields'))
+    ; __append("\n<input type=\"hidden\" name=\"key\" value=\"")
     ; __append(escapeFn(g.key))
     ; __append("\"><input type=\"hidden\" name=\"scope\" value=\"selected\">\n<p>Отметка действует на все имена одной записки.</p>\n")
     ;  for(const n of g.items){
@@ -3757,6 +3752,50 @@ function encode_char(c) {
     ; __append("</details></article>\n")
     ;  }
     ; __append("\n</details>\n")
+  }
+  return __output;
+
+},
+"worship-fields":function anonymous(locals, escapeFn, include, rethrow
+) {
+escapeFn = escapeFn || function (markup) {
+  return markup == undefined
+    ? ''
+    : String(markup)
+      .replace(_MATCH_HTML, encode_char);
+};
+var _ENCODE_HTML_RULES = {
+      "&": "&amp;"
+    , "<": "&lt;"
+    , ">": "&gt;"
+    , '"': "&#34;"
+    , "'": "&#39;"
+    }
+  , _MATCH_HTML = /[&<>'"]/g;
+function encode_char(c) {
+  return _ENCODE_HTML_RULES[c] || c;
+};
+;
+  var __output = "";
+  function __append(s) { if (s !== undefined && s !== null) __output += s }
+  with (locals || {}) {
+    ; __append("<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
+    ; __append(escapeFn(day))
+    ; __append("\">\n")
+    ;  if(from){
+    ; __append("<input type=\"hidden\" name=\"from\" value=\"")
+    ; __append(escapeFn(from))
+    ; __append("\">")
+    ;  }
+    ; __append("\n")
+    ;  if(to){
+    ; __append("<input type=\"hidden\" name=\"to\" value=\"")
+    ; __append(escapeFn(to))
+    ; __append("\">")
+    ;  }
+    ; __append("\n")
   }
   return __output;
 

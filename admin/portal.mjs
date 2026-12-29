@@ -3,7 +3,7 @@ import {support} from './reports.mjs'
 import {registerMaps,statusPage} from './seo.mjs'
 import {terms} from './search-terms.mjs'
 import {searchDirectory} from './navigation.mjs'
-import {renderDay,readings,validDay,moscow} from './readings.mjs'
+import {applyDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
 import {readFileSync} from 'node:fs'
@@ -32,8 +32,9 @@ function questionLinks(items){
  for(const a of items)$('ul').append($('<li>').append($('<a>').attr('href','#material-'+a.id).text(a.title)))
  return $.html()
 }
-function fixedAnswers(html){
- const $=load(html)
+// Runtime supplies a fresh DOM. The static audit reuses immutable HTML strings.
+const asDocument=input=>typeof input==='string'?load(input):input
+function fixedAnswers($){
  return $('main details[id]:not([id^="answer-"]):has(summary)').map((_,el)=>({
   title:$(el).children('summary').text(),answer:$(el).children('p').text(),body:'',
   href:'/questions.html#'+encodeURIComponent(el.attribs.id)
@@ -60,8 +61,7 @@ export function pilotPreview(a,render){
  const markup=article({a,action:destination(a.id),primary:true,preview:true,date,audio:'',publicPath,...body(a,render),related:[]})
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Просмотр · '+a.id+'</title><link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script></head><body><main><nav class="km-links"><a href="/admin/articles">← Редакция</a> · Предпросмотр '+a.id+' из 100</nav>'+markup+'</main></body></html>'
 }
-function shell(original){
- const $=load(original)
+function shell($){
  $('main').empty()
  $('[aria-current=page]').removeAttr('aria-current')
  for(const attr of ['href','src'])$('['+attr+']').each((_,el)=>{
@@ -95,8 +95,8 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const path=page==='index'?'/':'/'+page+'.html'
   const canonical=dated?path+'?date='+requested:path
   robots(res,!keys.length||(dated&&keys.length===1))
-  if(calendar)original=renderDay(original,requested,editorial,origin,new Date(),player)
-  const $=load(original)
+  const $=asDocument(original)
+  if(calendar)applyDay($,requested,editorial,origin,new Date(),player)
   if(dated){
    const label=$('#gospel time').first().text()
    $('#kc-title').text('Православный календарь · '+label)
@@ -125,7 +125,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
   robots(res,!current&&rows.length>0&&!Object.keys(req.query).length)
   if(req.params.id&&!current)return statusPage(res,404)
-  const $=shell(pageHTML('questions',true))
+  const $=shell(asDocument(pageHTML('questions',true)))
   const path=current?basePath(current):'/molitvy/'
   if(current&&req.path!==current.href)return res.redirect(301,current.href+req.originalUrl.slice(req.path.length))
   $('head').append('<link rel="stylesheet" href="/prayerbook.css"><script defer src="/prayerbook.js"></script>')
@@ -152,7 +152,8 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,120):''
   const filtered=Object.keys(req.query).length>0
   if(filtered)res.set('Referrer-Policy','no-referrer')
-  const source=pageHTML('questions',filtered||a?.id==='08')
+  const source=asDocument(pageHTML('questions',filtered||a?.id==='08'))
+  const faq=q&&!topic&&!a?search(fixedAnswers(source),q):[]
   const $=shell(source)
   style($)
   support($,null,{},null)
@@ -161,7 +162,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(title))
-  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,faq:q&&!topic?search(fixedAnswers(source),q):[],topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,faq,topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
    replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
    groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(searchDirectory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(pageItems.length>1)$('main article.km-story').first().find('.km-by').before(questionLinks(pageItems))

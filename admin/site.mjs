@@ -42,9 +42,13 @@ function albumPage($,card,r){
  }
  return album.append($('<a class="link-arrow">К галерее</a>').attr('href','#'+r.id))
 }
-import {questionState,noteConsent,analyticsChoice,privacyPage,consentLink} from './privacy.mjs'
+import {revision,questionState,noteConsent,analyticsChoice,privacyPage,consentLink} from './privacy.mjs'
 import {showVisit} from './visit.mjs'
-export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={},formsEnabled=false){
+export function renderPage(...args){
+ return renderDocument(...args).html()
+}
+// A new document for each request. Compose the page, calendar and metadata before serializing.
+export function renderDocument(page,items,m,fund,ready,newsletter,answers=[],visits=[],delivery={},formsEnabled=false){
  ready=ready&&formsEnabled
  newsletter=newsletter&&formsEnabled
  if(!formsEnabled)m={}
@@ -188,7 +192,7 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    <p>Извещение об открытии придёт один раз. Оно не записывает вас на занятие.</p></fieldset>
    <label>Электронная почта <input required type="email" name="email" autocomplete="email" maxlength="254" style="max-width:100%;padding:.6rem"></label>
    <label><input required type="checkbox" name="adult" value="yes"> Мне исполнилось 18 лет, я указываю свою почту.</label>
-   <label><input required type="checkbox" name="consent" value="yes"> Согласен на хранение адреса и получение выбранных писем. От каждой темы можно отписаться отдельно.</label><small>${consentLink}</small>
+   <label><input required type="checkbox" name="consent" value="${revision}"> Согласен на хранение адреса и получение выбранных писем. От каждой темы можно отписаться отдельно.</label><small>${consentLink}</small>
    <button class="btn btn--gold">Получить письмо для подтверждения</button></form>
    <details style="margin-top:1.5rem"><summary>Как отписаться от писем?</summary>
    <p>Откройте ссылку в конце письма. Если письма под рукой нет, запросите ссылки на свою почту.</p>
@@ -197,5 +201,5 @@ export function renderPage(page,items,m,fund,ready,newsletter,answers=[],visits=
    <button class="btn btn--gold">Получить ссылки для отписки</button></form></details></details>`)
  }
  if(m?.active)analyticsChoice($,m,page)
- return $.html()
+ return $
 }

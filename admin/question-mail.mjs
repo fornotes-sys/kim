@@ -7,6 +7,18 @@ const ids=value=>String([value].flat().join(' ')).match(/<[^<>\s]{1,500}>/g)||[]
 const maxSize=8*1024*1024
 const parse=source=>simpleParser(source,{skipTextToHtml:true,skipImageLinks:true,maxHtmlLengthToParse:maxSize})
 
+// Apply the same exclusions to mailbox probes and private correspondence, before reading a body.
+export const replyFields=['From','In-Reply-To','References','Auto-Submitted','List-ID','Precedence','X-Autoreply','X-Autorespond','Content-Type']
+export function replySender(m){
+ const from=m.from?.value||[]
+ if(from.length!==1||m.headerLines.filter(h=>h.key==='from').length!==1||
+    m.headerLines.some(h=>['list-id','x-autoreply','x-autorespond'].includes(h.key))||
+    !/^no$/i.test(m.headers.get('auto-submitted')||'no')||
+    /bulk|list|junk|auto_reply/i.test(m.headers.get('precedence')||'')||
+    m.headers.get('content-type')?.value==='multipart/report')return
+ return from[0].address?.toLowerCase()
+}
+
 export function questionMail({onIncoming=()=>{},db,env,unpack,save,transaction,clientFactory=options=>new ImapFlow(options)}){
  db.exec(`CREATE TABLE IF NOT EXISTS question_links(
   key TEXT PRIMARY KEY, question INTEGER NOT NULL, created INTEGER NOT NULL);
@@ -32,16 +44,15 @@ export function questionMail({onIncoming=()=>{},db,env,unpack,save,transaction,c
   return {messageId,...(refs.length?{references:refs,inReplyTo:refs.at(-1)}:{})}
  }
  function match(m){
-  const senders=m.from?.value||[]
-  if(senders.length!==1||!senders[0].address||m.headers.has('list-id')||
-   String(m.headers.get('auto-submitted')||'no').toLowerCase()!=='no')return
+  const sender=replySender(m)
+  if(!sender)return
   const refs=ids([m.inReplyTo,...[m.references||[]].flat()])
   const known=new Set(refs.map(id=>find.get(digest(id))?.question).filter(Boolean))
   if(known.size!==1)return
   const row=getRow.get([...known][0])
   if(!row)return
   const q=unpack(row)
-  if(q.email.toLowerCase()!==senders[0].address.toLowerCase())return
+  if(q.email.toLowerCase()!==sender)return
   if(!q.replies?.some(r=>refs.includes(r.messageId)&&['sent','incoming','sending','unknown'].includes(r.state)))return
   return q
  }
@@ -59,7 +70,7 @@ export function questionMail({onIncoming=()=>{},db,env,unpack,save,transaction,c
   const batch=found.filter(n=>n>last).sort((a,b)=>a-b).slice(0,100)
   const mark=db.prepare('INSERT OR REPLACE INTO question_cursor VALUES(?,?,?,?)')
   for(const uid of batch){
-   const meta=await client.fetchOne(String(uid),{size:true,headers:['From','In-Reply-To','References','Message-ID','Auto-Submitted','List-ID']},{uid:true})
+   const meta=await client.fetchOne(String(uid),{size:true,headers:[...replyFields,'Message-ID']},{uid:true})
    if(!meta?.headers)throw Error('header')
    const header=await parse(meta.headers).catch(()=>null)
    let inbound,skip=!header

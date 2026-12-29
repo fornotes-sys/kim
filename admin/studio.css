@@ -99,7 +99,7 @@ body.studio:not(.today){padding:0}
  .notes-desk .sheet>label.no{display:flex;align-items:center;gap:8px;text-align:left;margin:0 0 16px;font-weight:500;color:#375a53;border-bottom:1px solid #e6ebe7;padding-bottom:12px}
  .notes-desk .sheet input[type=checkbox]{flex-shrink:0;margin:0}
  .notes-desk .sheet .roll{max-width:720px;margin:12px auto;overflow-wrap:anywhere}
- .notes-desk .sheet>p{margin:6px auto}
+ .notes-desk .sheet .print-body>p{margin:6px auto}
  .notes-desk .sheet .tools button{background:#edf4f0;border:1px solid #cddbd4;color:#164e45}
  .notes-desk .sheet .tools button:hover{background:#d9ebe1}
  .notes-desk .tools button:hover,.notes-desk #print:hover{background-color:#0f453f}
@@ -118,5 +118,9 @@ body.studio:not(.today){padding:0}
 @media print{
  .notes-desk.nd-stale .sheet,.notes-desk .sheet:has(.pick:not(:checked)),.worship .demo-alert,.worship .demo-bar{display:none!important}
  .notes-desk .sheet{max-width:none}
+ /* Повторяем вид требы, название и дату на продолжении списка. */
+ .notes-desk .sheet .print-list{display:table;width:100%;table-layout:fixed}
+ .notes-desk .sheet .print-head{display:table-header-group;break-inside:avoid}
+ .notes-desk .sheet .print-body{display:table-cell}
  .notes-desk .sheet .roll{overflow-wrap:anywhere}
 }
