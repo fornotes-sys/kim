@@ -1,5 +1,5 @@
 'use strict'
-const key='kim.demo.v63',now=Date.now(),date=n=>new Date(now+n*86400000).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}),today=date(0)
+const key='kim.demo.v64',now=Date.now(),date=n=>new Date(now+n*86400000).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}),today=date(0)
 const rites={once:'Литургия',forty:'Сорокоуст',prayer:'Молебен',memorial:'Панихида'}
 function backup(time){return {name:String(time),time:new Date(time).toLocaleString('ru-RU'),size:49152,health:'Исправна · пример'}}
 function seed(){
@@ -16,7 +16,15 @@ function seed(){
   return {id:'DEMO-00'+(i+1),kind,title:sample.delivery[kind].title,created:now-(i?i*600000:345600000),state:i===7?'failed':'sent',body:s.split(' ').join('\n'),lines:s.split(' '),received:i?date(-1):date(-4),rite:i>=6?'':i===0||i===4?'forty':'once',start:i?today:date(-3),days:history,prints:[]}
  })
  const docs=['Как впервые прийти на службу','О чём пишут в записке','Домашнее чтение Евангелия'].map((title,i)=>({id:'0'+(i+1),title,answer:['Можно начать с короткого посещения.','В записке указывают имена тех, о ком просят помолиться.','Начните с небольшого отрывка.'][i],body:['Если вы впервые пришли в храм и не знаете, куда встать, спросите дежурного у входа.','Имена живых и усопших пишут отдельно. Если не знаете, как записать имя, уточните в храме.','Прочитайте несколько строк. Если какой-то стих вызвал вопрос, запишите его и спросите священника.'][i],author:'Редактор',stage:['draft','editing','review'][i],type:'Заметка',path:'Демо',rev:1,issues:['Проверка'],seo:title}))
- return {...structuredClone(sample),mail,notes,docs,users:[{email:'editor@example.test',role:'staff',permissions:['articles','editArticles','events','log']},{email:'priest@example.test',role:'staff',permissions:['notes','worship','questions','replyQuestions']}],
+ const data=structuredClone(sample)
+ data.reports.build={period:'Подготовка площадки',needs:'Временное ограждение и освещение',target:500000,raised:320000,spent:85000,date:date(-1),report:'Оплатили доставку и установку ограждения.'}
+ data.reports.parish={period:today.slice(0,7),needs:'Отопление и электричество',target:90000,raised:67000,spent:42000,date:date(-2),report:'Оплатили отопление за прошлый месяц.'}
+ Object.assign(data.alerts,{connected:true,name:'КиМ · учебный бот',bindings:[{id:'demo',email:'priest@example.test',valid:true,kinds:['question','letter']}]})
+ data.alerts.choices.push({email:'priest@example.test'})
+ data.report.formats.summary=data.series.flatMap(({id},i)=>[28,90].map(period=>({kind:id[0],measure:'opens',period,current:{n:period*(9-i),days:period},before:{n:period*(8-i),days:period}})))
+ data.report.monthly.month=today.slice(0,7)
+ data.report.monthly.scopes.forEach(({v},i)=>Object.assign(v,{visitors:400-40*i,returning:100-10*i,target:60,indexed:0,noteStart:50,noteDone:40,routes:32,contacts:12,opens:350,audio:89,downloads:41,subscriptions:8}))
+ return {...data,mail,notes,docs,users:[{email:'editor@example.test',role:'staff',permissions:['articles','editArticles','events','log']},{email:'priest@example.test',role:'staff',permissions:['notes','worship','questions','replyQuestions']}],
  routes:{question:['priest@example.test'],note:['priest@example.test']},contacts:['news','family','opening','news'].map((topic,i)=>({topic,email:'reader'+i+'@example.test',id:String(i),source:'index',requested:now-86400000,confirmed:now-80000000})),
  activity:['access','note','backup'].map((kind,i)=>({kind,actor:'Администратор',stamp:now-i*3600000,status:'Демо'})),backups:[backup(now-900000),backup(now-4500000)],
  bank:{mode:'test',terminal:'DEMO-123',configured:true},metrics:{ya:'',ga:'',active:false},fund:{},payments:{key:'demo',ready:true,totals:[{goal:'build',total:250000}],rows:[{goal:'build',id:'DEMO-1',payment:'10001',amount:250000,state:'CONFIRMED',issue:'Учебный платёж'}]},
@@ -68,6 +76,15 @@ function draw(){
   const days=['7','28','90'].includes(params.period)?+params.period:28
   const end=Date.parse(params.end)||Date.parse(today)
   const relative=n=>new Date(end-n*86400000).toISOString().slice(0,10)
+  const month=db.report.monthly
+  month.month=params.month||today.slice(0,7)
+  db.months??={[today.slice(0,7)]:month.scopes.map(r=>r.v)}
+  const values=db.months[month.month]??=month.scopes.map(()=>({}))
+  month.scopes.forEach((row,i)=>{
+   const v=row.v=values[i]
+   const ratio=(n,d)=>+d&&n!==''&&n!=null?Math.round(100*n/d)+' %':'нет данных'
+   Object.assign(row,{returns:ratio(v.returning,v.visitors),coverage:ratio(v.indexed,v.target),notes:ratio(v.noteDone,v.noteStart)})
+  })
   Object.assign(db.report,{end:relative(0),start:relative(days-1),previous:relative(2*days-1),period:String(days)})
  }
  const model={...db,primary:true,ownerView:true,account:'Отец Кирилл · демо',printAllowed:true,section,items,edit,form:!!edit||params.edit==='new',enabled:true,ready:true,can:()=>true,write:true,stale:false,csrf:'',notice:'',probe:{ready:db.connections.every(c=>c.connected),...db.probe},mailNotice:null,testNotice:null,
@@ -75,7 +92,7 @@ function draw(){
  report:{...db.report,showMonth:!!params.month,showFormats:!!params.formats},editor:editor()}
  if(view==='today')Object.assign(model,{day:service.day,now:today,links,counts:['health','repose'].map(kind=>service.groups.filter(g=>g.kind===kind&&!g.done).reduce((s,g)=>s+g.names.length,0)),inbox:{filter,search,rows,total:rows.length,page:0,work:mail.filter(q=>q.status==='В работе').length}})
  if(view==='worship')Object.assign(model,service)
- if(view==='series')Object.assign(model,{rows:db.series,card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:[]})
+ if(view==='series')Object.assign(model,{rows:db.series,card:db.series.find(r=>r.id===params.id),published:r=>!!r.live,q:params,feedback:db.series.map(({id},i)=>({kind:id[0],answer:['useful','continue','difficult'][i%3],n28:12-i,n90:36-i*2}))})
  const html=render(view,model).replaceAll('src="/assets/','src="../assets/').replaceAll('src="/data:image/','src="data:image/')
  const parsed=new DOMParser().parseFromString(html,'text/html')
  document.title='Демо · '+parsed.title
