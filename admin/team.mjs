@@ -4,7 +4,7 @@ import {names} from './site.mjs'
 const roles={admin:'Администратор',staff:'Сотрудник'}
 const grants={
  visibility:{importVisibility:'Загружать отчёты и проверки цитирования'},
- articles:{editArticles:'Редактировать и импортировать',reviewArticles:'Богословская проверка',publishArticles:'Публиковать и снимать материалы'},
+ articles:{editArticles:'Редактировать и импортировать',reviewArticles:'Богословская проверка',publishArticles:'Публиковать и планировать выпуск',priestArticles:'Священник — править, согласовывать и сразу публиковать статьи'},
  merch:{editMerch:'Изменять и публиковать товары'},
  events:{editEvents:'Изменять и публиковать фотографии'},
  build:{editBuild:'Изменять и публиковать этапы',fund:'Менять суммы сбора'},
@@ -49,7 +49,7 @@ export function team({app,admin,db,file,mail,check,encrypt,decrypt,token,origin,
   const digest=derive(password,row?.salt||'unknown')
   if(row&&timingSafeEqual(digest,row.digest))return {role:row.role,email,version:row.version,permissions:JSON.parse(row.permissions)}
  }
- const can=(u,k)=>u.role==='admin'||u.permissions.includes(k)
+ const can=(u,k)=>u.role==='admin'||(k!=='withdrawArticles'&&u.permissions.includes(k))
  const allowed=u=>Object.fromEntries(Object.entries(names).filter(([k])=>can(u,k)))
  const current=u=>u.primary||member(u.email)?.version===u.version
  const home=u=>can(u,'questions')||writable(u,'notes','worship')||can(u,'routes')?'/admin/today':'/admin/'+Object.keys(allowed(u))[0]

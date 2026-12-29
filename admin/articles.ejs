@@ -1,89 +1,44 @@
-<div class="editorial">
-<% if(!current){ %>
-<% if(!q&&!status){ %><details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
-<p>Закрытый просмотр последней версии. До импорта показываем исходный текст. Ссылки на формы ведут на сайт.</p>
-<% for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
-<p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details><% } %>
-<p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
-<% if(!q&&!status){ %>
-<% if(Math.min(reserve.days,reserve.notes)<7){ %><p role="alert">Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
-<%- include('calendar-plan') %><%- include('library') %><% } %>
-<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
-<details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
-<p>Проверьте список. Импорт добавит только новые черновики.</p>
-<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><% if(a.answer){ %><p><%=a.answer%></p><% } %><pre><%=a.body%></pre></details><% } %>
-<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="batch" value="<%=key%>"><input type="hidden" name="ids" value="<%=group.map(x=>x.id).join(',')%>">
-<button name="op" value="import">Добавить в черновики</button></form></details>
-<% }}else if(!count){ %><p>Пока нет материалов. Для импорта нужны редакционный план и папка project/pilot на сервере.</p><% } %>
-<form class="filter"><label>Поиск по тексту и запросу<input name="q" maxlength="200" value="<%=q%>"></label>
-<label>Статус<select name="status"><option value="">Все материалы</option><% for(const [k,v] of Object.entries(stages)){ %><option value="<%=k%>" <%=k===status?'selected':''%>><%=v%></option><% } %></select></label><button>Найти</button></form>
-<% if(count&&!rows.length){ %><p>Совпадений нет. <a href="?">Сбросить фильтры</a></p><% } %>
-<% for(const a of rows){ %><a class="story" href="?id=<%=a.id%>"><span><%=a.id.startsWith('day-')?a.id.slice(-2):a.id%></span><b><%=a.title%></b><span><%=stages[a.stage]%> · v<%=a.rev%><% if(a.online){ %> · На сайте v<%=a.online.rev%><% } %><% if(a.scheduled){ %> · Запланировано v<%=a.scheduled.rev%><% } %></span></a><% } %>
-<% }else{ const latest=shown===current %>
-<a href="/admin/articles">← Все материалы</a>
+<div class="editorial ar-desk">
+<% const dateOptions={timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}
+const stamp=n=>n?new Date(n).toLocaleString('ru-RU',dateOptions):'—'
+const dayLabel=d=>d?d.split('-').reverse().join('.'):'—'
+const priest=can('priestArticles')||(can('editArticles')&&can('reviewArticles')&&can('publishArticles'))
+const editable=can('editArticles')||can('priestArticles')
+if(!current){ %>
+<%- include('article-list',{stamp,dayLabel}) %>
+<% }else{ const latest=shown===current
+const signed=shown.stage==='approved'&&doc.reviewer&&doc.checked
+const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==shown.rev&&(!guarded(doc.id)||doc.permit)
+%>
+<div class="ar-options"><a href="<%=queue.link()%>">← К списку статей</a>
+<b class="ar-state <%=signed?'ar-ok':''%>"><%=signed?'Согласована':'Не согласована'%> · v<%=shown.rev%></b>
+<% if(online){ %><a href="<%=publicPath(online)%>" target="_blank" rel="noopener">На сайте · версия <%=online.rev%> ↗</a><% } %></div>
+<% if(signed){ %><p><%=doc.reviewer%> · <%=stamp(doc.checked)%> мск</p><% } %>
+<div class="ar-record"><div><small>В черновиках с</small><%=stamp(task.draftAt)%></div>
+<div><small>Последние правки</small><%=stamp(task.editedAt)%></div>
+<div><small>Публикация</small><%=online?stamp(online.due):scheduled?'Назначена · '+stamp(scheduled.due):task.publishBy?'План · '+stamp(task.publishBy):'Нет даты'%></div>
+<div><small>Дополнить до</small><%=dayLabel(task.updateBy)%></div></div>
+<% if(latest&&editable){ %>
+<details class="ar-plan"><summary>Изменить сроки</summary>
+<form method="post">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
+<input type="hidden" name="planRev" value="<%=task.planRev||0%>">
+<label>Срок публикации по Москве<input name="publishBy" type="datetime-local" value="<%=task.publishBy&&(!online||task.plannedAt>online.due)?new Date(task.publishBy+10800000).toISOString().slice(0,16):''%>"></label>
+<label>Дополнить до<input name="updateBy" type="date" value="<%=task.updateBy||''%>"></label>
+<button name="op" value="plan">Сохранить сроки</button></form>
+<p>Это сроки для редакции. По ним статья автоматически не выйдет. Точное время выхода можно назначить в разделе «Выпуск материала».</p>
+</details><% } %>
+<p class="ar-who">Прочитали версию <%=shown.rev%> · <%=acknowledgements.map(r=>r.actor+' ('+stamp(r.stamp)+')').join(', ')||'ещё нет отметок'%></p>
 <p><%=stages[shown.stage]%> · Версия <%=shown.rev%> из <%=current.rev%> · <%=doc.type%> · <%=doc.path%></p>
 <% if(doc.id.startsWith('day-')){ %><p><a href="/calendar.html?date=<%=doc.id.slice(4)%>#gospel" target="_blank" rel="noopener">Сверить отрывок и толкование</a></p><% } %>
 <% if(shown.comment){ %><p class="feedback"><%=shown.comment%></p><% } %>
 <% if(!latest){ %>
-<a href="?id=<%=doc.id%>">Вернуться к текущей редакции</a>
+<a href="<%=queue.link({id:doc.id})%>">Вернуться к текущей редакции</a>
 <details class="box"><summary>Сравнить с текущей редакцией</summary>
 <% for(const k of ['title','answer','author','body','seo']){if(doc[k]===current.doc[k])continue %>
 <div class="comparison"><div><b>Версия <%=shown.rev%></b><pre><%=doc[k]%></pre></div><div><b>Сейчас</b><pre><%=current.doc[k]%></pre></div></div>
 <% } %></details>
 <% } %>
-<% if(evidence&&(can('editArticles')||can('reviewArticles'))){ %>
-<details class="box" data-source-review <%=evidence.matches?'':'open'%>>
-<summary>Источники и вопросы к выпуску · <%=evidence.date%></summary>
-<% if(evidence.matches){ %><p>Текст и заголовки совпадают со сверенной редакцией плана.</p>
-<% }else{ %><p role="alert">Эта версия отличается от сверенной. Заново проверьте изменённые места. Ниже приведены сведения о редакции из плана.</p><% } %>
-<p><%=evidence.finding%></p>
-<p><strong><%=evidence.basis%></strong></p>
-<ol><% for(const ref of evidence.references){ %>
-<li><% if(ref.href){ %><a href="<%=ref.href%>" target="_blank" rel="noopener noreferrer"><%=ref.label%></a><% }else{ %><code><%=ref.label%></code><% } %></li>
-<% } %></ol>
-<p><b>Перед выпуском</b></p><p><%=evidence.question%></p>
-<p>Авторство, сверку источников и богословское согласование редакция подтверждает отдельно.</p>
-</details><% } %>
-<% if(latest&&can('editArticles')){ %>
-<% if(suggestion){ %>
-<details class="box"><summary>Поиск и краткий ответ · рекомендации редактору</summary>
-<p>Запрос «<%=doc.query%>». Вордстат за декабрь 2025 — ноябрь 2026, все регионы · <%=doc.volume%>.</p>
-<p><strong><%=suggestion.seo%></strong></p><p><%=suggestion.answer%></p>
-<p><%=suggestion.note%></p>
-<p>Сверьте факты, цитаты и ссылки перед выпуском. На общей странице заголовок для поиска задаёт первый опубликованный материал по номеру. На страницах прихода сохраняется название раздела.</p>
-<% if(!doc.body.includes('https://')){ %><p>В тексте нет внешней ссылки. Для местных сведений уточните данные в приходе. Для справки укажите источник.</p><% } %>
-<details><summary>Связанные темы</summary><ul><% for(const item of suggestion.links){ %>
-<li><a href="/admin/articles/pilot/<%=item.id%>"><%=item.id%> · <%=item.title%></a></li><% } %></ul></details>
-<% if(suggestion.body!==doc.body){ %>
-<details><summary>Сравнить с текстом из редакционного плана</summary>
-<p>Ваша версия сохранена. Нужные фрагменты можно перенести в форму редактирования.</p>
-<div class="comparison"><div><b>В редакции</b><pre><%=doc.body%></pre></div><div><b>В плане</b><pre><%=suggestion.body%></pre></div></div></details>
-<% } %>
-</details><% } %>
-<details class="box"><summary>Редактировать текст и данные для поиска</summary>
-<form method="post">
-<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
-<label>Заголовок<input name="title" required maxlength="200" value="<%=doc.title%>"></label>
-<label>Автор<input name="author" maxlength="160" value="<%=doc.author%>"></label>
-<label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
-<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
-<label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
-<% if(needsChecks(doc.id)){ %>
-<fieldset><legend>Проверка этой версии</legend>
-<% if(doc.sourceBy){ %><p>Предыдущая сверка — <%=doc.sourceBy%></p><% } %>
-<label>Издание, страница или ссылка на источник<input name="sourceNote" maxlength="400" value="<%=doc.sourceNote||''%>"></label>
-<label><input name="verified" type="checkbox" value="yes"> Сверил текст с источником</label>
-<label>На каком основании можно опубликовать текст<input name="rightsNote" maxlength="400" value="<%=doc.rightsNote||''%>"></label>
-<label><input name="rightsOK" type="checkbox" value="yes"> Проверил право на публикацию текста и цитат</label>
-<label><input name="linksOK" type="checkbox" value="yes"> Проверил ссылки и действие в конце текста</label>
-<label>Кто отвечает за выпуск<input name="responsible" maxlength="160" value="<%=doc.responsible||''%>"></label>
-<label>Дата разбора после выпуска по Москве<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
-<p>При правках отметки нужно поставить заново. Они не заменяют согласование со священником.</p></fieldset><% } %>
-<label>Что изменилось<input name="comment" maxlength="1200"></label>
-<p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
-<button name="op" value="save">Сохранить и посмотреть</button>
-</form></details><% } %>
-<%- include('release',{latest}) %>
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
@@ -101,9 +56,79 @@
 <% if(chapters.length){ %><a href="#prayer-index">К оглавлению главы ↑</a><% } %>
 <% if(next&&!books.some(x=>x.id===next.id)){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
 </article>
+<% if(latest&&!acknowledgements.some(r=>r.actor===account)){ %>
+<form method="post" class="ar-read">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=shown.rev%>">
+<button name="op" value="read">Я прочитал</button><small>Согласование и публикация не изменятся.</small>
+</form><% } %>
+<% if(brief){ %><details class="box"><summary>Что проверить перед выпуском</summary><p><%=brief.basis%></p><p><%=brief.question%></p><small>Заметка относится к исходному черновику.</small></details><% } %>
+<% if(evidence&&(editable||can('reviewArticles'))){ %>
+<details class="box" data-source-review <%=evidence.matches?'':'open'%>>
+<summary>Источники и вопросы к выпуску · <%=evidence.date%></summary>
+<% if(evidence.matches){ %><p>Текст и заголовки совпадают со сверенной редакцией плана.</p>
+<% }else{ %><p role="alert">Эта версия отличается от сверенной. Заново проверьте изменённые места. Ниже приведены сведения о редакции из плана.</p><% } %>
+<p><%=evidence.finding%></p>
+<p><strong><%=evidence.basis%></strong></p>
+<ol><% for(const ref of evidence.references){ %>
+<li><% if(ref.href){ %><a href="<%=ref.href%>" target="_blank" rel="noopener noreferrer"><%=ref.label%></a><% }else{ %><code><%=ref.label%></code><% } %></li>
+<% } %></ol>
+<p><b>Перед выпуском</b></p><p><%=evidence.question%></p>
+<p>Авторство, сверку источников и богословское согласование редакция подтверждает отдельно.</p>
+</details><% } %>
+<% if(latest&&editable){ %>
+<% if(suggestion){ %>
+<details class="box"><summary>Поиск и краткий ответ · рекомендации редактору</summary>
+<p>Запрос «<%=doc.query%>». Вордстат за декабрь 2025 — ноябрь 2026, все регионы · <%=doc.volume%>.</p>
+<p><strong><%=suggestion.seo%></strong></p><p><%=suggestion.answer%></p>
+<p><%=suggestion.note%></p>
+<p>Сверьте факты, цитаты и ссылки перед выпуском. На общей странице заголовок для поиска задаёт первый опубликованный материал по номеру. На страницах прихода сохраняется название раздела.</p>
+<% if(!doc.body.includes('https://')){ %><p>В тексте нет внешней ссылки. Для местных сведений уточните данные в приходе. Для справки укажите источник.</p><% } %>
+<details><summary>Связанные темы</summary><ul><% for(const item of suggestion.links){ %>
+<li><a href="/admin/articles/pilot/<%=item.id%>"><%=item.id%> · <%=item.title%></a></li><% } %></ul></details>
+<% if(suggestion.body!==doc.body){ %>
+<details><summary>Сравнить с текстом из редакционного плана</summary>
+<p>Ваша версия сохранена. Нужные фрагменты можно перенести в форму редактирования.</p>
+<div class="comparison"><div><b>В редакции</b><pre><%=doc.body%></pre></div><div><b>В плане</b><pre><%=suggestion.body%></pre></div></div></details>
+<% } %>
+</details><% } %>
+<form method="post" class="ar-review" data-complete="<%=!issues.length%>" data-permit="<%=!!doc.permit%>">
+<details class="box"><summary>Внести правки и проверить данные для публикации</summary>
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
+<label>Заголовок<input name="title" required maxlength="200" value="<%=doc.title%>"></label>
+<label>Автор<input name="author" maxlength="160" value="<%=doc.author%>"></label>
+<label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
+<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
+<label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
+<% if(needsChecks(doc.id)){ %>
+<fieldset><legend>Проверка этой версии</legend>
+<% if(doc.sourceBy){ %><p>Предыдущая сверка — <%=doc.sourceBy%></p><% } %>
+<label>Издание, страница или ссылка на источник<input name="sourceNote" maxlength="400" value="<%=doc.sourceNote||''%>"></label>
+<label><input name="verified" type="checkbox" value="yes"> Сверил текст с источником</label>
+<label>На каком основании можно опубликовать текст<input name="rightsNote" maxlength="400" value="<%=doc.rightsNote||''%>"></label>
+<label><input name="rightsOK" type="checkbox" value="yes"> Проверил право на публикацию текста и цитат</label>
+<label><input name="linksOK" type="checkbox" value="yes"> Проверил ссылки и действие в конце текста</label>
+<label>Кто отвечает за выпуск<input name="responsible" maxlength="160" value="<%=doc.responsible||''%>"></label>
+<label>Дата разбора после выпуска по Москве<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
+<p>После правки проверьте новую версию и поставьте отметки заново.</p></fieldset><% } %>
+<label>Что изменилось<input name="comment" maxlength="1200"></label>
+<p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
+<button name="op" value="save" formnovalidate>Сохранить и посмотреть</button>
+</details>
+<% if(quick){ %>
+<div class="ar-decision">
+<h2>Согласование</h2>
+<% if(issues.length){ %><p>Заполните данные для публикации выше. Осталось проверить — <%=issues.join(', ')%>.</p><% } %>
+<p>Статья с вашими правками сразу появится на сайте. Снять её сможет только администратор.</p>
+<input type="hidden" name="online" value="<%=online?.token||''%>">
+<label>Подпись на сайте<input name="reviewer" required maxlength="120" placeholder="Имя и сан"></label>
+<p role="alert" hidden></p>
+<button name="op" value="approvePublish">Согласовать и выложить на сайт</button>
+</div><% } %>
+</form><% } %>
+<%- include('release',{latest}) %>
 <% for(const cycle of cycles){ %><details class="box"><summary>Цикл · <%=cycle.title%></summary><p><%=cycle.hint%></p><ol><% for(const step of cycle.steps){ %><li><% if(step.ready&&step.id!==doc.id){ %><a href="?id=<%=step.id%>"><%=step.title%></a><% }else{ %><%=step.title%><%=step.ready?'':' (до импорта)'%><% } %></li><% } %></ol></details><% } %>
 <p><%=topicsFor(doc.id).map(t=>t.title).join(' · ')%></p>
-<p>Вордстат № <%=doc.ws%> · <%=doc.query%></p>
+<p><%=doc.ws&&doc.ws!=='—'?'Вордстат № '+doc.ws:'Поисковый запрос'%> · <%=doc.query%></p>
 <form method="post" class="workflow">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
 <% if(!latest&&can('editArticles')){ %>
@@ -119,9 +144,9 @@
 <% if(['draft','editing'].includes(current.stage)){ %>
 <% if(doc.author&&(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit))){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else if(!doc.author){ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
-<button name="op" value="archive">В архив</button><% } %><% } %>
+<% if(!online||can('withdrawArticles')){ %><button name="op" value="archive">В архив</button><% } %><% } %><% } %>
 </form>
 <h2>История версий</h2>
-<% for(const v of versions){ %><a class="story" href="?id=<%=doc.id%>&amp;version=<%=v.rev%>"><span><%=v.rev%></span><span><%=stages[v.stage]%> · <%=v.actor%> <%=v.comment%></span><span><%=new Date(v.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</span></a><% } %>
+<% for(const v of versions){ %><a class="story" href="<%=queue.link({id:doc.id,version:v.rev})%>"><span><%=v.rev%></span><span><%=stages[v.stage]%> · <%=v.actor%> <%=v.comment%></span><span><%=new Date(v.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})%> мск</span></a><% } %>
 <% } %>
 </div>

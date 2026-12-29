@@ -77,6 +77,7 @@ export function series({shell,app,admin,staff,db,mail,origin,maintenance}){
  admin.post(root,(req,res)=>{
   const {can}=staff.view('articles',req.user),b=req.body||{}
   if(!can('articles')||b.csrf!==req.user.csrf||!can(['publish','withdraw'].includes(b.action)?'publishArticles':['approve','return'].includes(b.action)?'reviewArticles':'editArticles'))return res.sendStatus(403)
+  if(b.action==='withdraw'&&req.user.role!=='admin')return res.sendStatus(403)
   const p=plan.find(p=>p.id===b.id)
   if(!p)return res.sendStatus(404)
   const r=item(p)

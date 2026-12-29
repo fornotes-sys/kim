@@ -20,10 +20,10 @@ function compile(name){
 }
 for(const name of ['panel','today','series'])compile(name)
 const photoPlan=';const demoPhotos=(()=>{\n'+read('photo-plan.mjs').replace(/^export /gm,'')+'\nreturn {planPhotos,photoFields}\n})()\n'
-write('views.js','const sample='+read('demo-sample.json')+'\nconst templates={'+Array.from(views,([key,value])=>JSON.stringify(key)+':'+value).join(',\n')+'}\n'+photoPlan)
+write('views.js','const sample='+read('demo-sample.json')+'\n'+read('article-queue.mjs').replace('export function','function')+'\nconst templates={'+Array.from(views,([key,value])=>JSON.stringify(key)+':'+value).join(',\n')+'}\n'+photoPlan)
 for(const name of ['panel','home','studio','series','photos'])write(name+'.css',read(name+'.css').replaceAll('/assets/','../assets/'))
 
-for(const name of ['photos.js','worship.js'])write(name,read(name))
+for(const name of ['photos.js','worship.js','article-form.js'])write(name,read(name))
 
 // Export only public reading references and topic labels for the demo filters.
 const {topics}=await import('./topics.mjs')

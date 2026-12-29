@@ -6,7 +6,7 @@ export const rules=['rule-short','rule-morning','rule-evening','rule-thanks']
 export const fullRules=['full-morning','full-evening','full-communion','full-thanks']
 export const bookIds=['prayerbook',...rules,...fullRules]
 const isBook=id=>bookIds.includes(id)
-export const guarded=id=>Number(id)>50||isBook(id)
+export const guarded=id=>(Number(id)>50&&Number(id)<=100)||isBook(id)
 export const needsChecks=id=>Number(id)>0||isBook(id)
 
 // Keep the card, queue and server-side release checks in agreement. The date

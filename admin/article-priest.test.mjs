@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {randomBytes,randomUUID} from 'node:crypto'
+import {once} from 'node:events'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {createServer} from 'node:net'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {load} from 'cheerio'
+
+async function local(t){
+ const socket=createServer().listen(0,'127.0.0.1')
+ await once(socket,'listening')
+ const port=String(socket.address().port)
+ await new Promise(done=>socket.close(done))
+ const origin='http://127.0.0.1:'+port,dir=mkdtempSync(join(tmpdir(),'kim-articles-'))
+ const password=randomUUID()
+ const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{
+  cwd:import.meta.dirname,stdio:['ignore','pipe','inherit'],
+  env:{KIM_DATA:dir,KIM_KEY:randomBytes(32).toString('hex'),KIM_PASSWORD:password,KIM_ORIGIN:origin,PORT:port}
+ })
+ t.after(async()=>{
+  if(child.exitCode===null&&child.signalCode===null){
+   const exit=once(child,'exit')
+   child.kill()
+   await exit
+  }
+  rmSync(dir,{recursive:true,force:true})
+ })
+ await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Сервер не запустился')})])
+ const call=(path,body,cookie)=>fetch(origin+path,{
+  method:body?'POST':'GET',headers:cookie?{origin,cookie}:{origin},body:body&&new URLSearchParams(body),
+  redirect:'manual',signal:AbortSignal.timeout(15000)
+ })
+ async function login(email='',pw=password){
+  const response=await call('/admin/login',{email,password:pw})
+  assert.equal(response.status,303)
+  const cookie=response.headers.get('set-cookie').split(';')[0]
+  async function get(section='articles'){
+   const page=await call('/admin/'+section,null,cookie)
+   assert.equal(page.status,200,section)
+   assert.equal(page.headers.get('cache-control'),'no-store')
+   return load(await page.text())
+  }
+  const list=await get(),csrf=list('[name=csrf]').first().val()
+  assert.ok(csrf)
+  async function post(fields,expected=303,section='articles'){
+   const res=await call('/admin/'+section,{csrf,...fields},cookie)
+   assert.equal(res.status,expected,section+' '+(fields.op||fields.action||'')+' '+(await res.text()).slice(0,200))
+  }
+  return {list,get,post}
+ }
+ return {origin,call,login}
+}
+
+test('Статьи · священник правит и публикует за один шаг, снимает только администратор',async t=>{
+ const {origin,call,login}=await local(t)
+ const source=JSON.parse(readFileSync(new URL('../project/next/family.json',import.meta.url),'utf8')).find(a=>a.id==='101')
+ const {id,path,topic}=source,card='articles?id='+id
+ const owner=await login()
+ const ids=owner.list('form.ar-all [name=ids]').val()
+ assert.deepEqual(ids.split(',').map(Number).sort((a,b)=>a-b),Array.from({length:124},(_,i)=>i+1))
+ const batch={op:'import',batch:'all',ids}
+ await owner.post(batch)
+ await owner.post(batch,400)
+ const email='priest@example.test'
+ async function staff(email,rights){
+  const password=randomUUID()
+  await owner.post({email,role:'staff',password,rights},303,'users')
+  return login(email,password)
+ }
+ const priest=await staff(email,'priestArticles'),publisher=await staff('release@example.test','publishArticles')
+ assert.equal(priest.list('.ar-summary strong').text(),'124')
+ assert.equal(priest.list('.ar-import').length,0)
+ await priest.post(batch,403)
+ const before=await priest.get(card)
+ assert.equal(before('button[value=approvePublish]').length,1)
+ assert.equal(before('form.ar-review [name=body]').val(),source.body)
+ assert.ok(before('.ar-who').text().includes('нет отметок'))
+ assert.ok(before('body').text().includes(source.question))
+ const mark={op:'read',id,rev:1,actor:'wrong@example.test'}
+ await priest.post(mark)
+ await priest.post(mark)
+ const read=await priest.get('articles?filter=read&sort=topic&topic='+topic)
+ assert.equal(read('.ar-row').length,1)
+ assert.equal(read('.ar-row').text().split(email).length,2)
+ assert.equal((await publisher.get('articles?filter=read'))('.ar-row').length,0)
+ const edit={op:'approvePublish',id,rev:1,title:source.title,answer:source.answer,seo:source.seo,
+  body:source.body+'\n\n**Узор из васильков**',author:'Учебный автор',reviewer:'Учебная подпись',
+  sourceNote:'Закрытый источник',rightsNote:'Закрытое основание',responsible:'Закрытый сотрудник',
+  comment:'Закрытый комментарий',verified:'yes',rightsOK:'yes',linksOK:'yes',reviewDate:'2099-12-30'}
+ await publisher.post(edit,403)
+ await priest.post({...edit,csrf:'wrong'},403)
+ for(const field of ['verified','rightsOK','linksOK','reviewer'])await priest.post({...edit,[field]:''},400)
+ assert.equal((await call(path)).status,404)
+ assert.ok(!(await (await call('/materials/')).text()).includes(path))
+ await priest.post(edit)
+ await priest.post(edit,400)
+ const privateNotes=[source.question,source.basis,email,edit.sourceNote,edit.rightsNote,edit.comment,edit.responsible]
+ const publicPage=async url=>{
+  const response=await call(url)
+  assert.equal(response.status,200,url)
+  assert.equal(response.headers.get('x-robots-tag'),'noindex')
+  const html=await response.text()
+  for(const note of privateNotes)assert.ok(!html.includes(note),'В публичной странице есть данные редакции · '+url)
+  return load(html)
+ }
+ const article=await publicPage(path)
+ assert.equal(article('h1').text(),source.title)
+ assert.equal(article('.km-text strong').last().text(),'Узор из васильков')
+ assert.ok(article('.km-by').text().includes(edit.reviewer))
+ assert.equal(article('[rel=canonical]').attr('href'),origin+path)
+ const search='/materials/?q='+encodeURIComponent(source.title)
+ for(const url of ['/materials/',search,'/materials/topic/'+topic+'/']){
+  const page=await publicPage(url)
+  assert.equal(page('.km-result[href="'+path+'"] h3').text(),source.title)
+ }
+ assert.equal((await call('/sitemap-articles.xml')).status,404)
+ assert.equal((await call('/project/next/family.json')).status,404)
+ const approved=await priest.get('articles?filter=approved')
+ assert.equal(approved('.ar-row .ar-ok').text(),'Согласована')
+ assert.ok(approved('.ar-row').text().includes(email))
+ const token=(await owner.get(card))('form:has([value=withdraw]) [name=token]').val()
+ assert.ok(token)
+ const remove={id,op:'withdraw',token,role:'admin',primary:'true',withdrawArticles:'yes'}
+ for(const user of [priest,publisher]){
+  assert.equal((await user.get(card))('[value=withdraw]').length,0)
+  await user.post(remove,403)
+  await user.post({...remove,op:'revoke',online:token,rev:2,confirm:'yes'},403)
+ }
+ await priest.post({...edit,op:'save',rev:2,title:'Черновое название',body:'Новые правки пока закрыты'})
+ await priest.post(mark,400)
+ const draft=await priest.get(card)
+ assert.equal(draft('.ar-review [name=rev]').val(),'3')
+ assert.ok(!draft('.ar-who').text().includes(email))
+ assert.ok((await priest.get(card+'&version=2'))('.ar-who').text().includes(email))
+ assert.equal((await publicPage(path))('h1').text(),source.title)
+ assert.equal((await publicPage('/materials/'))('.km-result[href="'+path+'"] h3').text(),source.title)
+ await owner.post({id,op:'withdraw',token})
+ assert.equal((await call(path)).status,404)
+ for(const url of ['/materials/',search])assert.equal((await publicPage(url))('.km-result[href="'+path+'"]').length,0)
+
+ // Exercise the parallel publication route with an existing live issue.
+ const series='articles/series',issue='/materials/?edition=V01'
+ for(const [rev,action] of ['save','check','approve','publish'].entries()){
+  await owner.post({id:'V01',rev,action,date:'2020-01-01',body:'Учебный выпуск',confirm:'yes'},303,series)
+ }
+ const withdraw={action:'withdraw',id:'V01',rev:4}
+ await publisher.post(withdraw,403,series)
+ assert.ok((await publicPage(issue))('body').text().includes('Учебный выпуск'))
+ await owner.post(withdraw,303,series)
+ assert.equal((await call(issue)).status,404)
+})

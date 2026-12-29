@@ -11,7 +11,7 @@
 <% function hidden(){ %><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=r.id%>"><input type="hidden" name="rev" value="<%=r.rev%>"><% } %>
 <% if(r.body.trim()){ %><p><a href="/admin/articles/series/preview/<%=r.id%>">Прочитать и распечатать для проверки</a></p><% } %>
 <% if(published(r)){ %><a href="/materials/?edition=<%=r.id%>">Выпуск на сайте</a>
-<% if(can('publishArticles')){ %><form method="post"><%hidden()%><button name="action" value="withdraw">Снять с сайта для правок</button></form><% } %>
+<% if(can('withdrawArticles')){ %><form method="post"><%hidden()%><button name="action" value="withdraw">Снять с сайта для правок</button></form><% } %>
 <% }else{ %>
 <% if(can('publishArticles')&&r.textReady){ %><details><summary>Выпуск текста</summary>
 <form method="post"><%hidden()%><label><input required type="checkbox" value="yes" name="confirm"> Проверены даты, источники и ссылки. Разрешаю опубликовать текст без аудио.</label>

@@ -42,6 +42,7 @@ function fixedAnswers($){
 }
 function destination(id){
  const n=Number(id)
+ if(n>100)return ['/#questions','Задать вопрос священнику']
  if(n===15)return ['/#questions','Задать вопрос священнику']
  if([14,27,32,33,48,49].includes(n))return ['/contacts.html#rector','Связаться с приходом']
  if([13,21,22,45].includes(n))return ['/calendar.html#schedule','Уточнить расписание']

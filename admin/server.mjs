@@ -88,7 +88,7 @@ admin.use((req,res,next)=>{
 admin.use('/visibility',express.urlencoded({extended:false,limit:'512kb'}))
 admin.use('/articles',express.urlencoded({extended:false,limit:'256kb'}))
 admin.use(express.urlencoded({extended:false,limit:'32kb'}))
-for(const asset of ['studio.css','home.css','studio.js','photos.css','photos.js'])admin.get('/'+asset,(req,res)=>res.sendFile(join(import.meta.dirname,asset)))
+for(const asset of ['studio.css','home.css','studio.js','article-form.js','photos.css','photos.js'])admin.get('/'+asset,(req,res)=>res.sendFile(join(import.meta.dirname,asset)))
 admin.get('/worship.js',(req,res)=>res.sendFile(join(import.meta.dirname,'worship.js')))
 admin.get('/panel.css',(req,res)=>res.sendFile(join(import.meta.dirname,'panel.css')))
 admin.get("/series.css",(req,res)=>res.sendFile(join(import.meta.dirname,"series.css")))
@@ -229,11 +229,25 @@ admin.post('/articles',(req,res)=>{
  const permit=['allow','revoke'].includes(req.body.op)
  if(permit&&(!req.user.primary||!can('publishArticles')))return res.sendStatus(403)
  const publishing=permit||['publish','schedule','cancel','withdraw'].includes(req.body.op)
- if(!can(publishing?'publishArticles':review?'reviewArticles':'editArticles'))return res.sendStatus(403)
+ const op=req.body.op
+ if(op==='withdraw'&&req.user.role!=='admin')return res.sendStatus(403)
+ if(op==='approvePublish'){
+  if(!can('priestArticles')&&!(can('editArticles')&&can('reviewArticles')&&can('publishArticles')))return res.sendStatus(403)
+ }else if(op!=='read'&&!(['save','plan'].includes(op)&&can('priestArticles'))&&!can(publishing?'publishArticles':review?'reviewArticles':'editArticles'))return res.sendStatus(403)
  let id
  transaction(()=>{id=editorial.change(req.body,req.user.email||'Администратор',can,req.user.primary===true)})
  req.user.notice=permit?(req.body.op==='allow'?'Версия допущена к проверке священником. Публикации нет.':'Допуск отозван. Публикации и отложенные выпуски карточки сняты.'):publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
- res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
+ if(op==='approvePublish')req.user.notice='Статья согласована и опубликована. Теперь её можно открыть на сайте.'
+ if(op==='read')req.user.notice='Вы отметили эту версию как прочитанную.'
+ if(op==='plan')req.user.notice='Сроки сохранены. Публикация и расписание не изменились.'
+ if(publishing||op==='approvePublish')staff.record('content',req.user.email)
+ const params=new URLSearchParams()
+ if(id)params.set('id',id)
+ for(const key of ['q','topic','status','sort','filter','page']){
+  const value=req.query[key]
+  if(typeof value==='string'&&value&&value.length<=200)params.set(key,value)
+ }
+ res.redirect(303,'/admin/articles'+(params.size?'?'+params:''))
 })
 const stats=visibility(db,check,editorial.live,origin)
 const webmasters=registerWebmasters({db,env,origin,get,save,check,transaction,maintenance,live:editorial.live,admin,staff})
@@ -284,7 +298,7 @@ function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
   services.view(req.query.day??today(),req.query.from,req.query.to):null
  const snapshotInfo=section==='backups'?local.view(req.query.verify):{}
- res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query,req.user.email):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),...snapshotInfo,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
