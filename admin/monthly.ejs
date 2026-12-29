@@ -1,0 +1,27 @@
+<details class="box" id="month" <%=showMonth?'open':''%>><summary>Отчёт за месяц · <%=monthly.month%></summary>
+<form method="get" action="/admin/visibility#month">
+<label>Месяц<input type="month" name="month" value="<%=monthly.month%>" required></label>
+<p>Чтобы сравнить одинаковые периоды, укажите две даты одного праздника. В каждый период войдут сам день и 27 дней перед ним.</p>
+<label>Праздник в этом году<input type="date" name="feast" value="<%=monthly.feast||''%>"></label>
+<label>Предыдущий праздник<input type="date" name="prior" value="<%=monthly.prior||''%>"></label>
+<button>Показать отчёт</button></form>
+<h3>Поисковый трафик по загруженным отчётам</h3>
+<% for(const p of monthly.periods){ %><p><%=p.start%> — <%=p.end%> · дней с данными — <%=p.days%>. Показы — <%=p.shows??'—'%>, клики — <%=p.clicks??'—'%>, CTR — <%=p.ctr%>.</p><% } %>
+<p>Данные текущего месяца предварительные. Для сравнения проверяйте полноту отчётов.</p>
+<% for(const s of monthly.scopes){ %>
+<details class="box"><summary><%=s.title%></summary>
+<p>Вернулись за 28 дней — <%=s.returns%>. Доля страниц в индексе — <%=s.coverage%>. Принятые записки от начатых — <%=s.notes%>.</p>
+<form method="post" action="/admin/visibility/month">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="month" value="<%=monthly.month%>">
+<input type="hidden" name="scope" value="<%=s.scope%>"><input type="hidden" name="rev" value="<%=s.rev%>">
+<% for(const [k,label] of Object.entries(monthly.labels)){ %><label><%=label%>
+<input type="number" min="0" max="999999999" name="<%=k%>" value="<%=s.v[k]??''%>" placeholder="Нет данных" <%=can('importVisibility')?'':'readonly'%>></label><% } %>
+<% if(can('importVisibility')){ %>
+<p>Вносите только итоги за месяц. Для возвратов возьмите последние 28 дней периода. Неизвестные значения оставьте пустыми. Данные разных групп могут пересекаться.</p>
+<label><input required type="checkbox" name="verified" value="yes"> Сверил отчёты, исключил тесты и обращения детей. Персональных данных нет.</label>
+<button>Сохранить сводку</button><% } %></form></details><% } %>
+<h3>Пожертвования по серверной сверке</h3>
+<p>По дате начала операции. Тестовые терминалы исключены. Возвраты меняют итог исходного месяца.</p>
+<% for(const f of monthly.funding){ %><p><%=f.goal==='build'?'Строительство':'Содержание'%> ·
+<% if(f.started){ %>подтверждено <%=f.accepted%> из <%=f.started%> · <%=f.share%> · <%=(f.net/100).toLocaleString('ru-RU')%> ₽<% }else{ %>нет рабочих операций<% } %></p><% } %>
+</details>

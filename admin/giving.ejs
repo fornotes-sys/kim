@@ -1,0 +1,26 @@
+<% if(section==='build'){ for(const [key,label] of Object.entries(goals)){const r=reports[key] %>
+<details class="box"><summary><%=label%> · публичный отчёт</summary>
+<form method="post" action="/admin/giving/report">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="goal" value="<%=key%>">
+<label><%=key==='build'?'Этап строительства':'Отчётный период'%><input name="period" maxlength="160" value="<%=r.period%>"></label>
+<label>Текущие нужды<textarea name="needs" maxlength="800"><%=r.needs%></textarea></label>
+<div class="fields"><% for(const [k,v] of Object.entries({target:'Цель',raised:'Собрано',spent:'Потрачено'})){ %>
+<label><%=v%>, ₽<input type="number" min="<%=k==='target'?1:0%>" name="<%=k%>" value="<%=r[k]%>"></label><% } %></div>
+<label>Дата сверки<input type="date" name="date" value="<%=r.date%>"></label>
+<label>На что пошли средства<textarea name="report" maxlength="800"><%=r.report%></textarea></label>
+<p>Неизвестные суммы оставьте пустыми. Указывайте общие итоги по учёту прихода. Тестовые операции в них не входят.</p>
+<button>Опубликовать отчёт</button></form></details>
+<% }}else{ %>
+<details class="box"><summary>Проверка пожертвований · только DEMO</summary>
+<p>Эти операции не меняют сбор на сайте. Сверяйте результат после возвращения из банка.</p>
+<% if(payments.ready){ %><form method="post" action="/admin/giving/init">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=payments.key%>">
+<label>Назначение<select required name="goal"><option value="">Выберите цель</option><% for(const [key,label] of Object.entries(goals)){ %><option value="<%=key%>"><%=label%></option><% } %></select></label>
+<label>Сумма, ₽<input required type="number" name="amount" min="1" max="9999999"></label><button>Открыть тестовую форму банка</button></form>
+<% }else{ %><p>Для проверки нужен HTTPS и тестовый терминал DEMO.</p><% } %>
+<% for(const x of payments.totals){ %><p><%=goals[x.goal]%> · подтверждено в тесте <%=x.total/100%> ₽</p><% } %>
+<% for(const x of payments.rows){ %><details><summary><%=goals[x.goal]%> · <%=x.amount/100%> ₽ · <%=x.state%> <%=x.issue%></summary>
+<p>Заказ <%=x.id%> · Платёж <%=x.payment||'проверяется'%></p>
+<form method="post" action="/admin/giving/sync"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=x.id%>"><button>Сверить</button>
+<% if(!x.issue&&['NEW','AUTHORIZED','CONFIRMED'].includes(x.state)){ %><label><input type="checkbox" name="confirm" value="yes"> Подтверждаю полную отмену или возврат</label><button formaction="/admin/giving/cancel">Отменить тестовый платёж</button><% } %></form></details><% } %>
+</details><% } %>

@@ -1,0 +1,71 @@
+<%
+const date=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})
+const stages={draft:'Черновик',review:'На согласовании',approved:'Согласовано',published:'На сайте'}
+const delivery={incoming:'Письмо прихожанина',sending:'Отправляется',sent:'Принято почтовым сервером',failed:'Отправка не подтверждена',unknown:'Проверьте отправку перед повтором'}
+%>
+<div class="q-tools"><a href="/admin/questions">Все вопросы</a>
+<a href="?unread=1">Непрочитанные · <%=unreadCount%></a>
+<span class="mail-health"><%=questions.mailbox.state%><% if(questions.mailbox.time){ %> · <%=date(questions.mailbox.time)%> МСК<% } %>
+<% if(questions.mailbox.skipped){ %> · Проверьте в ящике письма без текста или сверх лимита (<%=questions.mailbox.skipped%>)<% } %></span></div>
+<% if(!questions.rows.length){ %><p><%=questions.unread?'Нет непрочитанных вопросов.':'Вопросов пока нет.'%></p><% } %>
+<% for(const q of questions.rows){
+ const d=q.draft, last=q.replies?.at(-1)
+ const locked=last?.state==='sending'&&Date.now()-last.time<120000
+ const actions=()=>{ %>
+ <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="rev" value="<%=q.rev%>">
+ <% } %>
+<article class="box q-item" id="q-<%=q.id%>">
+ <details class="thread" <%=questions.open===q.id?'open':''%>>
+ <summary><span class="thread-line">
+ <span><% if(!q.seen){ %><b class="dot" aria-label="Не прочитан">●</b> <% } %><%=q.topic%></span>
+ <span class="excerpt"><%=last?.state==='incoming'?last.body.slice(0,160):q.question.slice(0,160)%></span>
+ <span class="stage"><%=q.status||'Новый'%><%=d?' · '+stages[d.stage]:''%></span>
+ <time><%=date(last?.time||q.created).slice(0,-3)%></time></span></summary>
+ <div class="q-tools"><strong><%=q.status||'Новый'%></strong>
+ <% if(!q.seen){ %><b class="q-count">Не прочитан</b><% } %>
+ <small>№ <%=q.id%> · <%=date(q.created)%> МСК · <%=q.visibility==='private'?'Только личный ответ':'Автор разрешил публикацию'%></small></div>
+ <h2><%=q.topic%></h2>
+ <p class="q-copy"><%=q.question%></p>
+ <p><%=q.name%> · <%=q.email%></p>
+ <% if(locked){ %><p>Ответ отправляется. Обновите страницу через минуту.</p><% }else{ %>
+ <form class="q-tools" method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <button name="op" value="<%=q.seen?'unread':'read'%>"><%=q.seen?'Отметить непрочитанным':'Прочитано'%></button>
+ <% if(can('replyQuestions')&&q.status!=='В работе'){ %><button name="op" value="work"><%=q.status?'Вернуть в работу':'Взять в работу'%></button><% } %>
+ </form><% } %>
+ <% if(last){ %><details open><summary>Переписка · <%=q.replies.length%></summary>
+ <% for(const r of q.replies){ %><p><small><%=date(r.time)%> · <%=r.actor%> · <%=delivery[r.state]%></small></p><p class="q-copy"><%=r.body%></p><% } %></details><% } %>
+ <% if(!locked&&can('replyQuestions')){ %>
+ <details><summary>Ответить лично</summary>
+ <% if(enabled){ %>
+ <form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <label>Письмо для <%=q.email%><textarea name="body" required maxlength="6000" rows="6"><%=last?.state==='failed'?last.body:''%></textarea></label>
+ <button name="op" value="reply">Отправить ответ</button></form>
+ <% }else{ %><p>Для отправки письма настройте SMTP на сервере прихода.</p><% } %></details>
+ <% } %>
+ <% if(q.visibility==='public'&&!locked){ %>
+ <details <%=d?'open':''%>><summary>Для сайта · <%=d?stages[d.stage]:'Подготовить ответ'%></summary>
+ <% if(d){ %><h3><%=d.title%></h3><p><%=questions.topics.find(t=>t.key===d.category)?.title||"Без подборки"%></p><p class="q-copy"><%=d.answer%></p>
+ <% if(q.live){ %><a href="/questions.html#answer-<%=q.id%>">Посмотреть на сайте</a><% } %>
+ <details><summary>История согласования</summary>
+ <% for(const event of q.decisions){ %><p><%=date(event.time)%> · <%=event.actor%> · <%=stages[event.stage]%></p><% } %></details>
+ <% } %>
+ <% if(can('draftQuestions')&&!q.live){ %>
+ <details <%=d?'':'open'%>><summary>Редактировать текст</summary>
+ <p>Уберите имена, контакты и обстоятельства, по которым можно узнать человека. После правок нужно повторное согласование.</p>
+ <form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <label>Подборка в библиотеке<select name="category"><option value="">Без подборки</option><% for(const t of questions.topics){ %><option value="<%=t.key%>" <%=t.key===d?.category?'selected':''%>><%=t.title%></option><% } %></select></label>
+ <label>Вопрос для сайта<input required maxlength="300" name="title" value="<%=d?.title||''%>"></label>
+ <label>Публичный ответ<textarea required maxlength="6000" rows="6" name="answer"><%=d?.answer||''%></textarea></label>
+ <button name="op" value="draft">Сохранить черновик</button></form></details>
+ <% } %>
+ <% if(d){ %><form method="post" action="/admin/questions/<%=q.id%>"><% actions() %>
+ <% if(d.stage==='draft'&&can('draftQuestions')){ %><button name="op" value="submit">Передать на согласование</button>
+ <% }else if(d.stage==='review'&&can('reviewQuestions')){ %>
+ <label><input type="checkbox" name="checked" value="yes" required> Проверил содержание и убедился, что автора нельзя узнать</label>
+ <div class="q-tools"><button name="op" value="approve">Согласовать</button><button name="op" value="revise" formnovalidate>Вернуть на доработку</button></div>
+ <% }else if(d.stage==='approved'&&can('publishQuestions')){ %><button name="op" value="publish">Опубликовать на сайте</button>
+ <% }else if(q.live&&can('publishQuestions')){ %><button name="op" value="withdraw">Снять с сайта</button><% } %>
+ </form><% } %></details><% } %>
+</details></article>
+<% } %>
+<% if(questions.more){ %><a href="?before=<%=questions.rows.at(-1).id%>&amp;stamp=<%=questions.rows.at(-1).activity%>&amp;unread=<%=Number(questions.unread)%>">Ранее полученные вопросы</a><% } %>

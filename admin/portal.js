@@ -4,8 +4,19 @@ if(dateField)dateField.addEventListener('input',()=>{
  const date=dateField.valueAsNumber
  document.querySelector('#km-days').textContent=Number.isFinite(date)?[8,39].map(n=>
   (n+1)+'-й день — '+new Date(date+n*86400000).toLocaleDateString('ru-RU',{timeZone:'UTC'})
- ).join(' · '):''
+ ).join('\n'):''
 })
+if(dateField){
+ dateField.disabled=false
+ const clearButton=document.querySelector('#km-clear')
+ if(clearButton)clearButton.hidden=false
+ const clearDate=()=>{
+  dateField.value=''
+  document.querySelector('#km-days').textContent=''
+ }
+ document.querySelector('#km-clear')?.addEventListener('click',()=>{clearDate();dateField.focus()})
+ window.addEventListener('pagehide',clearDate)
+}
 
 ;(()=>{
  const key='kim.saved.v1'
@@ -20,7 +31,7 @@ if(dateField)dateField.addEventListener('input',()=>{
   return new Set(Array.isArray(data)?data.filter(id=>typeof id==='string'):[])
  }
  function render(){
-  const only=panel&&location.hash==='#saved'&&!location.search
+  const only=panel&&location.pathname==='/materials/'&&location.hash==='#saved'&&!location.search
   let saved
   try{saved=read()}catch{
    for(const b of buttons)b.hidden=true
@@ -31,6 +42,7 @@ if(dateField)dateField.addEventListener('input',()=>{
   for(const link of links)link.hidden=false
   if(panel){
    panel.hidden=!only
+   for(const node of document.querySelectorAll('[data-other-results]'))node.hidden=!!only
    document.querySelector('[data-count]').hidden=!!only
    panel.querySelector('[data-empty]').hidden=buttons.some(b=>saved.has(b.dataset.save))
   }
@@ -38,6 +50,7 @@ if(dateField)dateField.addEventListener('input',()=>{
    const active=saved.has(b.dataset.save)
    b.hidden=false
    b.setAttribute('aria-pressed',String(active))
+   if(b.hasAttribute('aria-label'))b.setAttribute('aria-label',(active?'Убрать из избранного':'В избранное')+' · '+b.closest('.km-entry').querySelector('.km-result h3').textContent)
    b.textContent=active?'В избранном':'В избранное'
    const entry=b.closest('.km-entry')
    if(entry)entry.hidden=!!only&&!active

@@ -20,12 +20,147 @@ test('Панель, публикация и проверка копии',async t
  const post=(s,fields,origin)=>call('/admin/'+s,new URLSearchParams({csrf,...fields}),origin)
  const read=async path=>{const r=await call(path);assert.equal(r.status,200,path);return r.text()}
  assert.equal((await call('/admin/events')).status,303)
+ assert.equal((await call('/admin/articles/pilot/01')).status,303)
  assert.equal((await call('/admin/articles?id=01')).status,303)
  assert.equal((await post('login',{password},'https://example.org')).status,403)
+ const ask=new URLSearchParams({topic:'Пост',question:'<b>Проверка</b>',email:'asker@example.test','q-visibility':'private'})
+ assert.equal((await call('/admin/questions')).status,303)
+ assert.equal((await call('/api/questions',ask,'https://example.org')).status,403)
+ assert.equal((await call('/api/questions',new URLSearchParams())).status,400)
+ assert.equal((await call('/api/questions',ask)).status,201)
  cookie=(await post('login',{password})).headers.get('set-cookie').split(';')[0]
  assert.equal((await post('metrics',{})).status,403)
  csrf=load(await read('/admin/merch'))('[name=csrf]').val()
+ const first=load(await read('/admin/today'))
+ assert.equal(first('.mail .row').length,1)
+ assert.equal(first('.print button:disabled').length,1)
+ assert.equal(first('.status').length,3)
+ assert.equal((await post('today',{csrf:'wrong',term:'Проверка'})).status,403)
+ assert.equal(load(await (await post('today',{term:'проверка'})).text())('.mail .row').length,1)
+ assert.equal(load(await (await post('today',{term:'нет такого вопроса'})).text())('.mail .row').length,0)
+ const schedule={op:'add',day:'2098-01-01',time:'10:30'}
+ assert.equal((await post('visit/schedule',schedule)).status,400)
+ assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,303)
+ assert.equal((await post('visit/schedule',{...schedule,confirm:'yes'})).status,400)
+ assert.equal(load(await read('/'))('.vis-strip time').attr('datetime'),'2098-01-01T10:30:00+03:00')
+ for(const path of ['/calendar.html','/contacts.html'])assert.match(await read(path),/10:30 по Москве/)
+ assert.equal((await post('visit/schedule',{...schedule,op:'remove'})).status,303)
+ assert.match(await read('/contacts.html'),/Дату следующего молебна пока не объявили/)
+ assert.equal((await call('/admin/articles/pilot/101')).status,404)
+ for(const id of ['13','51','82','99','100']){
+  const r=await call('/admin/articles/pilot/'+id)
+  assert.equal(r.status,200)
+  assert.equal(r.headers.get('x-robots-tag'),'noindex')
+  assert.equal(load(await r.text())('#material-'+id).length,1)
+ }
+ assert.equal((await call('/materials/request-topic',new URLSearchParams({topic:'личные слова'}))).status,400)
+ assert.equal((await call('/materials/request-topic',new URLSearchParams({topic:'road'}))).status,303)
+ assert.match(await read('/admin/articles'),/Дорога и переезд · 28 дней — 1/)
+ for(let i=1;i<=12;i++){
+  const id=String(i).padStart(2,'0')
+  const result=await call('/admin/articles/pilot/'+id)
+  assert.equal(result.headers.get('x-robots-tag'),'noindex')
+  assert.equal(result.headers.get('cache-control'),'no-store')
+  const page=load(await result.text())
+  assert.ok(page('#material-'+id+' .km-text').text().length>200)
+  const href=page('.km-action').attr('href')
+  if(i===12||i===9||i===10)assert.equal(href,'/contacts.html#'+(i===12?'route':'rector'))
+  else{
+   const kind=[6,7,8].includes(i)?'repose':'health'
+   assert.equal(href,'/prayer.html?kind='+kind+'#note')
+   const note=load(await read(href))
+   assert.equal(note('#note #prayer-kind').val(),kind)
+   assert.ok(note('#print-prayer').length)
+  }
+ }
+ const seoScreen=await read('/admin/visibility')
+ assert.match(seoScreen,/Индексация портала/)
+ assert.match(seoScreen,/Закрыта/)
+ assert.equal((await post('visibility/indexing',{mode:'open',confirm:base})).status,400)
+ assert.equal((await call('/')).headers.get('x-robots-tag'),'noindex')
+ const priestInbox=await read('/admin/questions')
+ const config={host:'smtp.example.test',port:'465',user:'site@example.test',pass:randomBytes(20).toString('hex'),from:'site@example.test',version:'0',action:'test'}
+ const settings='/admin/mailbox'
+ const applyMail=async(kind,data,status=303)=>{
+  const response=await post('mailbox/'+kind,data)
+  assert.equal(response.status,status)
+  if(status===303)return read(settings)
+ }
+ assert.match(await read(settings),/Проверить SMTP/)
+ await applyMail('smtp',{...config,csrf:'no'},403)
+ assert.match(await applyMail('smtp',config),/Вход выполнен/)
+ assert.match(await applyMail('smtp',{...config,host:'private.example.test'}),/публичный сервер/)
+ assert.match(await applyMail('smtp',{...config,action:'apply',pass:'wrong'}),/Проверьте логин/)
+ const connected=await applyMail('smtp',{...config,action:'apply',port:'587'})
+ assert.match(connected,/Настройки применены/)
+ assert.ok(!connected.includes(config.pass))
+ await applyMail('smtp',config,409)
+ const existing={...config,version:'1',port:'587',pass:''}
+ assert.match(await applyMail('smtp',{...existing,host:'different.example.test'}),/нужен заново/)
+ assert.match(await applyMail('smtp',existing),/Вход выполнен/)
+ const incomingConfig={...config,host:'imap.example.test',folder:'INBOX',port:'993'}
+ assert.match(await applyMail('imap',{...incomingConfig,folder:'bad'}),/папка недоступна/)
+ assert.match(await applyMail('imap',{...incomingConfig,action:'apply'}),/Настройки применены/)
+ assert.match(await applyMail('imap',{...incomingConfig,version:'1',pass:''}),/Папка доступна/)
+ assert.ok(!fs.existsSync(dir+'/outbox'))
+ for(const kind of ['smtp','imap']){
+  assert.match(await applyMail(kind,{version:'1',action:'reset',confirm:'yes'}),/Используются настройки сервера/)
+ }
+ assert.match(priestInbox,/&lt;b&gt;Проверка/)
+ assert.match(priestInbox,/Только личный ответ/)
+ assert.equal(load(await read('/'))('[data-q-form] option').length,6)
+ const route='articles/series',desk='/admin/'+route
+ const deskPage=load(await read(desk))
+ assert.equal(deskPage('article').length,52)
+ assert.match(deskPage('body').text(),/с текстом 19/)
+ assert.equal(load(await read(desk+'?f=запись'))('article').length,17)
+ const card=()=>read(desk+'?id=V01')
+ assert.match(await card(),/двенадцать/i)
+ const move=async(action,rev,fields={})=>(await post(route,{action,id:'V01',rev,...fields})).status
+ assert.equal(await move('check',0,{csrf:''}),403)
+ assert.equal(await move('approve',0),400)
+ assert.equal(await move('check',0),303)
+ assert.equal(await move('approve',0),409)
+ assert.equal(await move('approve',1),303)
+ assert.equal(await move('audio',2,{audio:'checked.wav'}),303)
+ assert.match(await card(),/Готово к передаче/)
+ assert.equal(await move('save',3,{date:'2027-02-29',body:'test'}),400)
+ assert.equal(await move('save',3,{date:'2027-01-03',body:'<script>test</script>'}),303)
+ const changed=await card()
+ assert.match(changed,/текст, согласование, запись/)
+ assert.doesNotMatch(changed,/checked.wav|<script>/)
+ assert.equal((await call('/project/adults-90/month.json')).status,404)
  for(const s of ['merch','events','build','bank','metrics','backups'])await read('/admin/'+s)
+ const edition='/materials/?edition=V01'
+ assert.equal((await call(edition)).status,404)
+ assert.match(await read(desk+'/preview/V01'),/&lt;script&gt;test/)
+ assert.equal(await move('publish',4,{confirm:'yes'}),400)
+ assert.equal(await move('save',4,{date:'2020-01-01',body:'Тестовая глава для просмотра'}),303)
+ assert.equal(await move('check',5),303)
+ assert.equal(await move('approve',6),303)
+ assert.equal(await move('publish',7),400)
+ assert.equal((await call(edition)).status,404)
+ assert.equal(await move('publish',7,{confirm:'yes'}),303)
+ assert.equal((await call(edition)).headers.get('x-robots-tag'),'noindex')
+ assert.match(await read(edition),/Тестовая глава/)
+ assert.match(await read('/materials/'),/edition=V01/)
+ assert.equal(await move('save',8,{date:'2020-01-01',body:'Замена'}),409)
+ const feedback=new URLSearchParams({edition:'V01',answer:'continue'})
+ assert.equal((await call('/materials/feedback',feedback)).status,400)
+ feedback.set('adult','yes')
+ assert.equal((await call('/materials/feedback',feedback)).status,303)
+ assert.match(await read(desk),/Хочу продолжение · 1 за 28/)
+ assert.equal(await move('withdraw',8),303)
+ assert.equal((await call(edition)).status,404)
+ assert.doesNotMatch(await read('/materials/'),/edition=V01/)
+ assert.equal((await call('/materials/feedback',feedback)).status,400)
+ assert.equal((await post('visibility/formats',{verified:'yes',raw:moscow()+';W;opens;42'})).status,303)
+ assert.match(await read('/admin/visibility?formats=1'),/Сейчас — 42/)
+ const monthInput={month:'2026-03',scope:'online',rev:'0',visitors:'80',returning:'20',verified:'yes'}
+ assert.equal((await post('visibility/month',{...monthInput,returning:'81'})).status,400)
+ assert.equal((await post('visibility/month',monthInput)).status,303)
+ assert.equal((await post('visibility/month',monthInput)).status,400)
+ assert.match(await read('/admin/visibility?month=2026-03'),/Вернулись за 28 дней — 25 %/)
  const before=await read('/events.html')
  const f=new FormData()
  f.set('csrf',csrf);f.set('title','Тест <script>');f.set('photo',new Blob([fs.readFileSync('../docs/assets/img/emblem-small.webp')]),'photo.webp')
@@ -80,10 +215,32 @@ test('Панель, публикация и проверка копии',async t
  fs.appendFileSync(path,'!')
  assert.match(await read('/admin/backups'),/Контрольная сумма не совпала/)
  assert.match(await read('/'),/Подать записку/)
+ const front=load(await read('/'))
+ for(const place of ['.vis-strip','#mobile-menu','.prayer__copy','.colophon__nav']){
+  assert.equal(front(place+' a[href="/molitvy/"]').length,1,place)
+ }
+ assert.equal(front('.prayer__copy a[href="prayer.html"]').length,1)
+ assert.equal(load(await read('/prayer.html'))('main a[href="/molitvy/"]').length,1)
  assert.match(await read('/prayer.html'),/Отправить в приход/)
- const note=(kind,text)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text})})
+ const noteRoute={kind:'health',place:'Тестовое место',term:'До начала службы',to:'parish@example.test',owner:'admin@example.test'}
+ assert.equal((await post('notes/delivery',{...noteRoute,csrf:'no'})).status,403)
+ assert.equal((await post('notes/delivery',noteRoute)).status,303)
+ const note=(kind,text,requestId)=>fetch(base+'/notes',{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({kind,text,requestId})})
+ assert.equal((await note('health','Марии')).status,503)
+ assert.match(await read('/prayer.html'),/print-prayer/)
+ assert.equal((await post('notes/delivery',{...noteRoute,enabled:'yes'})).status,303)
  assert.equal((await note('health','Марии\n'.repeat(26))).status,400)
- assert.equal((await note('health','Марии')).status,202)
+ const noteKey='00000000-0000-0000-0000-000000000001'
+ for(let i=0;i<2;i++)assert.equal((await note('health','Марии',noteKey)).status,202)
+ assert.equal(load(await read('/admin/notes'))('.note-item').length,1)
+ const report={goal:'parish',date:'2026-12-29',raised:'150',spent:'10',needs:'Свет <script>'}
+ assert.equal((await post('giving/report',report)).status,303)
+ const help=load(await read('/help.html?goal=parish'))
+ assert.equal(help('#giving-parish script').length,0)
+ assert.match(help('#giving-parish').text(),/Собрано 150/)
+ assert.doesNotMatch(help('#giving-build').text(),/Собрано 150/)
+ assert.equal(help('#giving a[aria-current]').length,1)
+ assert.equal((await post('giving/report',{...report,date:''})).status,400)
  assert.equal((await note('request','Сбой <script>')).status,202)
  const inbox=await read('/admin/notes')
  assert.match(inbox,/Принято почтовым сервером/)
@@ -96,6 +253,9 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('notes/worship',{...assign,csrf:'wrong'})).status,403)
  assert.equal((await post('notes/worship',assign)).status,303)
  assert.equal((await post('notes/worship',assign)).status,400)
+ const homeSheet=load(await read('/admin/today?day='+day))
+ assert.equal(homeSheet('.stats b').first().text(),'1')
+ assert.equal(homeSheet('.action').attr('href'),pathW+'?day='+day+'#lists')
  const sheet=load(await read(pathW))
  assert.equal(sheet('.roll').text(),'Марии')
  assert.equal(sheet('.sheet').length,1)
@@ -103,6 +263,8 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('notes/worship',done)).status,303)
  assert.equal((await post('notes/worship',done)).status,400)
  assert.match(await read(pathW),/Осталось 39/)
+ assert.equal(load(await read('/admin/today?day='+day))('.print .action').length,0)
+ assert.match(await read('/admin/notes'),/Поминовение подтверждено вручную/)
  assert.match(inbox,/Сбой &lt;script&gt;/)
  await post('forgot',{})
  const messages=fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
@@ -126,22 +288,114 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('articles',{op:'import',ids})).status,303)
  assert.equal((await post('articles',{op:'import',ids})).status,400)
  assert.equal(load(await read('/admin/articles'))('.story').length,12)
+ const ruleIds=importPage('[name=batch][value=rules]').parent().find('[name=ids]').val()
+ assert.equal(ruleIds.split(',').length,4)
+ const requestRules={op:'import',batch:'rules',ids:ruleIds}
+ assert.equal((await post('articles',requestRules)).status,303)
+ assert.equal((await post('articles',requestRules)).status,400)
+ for(const id of ruleIds.split(',')){
+  const page=load(await read('/admin/articles?id='+id))
+  const links=page('#prayer-index a')
+  assert.ok(links.length>=4)
+  links.each((_,el)=>assert.equal(page(page(el).attr('href')).length,1))
+  assert.equal(page('nav[aria-label="Другие главы молитвослова"] a').length,3)
+  assert.equal(page('[value=publish],[value=submit],[value=schedule]').length,0)
+  assert.equal((await post('articles',{id,op:'publish',rev:1})).status,400)
+ }
+ const fullIds=importPage('[name=batch][value=full]').parent().find('[name=ids]').val()
+ assert.equal(fullIds.split(',').length,4)
+ const fullRequest={op:'import',batch:'full',ids:fullIds}
+ assert.equal((await post('articles',fullRequest)).status,303)
+ assert.equal((await post('articles',fullRequest)).status,400)
+ for(const id of fullIds.split(',')){
+  const page=load(await read('/admin/articles?id='+id))
+  const body=page('textarea[name=body]').val()
+  assert.equal(page('textarea[name=body]').attr('maxlength'),'40000')
+  assert.ok(page('#prayer-index a').length>=12)
+  assert.ok(body.includes('́')&&body.endsWith('.html)'))
+  assert.equal(page('[value=publish],[value=submit],[value=schedule]').length,0)
+  assert.equal((await call('/molitvy/read/'+id+'/')).status,404)
+  if(id==='full-communion'){
+   assert.ok(body.length>30000)
+   const save={id,op:'save',rev:1,body:body.replaceAll('\n','\r\n'),title:page('[name=title]').val(),answer:page('[name=answer]').val()}
+   assert.equal((await post('articles',save)).status,303)
+   const saved=load(await read('/admin/articles?id='+id))
+   assert.equal(saved('textarea[name=body]').val(),body)
+  }
+ }
  const ownerCookie=cookie,ownerCsrf=csrf
  const email='observer@example.test',pw=randomBytes(18).toString('hex')
  assert.equal((await post('users',{email,password:pw,role:'staff',rights:'log'})).status,303)
  assert.equal((await post('routes',{note:email+', manager@example.test'})).status,303)
  assert.equal((await note('repose','Иоанна')).status,202)
  const letters=()=>fs.readFileSync(dir+'/outbox','utf8').trim().split('\n').map(l=>JSON.parse(l))
+ const qAction=async(id,rev,op,fields={},expected=303)=>{
+  const response=await post('questions/'+id,{rev,op,...fields})
+  assert.equal(response.status,expected,op+' '+rev)
+ }
+ const publicCopy={category:'work',title:'Вопрос для сайта',answer:'Ответ <b>текст</b>'}
+ assert.equal(load(priestInbox)('nav .q-count').text(),'1')
+ await qAction(1,0,'draft',publicCopy,400)
+ await qAction(1,0,'read',{csrf:'wrong'},403)
+ await qAction(1,0,'read')
+ assert.equal(load(await read('/admin/questions?unread=1'))('article').length,0)
+ await qAction(1,1,'unread')
+ await qAction(1,2,'work')
+ await qAction(1,3,'reply',{body:'Сбой доставки'})
+ const failedPage=await read('/admin/questions')
+ assert.match(failedPage,/В работе/)
+ assert.match(failedPage,/Сбой доставки/)
+ await qAction(1,5,'reply',{body:'Личное письмо'})
+ await qAction(1,5,'reply',{body:'Личное письмо'},409)
+ assert.match(await read('/admin/questions'),/Отвечено/)
+ assert.match(letters().find(m=>m.text==='Личное письмо').messageId,/^<kim[.].+@example[.]test>$/)
+ assert.equal(letters().filter(m=>m.to==='asker@example.test'&&m.text==='Личное письмо').length,1)
+ ask.set('q-visibility','public')
+ ask.set('question','Исходный вопрос')
+ assert.equal((await call('/api/questions',ask)).status,201)
+ await qAction(2,0,'draft',{...publicCopy,answer:'asker@example.test'},400)
+ await qAction(2,0,'draft',publicCopy)
+ await qAction(2,1,'publish',{},400)
+ await qAction(2,1,'submit')
+ await qAction(2,2,'approve',{},400)
+ await qAction(2,2,'revise')
+ await qAction(2,3,'submit')
+ await qAction(2,4,'approve',{checked:'yes'})
+ await qAction(2,5,'draft',publicCopy)
+ await qAction(2,6,'publish',{},400)
+ await qAction(2,6,'submit')
+ await qAction(2,7,'approve',{checked:'yes'})
+ assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
+ const answerPath='/materials/?q=Вопрос'
+ assert.doesNotMatch(await read(answerPath),/answer-2/)
+ await qAction(2,8,'publish')
+ for(const path of [answerPath,'/materials/topic/work/']){
+  const catalog=await read(path)
+  assert.match(catalog,/questions.html#answer-2/)
+  assert.doesNotMatch(catalog,/asker@example.test|Исходный вопрос|Личное письмо/)
+ }
+ const faq=await read('/questions.html')
+ assert.match(faq,/Вопрос для сайта/)
+ assert.match(faq,/&lt;b&gt;текст/)
+ assert.doesNotMatch(faq,/asker@example.test|Исходный вопрос|Личное письмо/)
+ await qAction(2,9,'withdraw')
+ assert.doesNotMatch(await read(answerPath),/answer-2/)
+ assert.equal((await call('/materials/topic/work/')).status,404)
+ assert.doesNotMatch(await read('/questions.html'),/Вопрос для сайта/)
  const alerts=letters().filter(m=>[email,'manager@example.test'].includes(m.to))
  assert.equal(alerts.length,2)
  assert.ok(alerts.every(m=>!m.text.includes('Иоанна')))
  const signin=await fetch(base+'/admin/login',{method:'POST',headers:{origin:base},body:new URLSearchParams({email,password:pw}),redirect:'manual'})
  const observer=signin.headers.get('set-cookie').split(';')[0]
  cookie=observer
+ assert.equal((await call(desk)).status,403)
  const activity=await read('/admin/log')
  assert.match(activity,/Новая записка/)
  csrf=load(activity)('[name=csrf]').val()
- for(const page of ['bank','visibility','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
+ assert.equal((await call(settings)).status,404)
+ await applyMail("smtp",config,403)
+ await qAction(1,5,'reply',{body:'Тест'},403)
+ for(const page of ['questions','bank','visibility','articles','notes','notes/worship','contacts','users','routes','backups','contacts.csv','image/aaa'])assert.ok([403,404].includes((await call('/admin/'+page)).status))
  assert.equal((await post('users',{email,role:'admin'})).status,403)
  assert.equal((await post('notes/worship',done)).status,403)
  cookie=ownerCookie;csrf=ownerCsrf
@@ -156,6 +410,8 @@ test('Панель, публикация и проверка копии',async t
  cookie=observer
  assert.equal((await call('/admin/log')).status,303)
  assert.equal(await loginStaff(),'/admin/merch')
+ const restricted=load(await read('/admin/today'))
+ assert.equal(restricted('.mail,.print,.status,[href="/admin/mailbox"],[href="/admin/notes/worship"]').length,0)
  const page=await read('/admin/merch')
  csrf=load(page)('[name=csrf]').val()
  const draft={id:'01',op:'save',rev:1,title:'Пробная редакция',answer:'О здравии',seo:'Проверенный ответ',author:'Редактор',body:'Текст <script>тест</script>'}
@@ -175,10 +431,30 @@ test('Панель, публикация и проверка копии',async t
  for(const s of ['merch','bank','contacts','build','users'])assert.equal((await post(s,{})).status,403)
  assert.equal((await post('build',{action:'fund',goal:200,raised:30})).status,303)
  cookie=ownerCookie;csrf=ownerCsrf
- assert.equal((await call('/materials/')).status,404)
+ const publicPages=new Map()
+ for(const {href} of (await import('./navigation.mjs')).directory){
+  const [path,id]=href.split('#')
+  if(!publicPages.has(path))publicPages.set(path,load(await read(path)))
+  const page=publicPages.get(path)
+  if(id)assert.equal(page('#'+id).length,1,href)
+  assert.equal(page('main').length,1,href)
+ }
+ const directoryPage=load(await read('/materials/'))
+ assert.equal(directoryPage('.km-result').length,0)
+ assert.equal(directoryPage('main a[href="/calendar.html#gospel"]').length,1)
+ assert.equal(load(await read('/materials/?q=исповедь'))('main a[href="/questions.html"]').length,1)
+ assert.equal((await call('/materials/unknown/')).status,404)
  assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,400)
  assert.equal((await post('articles',{id:'01',rev:3,op:'approve',reviewer:'Рецензент'})).status,303)
  assert.equal((await post('articles',{id:'01',rev:4,op:'publish'})).status,303)
+ const prayerList=load(await read('/molitvy/'))
+ assert.equal(prayerList('.pb-row').length,1)
+ assert.equal(prayerList('.pb-row a').first().text(),draft.title)
+ assert.equal((await call('/molitvy/read/rule-short/')).status,404)
+ const prayerPage=load(await read('/molitvy/read/01/'))
+ assert.equal(prayerPage('.pb-read h1').text(),draft.title)
+ assert.equal(prayerPage('.pb-read article script').length,0)
+ assert.ok(prayerPage('[data-mark]').length>0)
  const urlArticle='/molitvy/o-zdravii/'
  const published=await call(urlArticle)
  assert.equal(published.headers.get('x-robots-tag'),'noindex')
@@ -197,14 +473,19 @@ test('Панель, публикация и проверка копии',async t
  assert.equal(load(await read('/help.html?goal=build'))('#giving a[href^="mailto:"]').length,2)
  assert.equal((await post('articles',{...draft,rev:4,title:'Приватная версия'})).status,303)
  assert.equal(load(await read(urlArticle))('h1').text(),draft.title)
+ assert.equal(load(await read('/molitvy/read/01/'))('.pb-read h1').text(),draft.title)
  const token=load(await read('/admin/articles?id=01'))('[name=token]').val()
  assert.equal((await post('articles',{id:'01',op:'withdraw',token})).status,303)
  assert.equal((await call(urlArticle)).status,404)
+ assert.equal((await call('/molitvy/read/01/')).status,404)
+ assert.equal(load(await read('/molitvy/'))('.pb-row').length,0)
  assert.equal((await post('users',{email,role:'admin'})).status,303)
  await loginStaff()
  await read('/admin/users')
  await read('/admin/contacts.csv')
  const extraAdmin=cookie
+ assert.equal((await call('/admin/mail-test')).status,403)
+ assert.equal((await post('mail-test',{action:'send',to:'second@example.test'})).status,403)
  cookie=ownerCookie
  await post('users',{email,action:'remove'})
  cookie=extraAdmin
@@ -219,6 +500,11 @@ test('Панель, публикация и проверка копии',async t
  assert.ok(!letters().some(m=>m.to===subscriber))
  sub.set('consent','yes')
  await call('/subscribe',sub)
+ assert.ok(!letters().some(m=>m.to===subscriber))
+ sub.set('adult','yes')
+ sub.set('topic','news')
+ sub.append('topic','family')
+ await call('/subscribe',sub)
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
  await read(confirm)
@@ -229,6 +515,65 @@ test('Панель, публикация и проверка копии',async t
  assert.ok((await read('/admin/contacts')).includes(subscriber))
  await call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
+ await call('/subscribe/manage',new URLSearchParams({email:subscriber}))
+ assert.match(letters().at(-1).text,/Семейные выпуски/)
+ assert.doesNotMatch(letters().at(-1).text,/Новости прихода/)
+ const familyCSV='/admin/contacts.csv?topic=family'
+ assert.match(await read(familyCSV),/reader@example.test/)
+ const issue=(action,fields={})=>post('contacts/issue',{action,...fields})
+ const newsDraft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
+ const nonce=async()=>load(await read('/admin/contacts'))('input[name=nonce]').val()
+ assert.equal((await issue('preview',newsDraft)).status,303)
+ const send={nonce:await nonce(),confirm:'yes'}
+ assert.equal((await issue('send',{...send,confirm:''})).status,403)
+ assert.equal((await issue('send',send)).status,303)
+ assert.equal((await issue('send',send)).status,403)
+ assert.equal(letters().filter(m=>m.to===subscriber&&m.text.includes(newsDraft.body)).length,1)
+ await issue('preview',newsDraft)
+ assert.equal((await issue('send',{confirm:'yes',nonce:await nonce()})).status,403)
+ const opener='opening@example.test'
+ const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:'yes'})
+ await call('/subscribe',notify)
+ const link=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
+ assert.match(await read(link),/Одно письмо/)
+ await call(link,new URLSearchParams())
+ assert.ok(!(await read('/admin/contacts.csv')).includes(opener))
+ assert.equal((await call('/admin/contacts.csv?topic=opening')).status,400)
+ await issue('preview',{...newsDraft,topic:'opening'})
+ const openFields={nonce:await nonce(),confirm:'yes'}
+ assert.equal((await issue('send',openFields)).status,403)
+ assert.equal((await issue('send',{...openFields,room:'yes'})).status,303)
+ assert.ok(!(await read('/admin/contacts')).includes(opener))
+ assert.equal(letters().filter(m=>m.to===opener&&m.text.includes(newsDraft.body)).length,1)
+ await issue('preview',{...newsDraft,body:'Другой выпуск'})
+ const pendingNonce=await nonce()
+ await call((await read(familyCSV)).match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())
+ await issue('send',{nonce:pendingNonce,confirm:'yes'})
+ assert.ok(!letters().some(m=>m.text.includes('Другой выпуск')))
+ const probePath='/admin/mail-test'
+ const probeAction=(action,fields={})=>post('mail-test',{action,...fields})
+ const destination='second@example.test'
+ assert.equal((await probeAction('send',{to:destination})).status,400)
+ await applyMail('imap',{...incomingConfig,version:'2',action:'apply'})
+ const countBefore=letters().length
+ assert.equal((await probeAction('send',{to:destination,csrf:'no'})).status,403)
+ await probeAction('send',{to:'site@example.test'})
+ await probeAction('send',{to:'a@example.test,b@example.test'})
+ assert.equal(letters().length,countBefore)
+ assert.equal((await probeAction('send',{to:destination})).status,303)
+ const testMessage=letters().at(-1)
+ assert.equal(testMessage.to,destination)
+ assert.match(testMessage.messageId,/^<kim-test\./)
+ assert.match(await read(probePath),/data-state="waiting"/)
+ await probeAction('send',{to:destination})
+ assert.equal(letters().length,countBefore+1)
+ await probeAction('check')
+ assert.match(await read(probePath),/data-state="waiting"/)
+ const started=load(await read(probePath))('[name=started]').val()
+ await probeAction('cancel',{started})
+ assert.match(await read(probePath),/data-state="idle"/)
+ await probeAction('send',{to:destination})
+ assert.equal(letters().length,countBefore+1)
  await post('exit',{})
  assert.equal((await call('/admin/bank')).status,303)
 })
@@ -355,7 +700,7 @@ test('Карта открытых адресов, поиск без аналит
  t.after(()=>server.close())
  const read=path=>fetch('http://127.0.0.1:'+server.address().port+path)
  const xml=load(await (await read('/sitemap-articles.xml')).text(),{xml:true})
- assert.deepEqual(xml('loc').map((i,n)=>xml(n).text()).get(),['/materials/','/prayer.html','/treby/'].map(path=>origin+path))
+ assert.deepEqual(xml('loc').map((i,n)=>xml(n).text()).get(),['/treby/'].map(path=>origin+path))
  const result=await read('/materials/?q=упокой')
  assert.equal(result.headers.get('x-robots-tag'),'noindex')
  assert.equal(result.headers.get('referrer-policy'),'no-referrer')
@@ -367,17 +712,17 @@ test('Карта открытых адресов, поиск без аналит
 })
 
 import {readings,moscow,step,supply,renderDay} from './readings.mjs'
-test('Календарь • московская полночь, запас, 90 чтений без пропусков и приватность бесед',()=>{
+test('Календарь • московская полночь, запас, 148 чтений без пропусков и приватность бесед',()=>{
  const before=new Date('2026-12-31T20:59:59Z'),after=new Date('2026-12-31T21:00:00Z')
  assert.equal(moscow(before),'2026-12-31')
  assert.equal(moscow(after),'2027-01-01')
  assert.equal(step('2028-02-28',1),'2028-02-29')
- assert.equal(supply([],'2026-12-28').days,90)
- assert.equal(supply([],'2027-03-22').days,6)
+ assert.equal(supply([],'2026-12-28').days,148)
+ assert.equal(supply([],'2027-05-19').days,6)
  assert.equal(supply([{id:'day-2027-01-22'}],'2027-01-21').notes,0)
  const source=fs.readFileSync('../docs/calendar.html','utf8')
  const day=(date,live=[])=>load(renderDay(source,date,{live:()=>live,render:x=>x},'https://example.test',after))
- for(let i=0;i<90;i++){
+ for(let i=0;i<148;i++){
   const date=step('2026-12-28',i),r=readings.get(date),$=day(date)
   assert.equal($('#gospel').length,1)
   assert.equal($('#gospel time').attr('datetime'),date)
@@ -387,7 +732,7 @@ test('Календарь • московская полночь, запас, 90
   assert.ok($('.kc-services').text().includes('не объявили'))
  }
  assert.equal(day('2027-02-29')('#gospel time').attr('datetime'),'2027-01-01')
- assert.equal(day('2027-03-28')('.rg-label').length,0)
+ assert.equal(day('2027-05-25')('.rg-label').length,0)
  const live=[{id:'day-2027-01-07',body:'Проверенный текст',reviewer:'Рецензент',author:'Автор'}]
  assert.match(day('2027-01-07',live)('.rg-note').text(),/Проверенный текст/)
  assert.equal(day('2027-01-08',live)('.rg-note').length,0)
@@ -444,15 +789,531 @@ test('Озвучка привязана к тексту и доступна то
 test('50 тем имеют подборки, уникальные ссылки и данные редакционного плана',t=>{
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
- const plan=articles(db,assert.ok).view({}).missing
+ const plan=articles(db,assert.ok).view({}).missing.filter(a=>Number(a.id)<=50||a.id.startsWith("day-"))
  const pages=plan.filter(x=>!x.id.startsWith('day-'))
  assert.equal(pages.length,50)
  assert.ok(pages.every(a=>topicsFor(a.id).length>0))
  assert.equal(new Set(pages.map(publicPath)).size,50)
  assert.equal(manifest(plan).length,52)
  assert.equal(pages.filter(a=>+a.id>=25)[0].id,'50')
- assert.equal(readings.size,90)
+ assert.equal(readings.size,148)
  assert.equal(readings.get('2027-03-15').commentary,null)
+})
+
+test('IMAP · две темы одного автора, повтор, смена UIDVALIDITY, защита личных ответов',async t=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {questionMail}=await import('./question-mail.mjs')
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE questions(id INTEGER PRIMARY KEY,payload TEXT)')
+ const save=q=>db.prepare('INSERT OR REPLACE INTO questions VALUES(?,?)').run(q.id,JSON.stringify(q))
+ const unpack=row=>JSON.parse(row.payload)
+ const read=id=>unpack(db.prepare('SELECT * FROM questions WHERE id=?').get(id))
+ const transaction=fn=>{
+  db.exec('BEGIN')
+  try{fn();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ }
+ let validity=1,offline=false
+ const messages=[]
+ const clientFactory=opts=>({
+  on(){},close(){},async connect(){assert.equal(opts.secure,true);if(offline)throw Error()},
+  async mailboxOpen(folder,options){
+   assert.equal(folder,'INBOX')
+   assert.equal(options.readOnly,true)
+   return {exists:messages.length,uidNext:messages.length+1,uidValidity:validity}
+  },
+  async search(){return messages.map((_,i)=>i+1)},
+  async fetchOne(uid,query,options){
+   assert.equal(options.uid,true)
+   const source=messages[Number(uid)-1]
+   if(query.headers)return {size:source.length,headers:source.subarray(0,source.indexOf('\r\n\r\n')+4)}
+   return {source,internalDate:new Date()}
+  }
+ })
+ const env={SMTP_FROM:'site@example.test',IMAP_HOST:'example.test',IMAP_USER:'site',IMAP_PASS:'mock'}
+ const received=[]
+ const connect=()=>questionMail({db,env,unpack,save,transaction,clientFactory,onIncoming:(id,turn)=>received.push([id,turn])})
+ const service=connect()
+ const recipient='visitor@example.test'
+ function sent(id){
+  const entry={state:'sent',time:Date.now(),body:'Ответ'}
+  return service.prepare({id,email:recipient,replies:[entry],seen:1,status:'Отвечено'},entry).messageId
+ }
+ const a=sent(1),b=sent(2)
+ assert.notEqual(a,b)
+ function incoming(parent,id,from=recipient,extra='',body='Спасибо',type='text/plain'){
+  messages.push(Buffer.from(['From: '+from,'Message-ID: <'+id+'@example.test>',
+   'In-Reply-To: '+parent,extra+'Content-Type: '+type+'; charset=utf-8','Content-Transfer-Encoding: base64',
+   '',Buffer.from(body).toString('base64')].join('\r\n')))
+ }
+ incoming(b,'ok')
+ incoming(a,'forged','other@example.test')
+ incoming(a,'auto',recipient,'Auto-Submitted: auto-replied\r\n')
+ incoming(a,'ambiguous',recipient,'References: '+b+'\r\n')
+ incoming('<missing@example.test>','missing')
+ incoming(b,'ok')
+ incoming('<ok@example.test>','next',recipient,'','<p>Второе письмо</p>','text/html')
+ offline=true
+ await service.poll()
+ assert.match(service.status.state,/Ошибка/)
+ offline=false
+ await service.poll()
+ assert.equal(service.status.state,'Почта проверена')
+ assert.equal(read(1).replies.length,1)
+ const q=read(2)
+ assert.equal(q.replies.length,3)
+ assert.equal(q.replies[1].body,'Спасибо')
+ assert.equal(q.replies[2].body,'Второе письмо')
+ assert.equal(q.seen,0)
+ assert.equal(q.status,'В работе')
+ validity++
+ await connect().poll()
+ assert.equal(read(2).replies.length,3)
+ assert.deepEqual(received,[[2,2],[2,3]])
+ const next={time:Date.now(),body:'Ещё ответ',state:'sending'}
+ q.replies.push(next)
+ assert.equal(service.prepare(q,next).inReplyTo,'<next@example.test>')
+ incoming(a,'after',recipient,'References: '+a+'\r\n')
+ await service.poll()
+ assert.equal(read(1).replies.length,2)
+})
+
+test('Проверка почты · только ответ с нужного адреса на текущее письмо',async()=>{
+ const {matchesReply}=await import('./mail-test.mjs')
+ const p={id:'<kim-test.123@example.test>',to:'second@example.test'}
+ const match=(thread,extra='',from=p.to)=>matchesReply(Buffer.from('From: '+from+'\r\n'+thread+'\r\n'+extra+'\r\n'),p)
+ const direct='In-Reply-To: '+p.id
+ assert.ok(await match(direct))
+ assert.ok(await match('References: <previous@example.test> '+p.id))
+ assert.ok(!await match('In-Reply-To: <kim-test.other@example.test>'))
+ assert.ok(!await match(direct,'','third@example.test'))
+ assert.ok(!await match(direct,'Auto-Submitted: auto-replied\r\n'))
+ assert.ok(!await match(direct,'List-ID: mailing-list\r\n'))
+ assert.ok(!await match('Subject: Re: '+p.id))
+})
+
+test('Уведомления и ответ из личного диалога MAX с подтверждением',async t=>{
+ const dir=fs.mkdtempSync(tmpdir()+'/priest-'),password=randomBytes(20).toString('hex')
+ const base='http://127.0.0.1:32179',origin='https://parish.example.test'
+ const child=spawn(process.execPath,['--import','./mock-mail.mjs','--import','./mock-max.mjs','server.mjs'],{env:{...process.env,
+ SMTP_HOST:'localhost',SMTP_USER:'test',SMTP_PASS:'test',SMTP_FROM:'site@example.test',PORT:'32179',KIM_ORIGIN:origin,
+ KIM_DATA:dir,KIM_PASSWORD:password,KIM_KEY:randomBytes(32).toString('hex')},stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{if(child.kill())await once(child,'exit');fs.rmSync(dir,{recursive:true,force:true})})
+ await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('startup')})])
+ let cookie='',csrf=''
+ const call=(path,data)=>fetch(base+path,{method:data?'POST':'GET',headers:{origin,cookie},redirect:'manual',body:data?new URLSearchParams({csrf,...data}):undefined})
+ const login=await call('/admin/login',{password})
+ cookie=login.headers.get('set-cookie').split(';')[0]
+ const routes=async()=>load(await (await call('/admin/routes')).text())
+ csrf=(await routes())('[name=csrf]').val()
+ const manage=(op,fields={})=>call('/admin/priest-alerts',{op,...fields})
+ assert.equal((await manage('connect',{csrf:'bad'})).status,403)
+ assert.equal((await manage('connect',{token:'mock-token-never-used'})).status,303)
+ const lines=file=>fs.existsSync(dir+'/'+file)?fs.readFileSync(dir+'/'+file,'utf8').trim().split('\n').map(l=>JSON.parse(l)):[]
+ const bot=()=>lines('bot'),letters=()=>lines('outbox')
+ const secret=bot().find(m=>m.path==='/subscriptions').body.secret
+ assert.equal((await manage('pair',{email:'Администратор',question:'on',letter:'on'})).status,303)
+ const command=(await routes())('[role=status]').text().match(/\/link [a-f0-9]+/)[0]
+ const hook=(mid,text,ref='',uid=55,type='dialog',key=secret)=>fetch(base+'/api/max/priest',{method:'POST',
+  headers:{'Content-Type':'application/json','X-Max-Bot-Api-Secret':key},body:JSON.stringify({update_type:'message_created',
+   message:{sender:{user_id:uid},recipient:{chat_type:type},body:{mid,text},link:ref?{type:'reply',message:{mid:ref}}:undefined}})})
+ const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}assert.fail('Нет ожидаемого события')}
+ assert.equal((await hook('no',command,'',55,'dialog','bad')).status,403)
+ await hook('pair',command)
+ await until(()=>bot().at(-1).body.text?.includes('подключены'))
+ const recipient='priest@example.test'
+ assert.equal((await call('/admin/routes',{question:recipient,letter:'other@example.test'})).status,303)
+ const ask=async question=>call('/api/questions',{topic:'Пост',email:'visitor@example.test',question,'q-visibility':'private'})
+ assert.equal((await ask('Личный текст'+'я'.repeat(3600)+' Конец вопроса')).status,201)
+ await until(()=>letters().length===1&&bot().at(-1).body.text?.includes('№1'))
+ const notice=bot().at(-1)
+ const deep=await fetch(base+'/admin/questions?open=1',{redirect:'manual'})
+ assert.equal(deep.headers.get('location'),'/admin/login?question=1')
+ assert.equal(load(await (await fetch(base+'/admin/login?question=1')).text())('[name=question]').val(),'1')
+ assert.equal(letters()[0].to,recipient)
+ assert.ok(letters()[0].text.includes('/admin/questions?open=1'))
+ assert.doesNotMatch(letters()[0].text+notice.body.text,/visitor|Личный текст/)
+ await hook('wrong','Ответ',notice.mid,56)
+ await hook('group','Ответ',notice.mid,55,'chat')
+ assert.equal(bot().at(-1).mid,notice.mid)
+ const button=item=>item.body.attachments[0].payload.buttons[0][0]
+ assert.deepEqual(button(notice),{type:'message',text:'Читать №1'})
+ await hook('read-group',button(notice).text,'',55,'chat')
+ await hook('read-wrong',button(notice).text,'',56)
+ assert.equal(bot().at(-1).mid,notice.mid)
+ await hook('menu-group','Меню','',55,'chat')
+ await hook('menu-other','Меню','',56)
+ assert.equal(bot().at(-1).mid,notice.mid)
+ let seq=0
+ const tap=async text=>{
+  const last=bot().at(-1).mid
+  await hook('tap'+(++seq),text)
+  await until(()=>bot().at(-1).mid!==last)
+  return bot().at(-1)
+ }
+ const labels=m=>m.body.attachments[0].payload.buttons.flat().map(b=>b.text)
+ assert.equal(button(await tap('/menu')).text,'Новые · 1')
+ const list=await tap('Новые · 1')
+ assert.doesNotMatch(list.body.text,/visitor|Личный текст/)
+ assert.match((await tap(button(list).text)).body.text,/История №1/)
+ assert.ok(labels(await tap('Меню')).includes('Ждут ответа · 1'))
+ const delay=await tap('Отложить №1.0')
+ assert.match((await tap(button(delay).text)).body.text,/Напомню/)
+ assert.ok(labels(await tap('Меню')).includes('Напоминания · 1'))
+ await tap('В архив №1.0')
+ assert.ok(labels(await tap('Меню')).includes('Архив · 1'))
+ await tap('Вернуть №1.0')
+ await tap('Завтра в 10:00 №1.0')
+ await hook('read-first',button(notice).text)
+ await until(()=>bot().at(-1).body.text.includes('Личный текст'))
+ const first=bot().at(-1)
+ assert.equal(first.body.notify,false)
+ assert.ok(first.body.text.length<=4000)
+ assert.doesNotMatch(first.body.text,/visitor@example/)
+ assert.match(first.body.text,/Вопрос №1 · Пост/)
+ await hook('read-second',button(first).text)
+ await until(()=>bot().at(-1).body.text.includes('Конец вопроса'))
+ const second=bot().at(-1)
+ assert.equal(second.body.notify,false)
+ await hook('reply','Личный ответ',second.mid)
+ const confirm=()=>bot().at(-1).body.text?.match(/Отправить [a-f0-9]{12}/)?.[0]
+ await until(confirm)
+ const pin=confirm()
+ assert.equal(button(bot().at(-1)).text,pin)
+ assert.equal(letters().length,1)
+ await hook('confirm',pin)
+ await until(()=>bot().at(-1).body.text?.includes('принял ответ'))
+ await hook('confirm',pin)
+ await hook('again',pin)
+ const afterAnswer=labels(await tap('Меню'))
+ assert.ok(afterAnswer.includes('Отвеченные · 1')&&afterAnswer.includes('Напоминания · 0'))
+ await tap('В архив №1.0')
+ await hook('stale','Второй ответ',notice.mid)
+ await until(confirm)
+ await hook('stale-confirm',confirm())
+ await until(()=>bot().at(-1).body.text?.includes('изменилась'))
+ assert.equal(letters().length,2)
+ assert.equal(letters()[1].to,'visitor@example.test')
+ assert.equal(letters()[1].text,'Личный ответ')
+ const page=await (await call('/admin/questions?open=1')).text()
+ assert.match(page,/Администратор · MAX/)
+ assert.match(page,/Отвечено/)
+ assert.doesNotMatch(await (await call('/questions.html')).text(),/Личный ответ/)
+ const replyHeaders=['From: visitor@example.test','Message-ID: <another@example.test>',
+  'In-Reply-To: '+letters()[1].messageId,'Content-Type: text/plain; charset=utf-8','','Личное уточнение']
+ fs.writeFileSync(dir+'/incoming',replyHeaders.join('\r\n'))
+ const incoming={action:'apply',host:'imap.example.test',user:'site',port:'993',folder:'INBOX',pass:'mock',version:0}
+ assert.equal((await call('/admin/mailbox/imap',incoming)).status,303)
+ await until(()=>letters().length===3&&bot().at(-1).body.text?.includes('Новое письмо'))
+ assert.equal(letters()[2].to,'other@example.test')
+ const followUp=bot().at(-1)
+ assert.doesNotMatch(letters()[2].text+followUp.body.text,/visitor|Личное уточнение/)
+ assert.ok(labels(await tap('Меню')).includes('Ждут ответа · 1'))
+ assert.match((await tap('В архив №1.0')).body.text,/изменился/)
+ await hook('read-email',button(followUp).text)
+ await until(()=>bot().at(-1).body.text.includes('Личное уточнение'))
+ assert.doesNotMatch(bot().at(-1).body.text,/visitor@example/)
+ const historyButton=notice.body.attachments[0].payload.buttons[1][0].text
+ assert.equal(historyButton,'История №1')
+ const beforeHistory=bot().length
+ await hook('unauthorized-history',historyButton,'',56)
+ await hook('group-history',historyButton,'',55,'chat')
+ assert.equal(bot().length,beforeHistory)
+ await hook('other-question','История №999')
+ await until(()=>bot().at(-1).body.text.includes('История недоступна'))
+ await hook('history',historyButton)
+ await until(()=>bot().at(-1).body.text.startsWith('История №1 ·'))
+ const latest=bot().at(-1)
+ assert.equal(latest.body.notify,false)
+ assert.match(latest.body.text,/2 из 2.*МСК/)
+ assert.match(latest.body.text,/Конец вопроса[\s\S]*Священник[\s\S]*Личный ответ[\s\S]*Прихожанин[\s\S]*Личное уточнение/)
+ assert.doesNotMatch(latest.body.text,/visitor@example|Администратор/)
+ assert.ok(latest.body.text.length<=4000)
+ await hook('earlier',button(latest).text)
+ await until(()=>bot().at(-1).body.text.includes('1 из 2'))
+ const earlier=bot().at(-1)
+ assert.match(earlier.body.text,/Личный текст/)
+ assert.ok(earlier.body.text.length<=4000)
+ await hook('archive-reply','Проба',earlier.mid)
+ await until(()=>bot().at(-1).body.text.includes('последнюю страницу'))
+ assert.equal(letters().length,3)
+ await hook('newer',button(earlier).text)
+ await until(()=>bot().at(-1).body.text===latest.body.text)
+ await hook('follow','Уточняющий ответ',bot().at(-1).mid)
+ await until(confirm)
+ await hook('follow-confirm',confirm())
+ await until(()=>letters().length===4)
+ assert.equal(letters()[3].inReplyTo,'<another@example.test>')
+ assert.equal(letters()[3].to,'visitor@example.test')
+ assert.equal((await call('/admin/mailbox/imap',{...incoming,version:1})).status,303)
+ await hook('refresh-history','История',notice.mid)
+ await until(()=>bot().at(-1).body.text.includes('Уточняющий ответ'))
+ assert.match(bot().at(-1).body.text,/Личное уточнение[\s\S]*Уточняющий ответ/)
+ const id=(await routes())('[name=id]').first().val()
+ await hook('old-read','Читать',notice.mid)
+ await until(()=>bot().at(-1).body.text.includes('более поздние'))
+ assert.equal((await manage('remove',{id})).status,303)
+ const lastMid=bot().at(-1).mid
+ await hook('after-removal',button(notice).text)
+ await hook('revoked-history',historyButton)
+ await hook('revoked-menu','Меню')
+ assert.equal(bot().at(-1).mid,lastMid)
+ assert.equal((await ask('Другой вопрос')).status,201)
+ await until(()=>letters().length===5)
+ assert.ok(!bot().some(m=>m.body.text?.includes('№2')))
+})
+
+test('MAX · длинные письма делятся без пропусков и разрыва символов',async()=>{
+ const {messageParts}=await import('./priest-alerts.mjs')
+ for(const text of ['а'.repeat(3599)+'🙏ещё','Длинная строка.\n'.repeat(12000),'ф'.repeat(200000)]){
+  const parts=messageParts(text)
+  assert.equal(parts.join(''),text)
+  assert.ok(parts.every(s=>s.length<=3600&&s.isWellFormed()))
+ }
+})
+
+test('51–100, молитвослов и правила остаются черновиками даже с правом выпуска',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok)
+ for(const [batch,n] of [['fourth',50],['book',1],['rules',4],['full',4]]){
+  const v=store.view({})
+  const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id)
+  assert.equal(new Set(ids).size,n)
+  store.change({op:'import',batch,ids:ids.join(',')},'Редактор',()=>true)
+  for(const id of ids){
+   const {doc,current,html,cycles}=store.view({id})
+   if(batch==="fourth")assert.equal(cycles.length,1)
+   assert.equal(current.stage,'draft')
+   assert.ok(doc.answer && doc.answer.length<=800 && html.length>180 && doc.body.length<=v.bodyLimit(id))
+   for(const op of ['submit','approve','schedule','publish'])assert.throws(()=>store.change({id,op,rev:'1'},'Редактор',()=>true),/черновиках/)
+  }
+ }
+ assert.equal(store.view({}).count,59)
+ assert.deepEqual(store.live(),[])
+})
+
+test('MAX · история включает исходный вопрос и только переданные тексты переписки',async()=>{
+ const {historyPages}=await import('./priest-alerts.mjs')
+ const q={question:'Начало беседы',email:'private@example.test',draft:{answer:'Секретный черновик'},replies:[
+  {time:10,state:'failed',body:'Несохранённое письмо'},
+  {time:20,state:'sent',actor:'staff@example.test',body:'Ответ один'},
+  {time:30,state:'incoming',body:'Длинное письмо '+'а'.repeat(199970)+' Конец'},
+  {time:40,state:'sent',body:'Последняя реплика'}
+ ]}
+ const pages=historyPages(q,1),all=pages.join('\n')
+ assert.ok(pages.length>50&&pages.every(page=>page.length<=3700))
+ assert.match(all,/Начало беседы[\s\S]*отправка не подтверждена[\s\S]*Ответ один[\s\S]*Длинное письмо[\s\S]*Конец[\s\S]*Последняя реплика/)
+ assert.doesNotMatch(all,/example.test|Секретный черновик|Несохранённое письмо/)
+})
+
+test('Все разделы доступны через подвал и мобильное меню, включая вложенные страницы',async()=>{
+ const {renderPage,docs}=await import('./site.mjs')
+ const {directory}=await import('./navigation.mjs')
+ const pages=fs.readdirSync(docs).filter(f=>/^[a-z]+\.html$/.test(f))
+ const required=new Set(['/materials/',...directory.map(x=>x.href),...pages.filter(p=>p!=='index.html').map(p=>'/'+p)])
+ for(const file of pages){
+  const $=load(renderPage(file.slice(0,-5),[],{},{},false,false))
+  for(const nav of ['#mobile-menu .mobile-menu__list','.colophon__nav']){
+   const paths=$(nav+' a').map((_,el)=>new URL($(el).attr('href'),'https://kim.test/').href.slice('https://kim.test'.length)).get()
+   assert.equal(paths.length,new Set(paths).size,file+' '+nav)
+   for(const href of required)assert.ok(paths.includes(href),file+' '+nav+' '+href)
+  }
+ }
+})
+
+test('MAX · сроки, повтор после сбоя, отмена после ответа, изоляция и страницы',async t=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {maxInbox}=await import('./max-inbox.mjs')
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE questions(id INTEGER PRIMARY KEY, rev INTEGER DEFAULT 0, payload TEXT, activity INTEGER)')
+ const p={id:'a',uid:'1',kinds:['question']},other={...p,id:'b',uid:'2'}
+ const cfg={bindings:[p,other]},out=[]
+ let fail=false,valid=true
+ const inbox=maxInbox({db,hash:s=>s,open:JSON.parse,config:()=>cfg,authorized:()=>valid,
+  tell:async(_,uid,text,options)=>{if(fail)throw Error();out.push({uid,text,...options})}})
+ t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,28,21,30)})
+ const hour=3600000
+ for(let i=1;i<=6;i++){
+  db.prepare("INSERT INTO questions(id,payload,activity) VALUES(?,'{}',?)").run(i,i)
+  inbox.grant(p,{qid:i,kind:'question',turn:0,created:Date.now()})
+ }
+ await inbox.command(cfg,other,'Новые')
+ assert.match(out.at(-1).text,/пусто/)
+ await inbox.command(cfg,p,'Новые · стр. 2')
+ assert.deepEqual(out.at(-1).buttons,['Открыть №1.0','Новые · стр. 1','Меню'])
+ await inbox.command(cfg,p,'Через 3 часа №1.0')
+ await inbox.command(cfg,p,'Завтра в 10:00 №2.0')
+ assert.match(out.at(-1).text,/30.12.(?:20)?26.*10:00/)
+ await inbox.command(cfg,p,'Через час №3.0')
+ await inbox.command(cfg,p,'Снять напоминание №3.0')
+ await inbox.command(cfg,p,'В архив №4.0')
+ db.prepare('UPDATE questions SET rev=1,payload=? WHERE id=5').run(JSON.stringify({replies:[{state:'sent'}]}))
+ out.length=0
+ t.mock.timers.tick(3*hour-1)
+ await inbox.remind()
+ assert.equal(out.length,0)
+ t.mock.timers.tick(1)
+ fail=true
+ await inbox.remind()
+ fail=false
+ t.mock.timers.tick(15*60000)
+ await inbox.remind()
+ await inbox.remind()
+ assert.equal(out.length,1)
+ assert.match(out[0].text,/№1 /)
+ t.mock.timers.tick(21*hour)
+ await inbox.remind()
+ await inbox.remind()
+ assert.equal(out.length,2)
+ assert.match(out[1].text,/№6 /)
+ valid=false
+ t.mock.timers.tick(24*hour)
+ await inbox.remind()
+ assert.equal(out.length,2)
+})
+
+import {upcoming} from './visit.mjs'
+test('E2 · расписание по Москве, прошедшие и неверные даты исключены',()=>{
+ const rows=['11:00','10:00','09:00','25:00'].map(time=>({day:'2028-02-29',time}))
+ rows.push({day:'2028-02-30',time:'12:00'})
+ assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T06:00:00Z')).map(x=>x.time),['10:00','11:00'])
+ assert.deepEqual(upcoming(rows,Date.parse('2028-02-29T08:00:00Z')),[])
+})
+
+import {preparation} from './readings.mjs'
+test('E4 · запас обрывается при пропуске и учитывает московскую полночь',()=>{
+ const day='2027-05-01', at=Date.parse(day+'T00:00:00+03:00')
+ const plan=preparation(id=>id==='day-'+day?{scheduled:{due:at}}:id==='day-2027-05-03'?{}:{online:true},day)
+ assert.equal(plan.fortnight.length,14)
+ assert.equal(plan.reserve.notes,2)
+ assert.equal(preparation(()=>({scheduled:{due:at+1}}),day).reserve.notes,0)
+ assert.equal(preparation(()=>({online:true}),day).reserve.notes,24)
+})
+test('E4 · черновик на выбранное чтение, права и повторы',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok), b={op:'newDay',day:'2027-05-02'}
+ assert.throws(()=>store.change(b,'А',()=>false))
+ assert.throws(()=>store.change({...b,day:'2027-05-25'},'А',()=>true))
+ const id=store.change(b,'А',()=>true)
+ assert.equal(store.view({id}).current.stage,'draft')
+ assert.throws(()=>store.change(b,'А',()=>true))
+ assert.equal(store.live().length,0)
+})
+test('E4 · соответствие чтений и сезонные ссылки только для выпущенных материалов',()=>{
+ assert.equal(readings.get('2027-05-02').ref,'Ин.1:1-17')
+ assert.equal(readings.get('2027-05-24').ref,'Мф.5:14-19')
+ const source=fs.readFileSync('../docs/calendar.html','utf8')
+ const links=(day,live=[])=>load(renderDay(source,day,{live:()=>live,render:x=>x},'https://example.test'))('.rg-season a')
+ const live=[{id:'22',path:'calendar.html',title:'Памятка'}]
+ assert.equal(links('2027-05-11').length,0)
+ assert.equal(links('2027-05-11',live).attr('href'),'/calendar.html#material-22')
+ assert.equal(links('2027-05-12',live).length,0)
+})
+
+test('E5 · все намерения, переходы и циклы, анализ спроса без поисковых фраз',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const store=articles(db,assert.ok),view=store.view({})
+ const pages=view.missing.filter(a=>Number(a.id)>0)
+ assert.equal(pages.length,100)
+ assert.ok(pages.every(a=>topicsFor(a.id).length>0))
+ assert.equal(new Set(pages.map(publicPath)).size,100)
+ assert.equal(store.groups(pages).length,12)
+ assert.deepEqual(store.groups(store.live()),[])
+ assert.equal(view.library.batches.length,10)
+ assert.ok(view.library.paused)
+ assert.ok(!store.requestTopic('someone@example.org'))
+ assert.ok(store.requestTopic('work'))
+ assert.deepEqual(view.library.demand,[])
+ assert.equal(store.view({}).library.demand[0].n28,1)
+ assert.equal(publicPath(pages.find(a=>a.id==='82')),'/calendar.html#material-82')
+})
+
+test('E5 · 28 и 90 дней, темы, источники и общие адреса без удвоения',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const report=visibility(db,assert.ok,()=>[{id:'61',path:'/molitvy/o-rabote/'},{id:'12',path:'contacts.html'}])
+ const day=moscow()
+ report.apply(report.parse([day+';Google;/molitvy/o-rabote/;54;8',step(day,-28)+';Google;/materials/topic/work/;10;3',day+';Алиса;/contacts.html;4;1'].join('\n')))
+ const work=period=>report.view({period}).byTopic.find(r=>r.title==='Работа и новое дело')
+ assert.equal(work('28').before.k,3)
+ assert.equal(work('90').current.k,11)
+ assert.equal(report.view().byTopic.find(r=>r.title==='Несколько тем').current.n,4)
+})
+
+import {monthly,ratio} from './monthly.mjs'
+import {publicCache} from './public-cache.mjs'
+test('E6 · сводка разделяет онлайн и местные обращения, периоды и проверенные цели',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const check=assert.ok,stats=visibility(db,check)
+ db.exec('CREATE TABLE donations(terminal TEXT,goal TEXT,created INTEGER,state TEXT,issue TEXT,net INTEGER)')
+ const insert=db.prepare('INSERT INTO donations VALUES(?,?,?,?,?,?)')
+ const stamp=Date.parse('2025-02-28T21:05:00Z')
+ insert.run('DEMO123','build',stamp,'CONFIRMED','',9000)
+ insert.run('123DEMO','parish',stamp,'CONFIRMED','',500)
+ insert.run('stub','build',stamp,'REFUNDED','',0)
+ insert.run('stub','build',stamp,'CONFIRMED','',22200)
+ insert.run('stub','parish',stamp,'NEW','',0)
+ insert.run('stub','parish',stamp,'CONFIRMED','проверить',15000)
+ const report=monthly(db,check)
+ const b={month:'2025-03',scope:'online',verified:'yes',rev:'0',visitors:'100',returning:'15',noteStart:'0',noteDone:'0'}
+ assert.throws(()=>report.save({...b,verified:'no'}))
+ assert.throws(()=>report.save({...b,returning:'someone@example.org'}))
+ report.save(b)
+ assert.throws(()=>report.save(b))
+ stats.apply(stats.parse('2025-03-01;Google;/;100;5\n2024-02-28;Яндекс;/;40;1'))
+ const v=report.view({month:b.month,feast:'2025-03-28',prior:'2024-03-26'})
+ assert.equal(v.scopes[0].returns,'15 %')
+ assert.equal(v.scopes[0].notes,'нет данных')
+ assert.equal(v.scopes[1].returns,'нет данных')
+ assert.equal(v.funding[0].net,22200)
+ assert.equal(v.funding[0].share,'50 %')
+ assert.equal(v.funding[1].net,0)
+ assert.equal(v.funding[1].started,2)
+ assert.equal(v.periods[1].ctr,'5 %')
+ assert.equal(v.periods[2].clicks,1)
+ assert.equal(ratio(null,1),'нет данных')
+ assert.throws(()=>report.view({month:b.month,prior:'x'}))
+})
+test('E6 · кэш сбрасывается сразу после правки, исключает личные адреса, cookies и параметры',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec('CREATE TABLE article_releases(withdrawn INTEGER,due INTEGER)')
+ const middleware=publicCache(db)
+ let builds=0
+ function hit(url,headers={}){
+  const res={statusCode:200,locals:{canIndex:false},getHeader:n=>n==='Cache-Control'?'no-cache':undefined,
+   set(){},removeHeader(){},send:body=>body}
+  return middleware({originalUrl:url,method:'GET',headers},res,()=>res.send(String(++builds)))
+ }
+ assert.equal(hit('/'),hit('/'))
+ db.exec('INSERT INTO article_releases VALUES(NULL,0)')
+ assert.equal(hit('/'),'2')
+ for(const path of ['/admin/','/prayer.html','/help.html','/materials/?q=test','/materials/?edition=G01','/confirm/abc','/unsubscribe/key']){
+  assert.notEqual(hit(path),hit(path))
+ }
+ assert.notEqual(hit('/',{cookie:'a=b'}),hit('/',{cookie:'a=b'}))
+})
+
+import {formatReport} from './formats.mjs'
+test('E6 · шесть серий, отчёт без персональных данных и повторного учёта',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const report=formatReport(db,assert.ok)
+ const day=moscow()
+ const raw=day+';G;downloads;12\n'+step(day,-28)+';G;downloads;3'
+ for(const bad of [raw+';name@example.org',day+';C;health;3',raw+'\n'+raw,day+';P;contacts;-1'])assert.throws(()=>report.parse(bad))
+ report.apply(report.parse(raw))
+ report.apply(report.parse(raw))
+ const [a,b]=report.view(day).summary
+ assert.equal(a.current.n,12)
+ assert.equal(a.before.n,3)
+ assert.equal(b.current.n,15)
+ assert.equal(b.before,undefined)
 })
 
 test('Навигация по живым публикациям, темам и вопросам прихода',async t=>{
@@ -460,13 +1321,13 @@ test('Навигация по живым публикациям, темам и �
  const rows=[]
  const source='<html><head><title>Тест</title></head><body><ul class="mobile-menu__list"></ul><main><details id="baptism"><summary>Подготовка к крещению</summary><p>Беседа</p></details></main></body></html>'
  const decorate=portal({app,origin,indexable:false,editorial:{live:()=>rows,render:x=>x},pageHTML:()=>source})
- assert.equal(decorate('index',source),source)
+
  const add=(id,path,title)=>rows.push({id,path,title,body:title,answer:'Ответ',author:'Автор',reviewer:'Редактор',checked:1,due:2})
  add('04','/molitvy/pered-ekzamenom/','Перед экзаменом')
  add('43','/molitvy/pered-ekzamenom/','Защита диплома')
  add('40','/prosveshchenie/azbuki/','Кириллица')
- const home=load(decorate('index',source))
- assert.equal(home('.mobile-menu__list a').attr('href'),'/materials/')
+ const home=load(decorate('index',source,{query:{}},{set(){}}))
+
  assert.equal(home('main').html(),load(source)('main').html())
  const server=app.listen(0,'127.0.0.1')
  await once(server,'listening')
@@ -476,12 +1337,13 @@ test('Навигация по живым публикациям, темам и �
  assert.equal(all('.km-entry').length,3)
  assert.equal(all('[data-save]').length,3)
  assert.equal(all('.km-topics a[href*="loss"]').length,0)
- const filtered=await read('/materials/?topic=family&q=диплома')
+ const filtered=await read('/materials/topic/family/?q=диплома')
  assert.equal(filtered('.km-result').attr('href'),'/molitvy/pered-ekzamenom/#material-43')
- assert.equal(filtered('[data-count] a').first().attr('href'),'/materials/?topic=family')
+ assert.equal(filtered('[data-count] a').first().attr('href'),'/materials/topic/family/')
+ assert.equal(filtered('.km-topics a[href*="letters"]').attr('href'),'/materials/topic/letters/?q='+encodeURIComponent('диплома'))
  const faq=await read('/materials/?q=крещение')
  assert.equal(faq('.km-result').attr('href'),'/questions.html#baptism')
  const story=await read('/prosveshchenie/azbuki/')
- assert.equal(story('.km-action').attr('href'),'/materials/?topic=letters')
+ assert.equal(story('.km-action').attr('href'),'/materials/topic/letters/')
  assert.equal(story('.km-next a').length,0)
 })

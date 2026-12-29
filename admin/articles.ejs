@@ -1,15 +1,17 @@
 <div class="editorial">
 <% if(!current){ %>
+<% if(!q&&!status){ %><details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
+<p>Закрытый просмотр последней версии. До импорта показываем исходный текст. Ссылки на формы ведут на сайт.</p>
+<% for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
+<p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details><% } %>
 <p>В редакции — <%=count%>. Материалы видны только сотрудникам с доступом к разделу.</p>
-<div class="box" <%=reserve.days<7||reserve.notes<7?'role=alert':''%>>
-<h2>Евангелие дня</h2>
-<p>С сегодняшнего дня без пропусков · чтения — <%=reserve.days%> дн., опубликованные беседы — <%=reserve.notes%> дн. Цель — 14 дней.</p>
-<% if(reserve.days<7||reserve.notes<7){ %><b>Запас меньше недели</b><% } %>
-<p>Первый день без чтения — <%=reserve.first%>. Без беседы — <%=reserve.next%>.</p></div>
-<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
+<% if(!q&&!status){ %>
+<% if(Math.min(reserve.days,reserve.notes)<7){ %><p role="alert">Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
+<%- include('calendar-plan') %><%- include('library') %><% } %>
+<% if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
 <details class="box" <%=!count&&key==='first'?'open':''%>><summary><%=label%> · <%=group.length%></summary>
 <p>Проверьте список. Импорт добавит только новые черновики.</p>
-<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><pre><%=a.body%></pre></details><% } %>
+<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><% if(a.answer){ %><p><%=a.answer%></p><% } %><pre><%=a.body%></pre></details><% } %>
 <form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="batch" value="<%=key%>"><input type="hidden" name="ids" value="<%=group.map(x=>x.id).join(',')%>">
 <button name="op" value="import">Добавить в черновики</button></form></details>
 <% }}else if(!count){ %><p>Пока нет материалов. Для импорта нужны редакционный план и папка project/pilot на сервере.</p><% } %>
@@ -36,21 +38,39 @@
 <label>Заголовок<input name="title" required maxlength="200" value="<%=doc.title%>"></label>
 <label>Автор<input name="author" maxlength="160" value="<%=doc.author%>"></label>
 <label>Краткий ответ<textarea name="answer" maxlength="800" rows="3"><%=doc.answer%></textarea></label>
-<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="30000" rows="19"><%=doc.body%></textarea></label>
+<label>Текст и ссылки на источники · Markdown<textarea name="body" required maxlength="<%=bodyLimit(doc.id)%>" rows="19"><%=doc.body%></textarea></label>
 <label>Заголовок для поиска<input name="seo" maxlength="200" value="<%=doc.seo%>"></label>
+<% if(Number(doc.id)>0){ %>
+<fieldset><legend>Проверка этой версии</legend>
+<% if(doc.sourceBy){ %><p>Предыдущая сверка — <%=doc.sourceBy%></p><% } %>
+<label>Издание, страница или ссылка на источник<input name="sourceNote" maxlength="400" value="<%=doc.sourceNote||''%>"></label>
+<label><input name="verified" type="checkbox" value="yes"> Сверил текст с источником</label>
+<label><input name="linksOK" type="checkbox" value="yes"> Проверил ссылки и действие в конце текста</label>
+<label>Дата анализа после выпуска<input type="date" name="reviewDate" value="<%=doc.reviewDate||''%>"></label>
+<p>При правках отметки нужно поставить заново. Они не заменяют согласование со священником.</p></fieldset><% } %>
 <label>Что изменилось<input name="comment" maxlength="1200"></label>
 <p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>
 <button name="op" value="save">Сохранить и посмотреть</button>
 </form></details><% } %>
-<%- include('release',{latest}) %>
+<% if(!['rules','book','fourth','full'].includes(batch(doc.id))){ %><%- include('release',{latest}) %><% } %>
 <article class="reading">
 <small>КиМ · Редакционный просмотр</small>
 <h2><%=doc.title%></h2>
-<% if(doc.author){ %><p><%=doc.author%></p><% } %>
+<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><p><%=doc.author%></p><% } %>
 <% if(doc.answer){ %><blockquote><%=doc.answer%></blockquote><% } %>
+<% if(books.length){ %>
+<nav aria-label="Другие главы молитвослова"><strong>Молитвослов</strong><ul>
+<% for(const book of books){ %><li><a href="?id=<%=book.id%>"><%=book.title%></a></li><% } %>
+</ul></nav><% } %>
+<% if(chapters.length){ %>
+<nav id="prayer-index" aria-label="Оглавление главы"><strong>В этой главе</strong><ol>
+<% for(const c of chapters){ %><li><a href="#<%=c.anchor%>"><%=c.title%></a></li><% } %>
+</ol></nav><% } %>
 <%- html %>
-<% if(next){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
+<% if(chapters.length){ %><a href="#prayer-index">К оглавлению главы ↑</a><% } %>
+<% if(next&&!books.some(x=>x.id===next.id)){ %><a href="?id=<%=next.id%>">Дальше · <%=next.title%> →</a><% } %>
 </article>
+<% for(const cycle of cycles){ %><details class="box"><summary>Цикл · <%=cycle.title%></summary><p><%=cycle.hint%></p><ol><% for(const step of cycle.steps){ %><li><% if(step.ready&&step.id!==doc.id){ %><a href="?id=<%=step.id%>"><%=step.title%></a><% }else{ %><%=step.title%><%=step.ready?'':' (до импорта)'%><% } %></li><% } %></ol></details><% } %>
 <p><%=topicsFor(doc.id).map(t=>t.title).join(' · ')%></p>
 <p>Вордстат № <%=doc.ws%> · <%=doc.query%></p>
 <form method="post" class="workflow">
@@ -66,7 +86,7 @@
 <% if(can('editArticles')&&current.stage!=='archive'){ %>
 <% if(current.stage==='draft'){ %><button name="op" value="edit">Взять в редактуру</button><% } %>
 <% if(['draft','editing'].includes(current.stage)){ %>
-<% if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
+<% if(['fourth','book','rules','full'].includes(batch(doc.id))){ %><p>Только черновик. Выпуск закрыт.</p><% }else if(doc.author){ %><button name="op" value="submit">Передать на богословскую проверку</button><% }else{ %><p>Чтобы передать текст на проверку, укажите автора.</p><% } %>
 <% } %>
 <button name="op" value="archive">В архив</button><% } %><% } %>
 </form>

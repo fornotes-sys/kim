@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<meta name="robots" content="noindex,nofollow" data-static-preview>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Календарь · Приход на Пулковских высотах</title>
@@ -17,6 +18,9 @@
 <link rel="stylesheet" href="assets/css/styles.css?v=10">
 <link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
 <link rel="stylesheet" href="assets/css/calendar.css">
+<link rel="stylesheet" href="assets/css/quick.css?v=2">
+<link rel="stylesheet" href="assets/css/reading-preview.css?v=8" data-preview-only>
+<script defer src="assets/js/reading-preview.js?v=8" data-preview-only></script>
 </head>
 <body class="inside" id="top">
 
@@ -57,6 +61,7 @@
         <li><a href="about.html"><span class="cap">О</span> храме</a></li>
         <li><a href="saints.html"><span class="cap">С</span>вятые</a></li>
         <li><a aria-current="page" href="calendar.html"><span class="cap">К</span>алендарь</a></li>
+        <li><a href="materials/"><span class="cap">М</span>атериалы</a></li>
         <li><a href="events.html"><span class="cap">С</span>обытия</a></li>
         <li><a href="merch.html"><span class="cap">М</span>ерч</a></li>
         <li><a href="help.html"><span class="cap">К</span>ак помочь</a></li>
@@ -64,6 +69,7 @@
       </ul>
     </nav>
     <div class="header-actions">
+      <a class="lens" aria-label="Поиск" href="materials/#search"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0"/></svg></a>
       <button class="btn btn--gold btn--small" type="button" data-modal-open="donate">Поддержать</button>
       <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu" data-menu-open>
         <svg aria-hidden="true"><use href="#i-burger"/></svg>
@@ -111,7 +117,13 @@
       </div>
     </div>
   </div>
+  <form id="kc-jump" action="calendar.html#gospel" method="get">
+    <label for="kc-picker">Выбрать дату</label>
+    <input id="kc-picker" type="date" name="date" min="1901-01-01" max="2099-12-31" required>
+    <button class="btn btn--gold btn--small">К чтению дня</button>
+  </form>
   <noscript><a class="link-arrow" href="https://azbyka.ru/days/">Открыть календарь на «Азбуке веры»</a></noscript>
+  <section id="gospel" data-preview-only><h2>Евангелие и чтения дня</h2><a href="https://azbyka.ru/days/">Открыть церковный календарь</a></section>
   <div class="kc-services" id="schedule">
     <svg aria-hidden="true"><use href="#i-church"/></svg>
     <div>
@@ -139,7 +151,7 @@
       <li><b>Я</b> почитаю <b>к</b>ниги</li>
     </ul>
     <span class="colophon__orn" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 1v18M1 10h18M6 3h8M6 17h8M3 6v8M17 6v8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span>
-    <nav class="colophon__nav" aria-label="Меню в подвале">
+    <nav class="colophon__nav" aria-label="Меню в подвале"><a href="materials/">Материалы и поиск</a><a href="calendar.html#gospel">Евангелие и чтения дня</a><a href="molitvy/">Молитвослов</a>
       <a href="about.html">О храме</a><a href="saints.html">Святые</a><a aria-current="page" href="calendar.html">Календарь</a><a href="events.html">События</a><a href="merch.html">Мерч</a><a href="help.html">Как помочь</a><a href="prayer.html">Записки</a>
       <a href="chronicle.html">Летопись</a><a href="build.html">Строительство</a><a href="questions.html">Вопросы</a><a href="contacts.html">Контакты</a>
     </nav>
@@ -169,6 +181,7 @@
   </div>
   <nav aria-label="Мобильное меню">
     <ul class="mobile-menu__list">
+<li><a href="materials/" data-menu-close>Материалы и поиск</a></li><li><a href="calendar.html#gospel" data-menu-close>Евангелие и чтения дня</a></li><li><a href="molitvy/" data-menu-close>Молитвослов</a></li>
       <li><a href="about.html" data-menu-close>О храме</a></li>
       <li><a href="saints.html" data-menu-close>Святые</a></li>
       <li><a href="place.html" data-menu-close>Пулковские высоты</a></li>
@@ -220,12 +233,24 @@
     { "date": "2027-01-07", "title": "Рождество Христово" },
     { "date": "2027-01-19", "title": "Крещение Господне" },
     { "date": "2027-02-15", "title": "Сретение Господне" },
+    {"date": "2027-03-06", "title": "Вселенская родительская суббота"},
+    {"date": "2027-03-15", "title": "Начало Великого поста"},
+    {"date": "2027-03-27", "title": "Родительская суббота"},
+    {"date": "2027-04-03", "title": "Родительская суббота"},
+    {"date": "2027-04-07", "title": "Благовещение Пресвятой Богородицы"},
+    {"date": "2027-04-10", "title": "Родительская суббота"},
+    {"date": "2027-04-24", "title": "Лазарева суббота"},
+    {"date": "2027-04-25", "title": "Вход Господень в Иерусалим"},
+    {"date": "2027-05-02", "title": "Пасха"},
+    {"date": "2027-05-11", "title": "Радоница"},
+    {"date": "2027-06-19", "title": "Троицкая родительская суббота"},
+    {"date": "2027-11-06", "title": "Димитриевская родительская суббота"},
     { "date": "2027-05-24", "title": "Святые равноапостольные Кирилл и Мефодий" }
   ]
 }
 </script>
 <script src="assets/js/main.js?v=6" defer></script>
 <script src="assets/js/parish.js?v=6" defer></script>
-<script src="assets/js/calendar.js?v=6" defer></script>
+<script src="assets/js/calendar.js?v=8" defer></script>
 </body>
 </html>

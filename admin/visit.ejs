@@ -1,0 +1,9 @@
+<details class="box" <%=visits.length?'open':''%>><summary>Молебны у поклонного креста · <%=visits.length%></summary>
+<p>Ближайшую встречу увидят посетители календаря и контактов. После начала она исчезнет из расписания.</p>
+<% for(const r of visits){ %><form method="post" action="/admin/visit/schedule">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=r.day%>"><input type="hidden" name="time" value="<%=r.time%>">
+<%=r.day.split('-').reverse().join('.')%> · <%=r.time%> МСК <button name="op" value="remove">Снять с расписания</button></form><% } %>
+<form method="post" action="/admin/visit/schedule"><input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Дата<input type="date" name="day" required></label><label>Время по Москве<input type="time" name="time" required></label>
+<label><input name="confirm" type="checkbox" required value="yes"> Настоятель подтвердил дату, время и место</label>
+<button name="op" value="add">Опубликовать в расписании</button></form></details>

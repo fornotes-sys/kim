@@ -1,0 +1,36 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сегодня · КиМ</title><link rel="stylesheet" href="/admin/home.css"><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="studio today"><%-include('rail')%>
+<%
+const icon=n=>include('icons',{n}),total=counts[0]+counts[1]
+const url=filter=>'?'+new URLSearchParams({day,filter})
+const worship='/admin/notes/worship?day='+day
+const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
+%>
+<main><header>Управление приходом<em><a href="/">Открыть сайт　↗</a></em></header>
+<article><h1>Сегодня</h1><span><%=date[0].toUpperCase()+date.slice(1)%></span><em><% if(inbox){ %>Новых сообщений · <%=unreadCount%><% } %>　<% if(printAllowed){ %>Имён к печати · <%=total%><% } %></em></article>
+<div class="grid <%=!inbox||(!printAllowed&&!names.routes)?'single':''%>">
+<% if(inbox){ %><div class="paper mail"><section><h2>Входящие</h2><em></em><details class="find" <%=inbox.search?'open':''%>><summary aria-label="Поиск по сообщениям"><%-icon(9)%></summary>
+<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=day%>"><input name="term" placeholder="Поиск по вопросам" aria-label="Поиск по вопросам" maxlength="80" value="<%=inbox.search%>"><button>Найти</button><a href="?day=<%=day%>">Сбросить</a></form></details></section>
+<div class="tabs"><% for(const [key,title] of [['','Все сообщения'],['new','Новые · '+unreadCount],['work','В работе · '+inbox.work]]){ %><a href="<%=url(key)%>" aria-current="<%=(inbox.filter||'')===key?'page':'false'%>"><%=title%></a><% } %></div>
+<% for(const q of inbox.rows){ const t=new Date(q.activity),tz={timeZone:'Europe/Moscow'} %>
+<a class="row <%=q.seen?'read':''%>" href="/admin/questions?open=<%=q.id%>#q-<%=q.id%>"><strong><%=q.subject.slice(0,200)%></strong><small><%=q.letter?'Почта':'Сайт'%></small><time><%=t.toLocaleDateString('sv-SE',tz)===now?t.toLocaleTimeString('ru-RU',{...tz,hour:'2-digit',minute:'2-digit'}):t.toLocaleDateString('ru-RU',tz)%></time><%-icon(10)%></a>
+<% }if(!inbox.rows.length){ %><p><%=inbox.search||inbox.filter?'По этому отбору сообщений нет.':'Здесь появятся вопросы с сайта и ответы по почте.'%></p><% } %>
+<% if(inbox.page||inbox.total>12){ %><form class="pages" method="post">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="term" value="<%=inbox.search%>"><input type="hidden" name="filter" value="<%=inbox.filter%>"><input type="hidden" name="day" value="<%=day%>">
+<% if(inbox.page){ %><button name="page" value="<%=inbox.page-1%>">Назад</button><% } %>
+<span><%=inbox.page+1%> из <%=Math.ceil(inbox.total/12)%></span>
+<% if((inbox.page+1)*12<inbox.total){ %><button name="page" value="<%=inbox.page+1%>">Далее</button><% } %></form><% } %>
+<a class="link" href="/admin/questions">Все входящие <%-icon(10)%></a></div><% } %>
+<div class="right">
+<% if(printAllowed){ %><div class="paper print"><section><h2>К богослужению</h2></section>
+<form class="date"><%-icon(5)%><label for="service-day"><%=new Date(day+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Moscow'})%></label><input id="service-day" aria-label="Дата службы" type="date" name="day" required value="<%=day%>"><button aria-label="Показать списки на дату"><%-icon(10)%></button></form>
+<% if(total){ %><div class="stats"><% counts.forEach((v,n)=>{ %><div><b><%=v%></b><small><%=n?'Об упокоении':'О здравии'%></small></div><% }) %></div>
+<a class="action" href="<%=worship%>#lists"><%-icon(3)%>Распечатать записки</a>
+<% }else{ %><p>На эту дату нет имён, ожидающих поминовения. Выберите другую дату или добавьте записки.</p><a class="link" href="<%=worship%>#choose">Выбрать записки →</a><button disabled><%-icon(3)%>Распечатать записки</button><% } %></div><% } %>
+<% if(names.routes){ const issue=links.find(l=>!l.ok) %>
+<% if(issue){ %><a class="mobile health" href="<%=issue.url%>"><%-icon(7)%><%=issue.title%> · проверить<em>Связь →</em></a><% } %>
+<div class="paper"><section><h2>Связь</h2></section>
+<% for(const l of links){ %><a href="<%=l.url%>" class="status <%=l.ok?'':'warn'%>"><%=l.title%><em><%=l.ok?'Настроено':l.warning||'Настроить →'%></em></a><% } %>
+<a class="link" href="/admin/routes">Получатели уведомлений <%-icon(10)%></a></div><% } %>
+<% if(!inbox&&!printAllowed&&!names.routes){ %><div class="paper"><h2>Ваши разделы</h2><% for(const [key,title] of Object.entries(names)){ %><a class="link" href="/admin/<%=key%>"><%=title%></a><% } %></div><% } %>
+</div></div></main></body></html>

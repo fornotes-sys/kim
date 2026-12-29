@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<meta name="robots" content="noindex,nofollow" data-static-preview>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Храм Кирилла и Мефодия на Пулковских высотах</title>
@@ -39,9 +40,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
-<link rel="stylesheet" href="assets/css/styles.css?v=10">
+<link rel="stylesheet" href="assets/css/styles.css?v=11">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261228c">
-<link rel="stylesheet" href="assets/css/parish.css?v=20261228p">
+<link rel="stylesheet" href="assets/css/parish.css?v=20261228q">
+<link rel="stylesheet" href="assets/css/quick.css?v=3">
 </head>
 <body>
 
@@ -82,6 +84,7 @@
         <li><a href="about.html"><span class="cap">О</span> храме</a></li>
         <li><a href="saints.html"><span class="cap">С</span>вятые</a></li>
         <li><a href="calendar.html"><span class="cap">К</span>алендарь</a></li>
+        <li><a href="materials/"><span class="cap">М</span>атериалы</a></li>
         <li><a href="events.html"><span class="cap">С</span>обытия</a></li>
         <li><a href="merch.html"><span class="cap">М</span>ерч</a></li>
         <li><a href="help.html"><span class="cap">К</span>ак помочь</a></li>
@@ -89,6 +92,7 @@
       </ul>
     </nav>
     <div class="header-actions">
+      <a class="lens" aria-label="Поиск" href="materials/#search"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0"/></svg></a>
       <button class="btn btn--gold btn--small" type="button" data-modal-open="donate">Поддержать</button>
       <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu" data-menu-open>
         <svg aria-hidden="true"><use href="#i-burger"/></svg>
@@ -134,13 +138,12 @@
 
 
 <!-- ============ КАЛЕНДАРНАЯ ПОЛОСА ============ -->
-<section class="calendar-strip" id="calendar" aria-label="Ближайший молебен">
+<section class="calendar-strip" id="calendar" aria-label="Богослужения и чтение">
   <div class="vis-strip">
-    <div class="first"><svg aria-hidden="true"><use href="#i-church"/></svg><div><strong>Ближайший молебен</strong><span>Дату пока не объявили</span></div></div><i></i>
-    <div>Уточнить время<a class="num" href="tel:+79112758682">+7 911 275-86-82</a></div><i></i>
-    <div>Анонсы прихода<span><a href="https://vk.ru/club231851953">ВКонтакте</a>　<a href="https://t.me/hram_kirill_mefodiy">Telegram</a></span></div><i></i>
-    <a class="cal" href="calendar.html">Церковный календарь <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-    <span class="mobonly"><a href="tel:+79112758682">Позвонить в приход</a><a href="https://t.me/hram_kirill_mefodiy">Анонсы в Telegram</a></span>
+    <div class="first"><svg aria-hidden="true"><use href="#i-church"/></svg><div><strong><a href="calendar.html#schedule">Ближайший молебен</a></strong><span><time>Дату пока не объявили</time> · <a class="num" href="tel:+79112758682">+7 911 275-86-82</a></span></div></div>
+    <a class="cal" href="calendar.html"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg><span>Церковный календарь</span></a>
+    <a href="calendar.html#gospel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Евангелие дня</span></a>
+    <a href="molitvy/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 21H6a3 3 0 0 1 0-6h13V2H6a3 3 0 0 0-3 3v13M17 15v6M9 2v9l2-2 2 2V2"/></svg><span>Молитвослов</span></a>
   </div>
 </section>
 
@@ -368,12 +371,31 @@
     <figure class="questions__art questions__art--photo">
       <img src="assets/img/rector.webp" width="800" height="800" alt="Настоятель храма читает акафист под открытым небом на Пулковских высотах" loading="lazy" decoding="async">
     </figure>
-    <div class="q-form direct-contact">
-      <h3>Личный вопрос</h3>
-      <p>Свяжитесь с настоятелем, иереем Кириллом Шатровым, чтобы договориться о беседе.</p>
-      <a class="btn btn--gold" href="tel:+79112758682">+7 911 275-86-82</a>
-      <a class="link-arrow link-arrow--light" href="contacts.html#rector">Контакты настоятеля</a>
-    </div>
+    <form method="post" action="/api/questions" class="q-form" data-q-form>
+      <label class="field" for="q-topic">Тема
+        <select id="q-topic" name="topic" data-parchment>
+          <option>Крещение</option>
+          <option>Подготовка к таинствам</option>
+          <option>Богослужение</option>
+          <option>Пост</option>
+          <option>Церковная жизнь</option>
+          <option>Другое</option>
+        </select>
+      </label>
+      <label class="field" for="q-text">Ваш вопрос<textarea required maxlength="4000" id="q-text" name="question" placeholder="Например: как подготовиться к крещению ребёнка?"></textarea></label>
+      <div class="q-form__row">
+        <label class="field" for="q-name">Имя<input maxlength="100" id="q-name" name="name" type="text" autocomplete="given-name" placeholder="Как к вам обращаться"></label>
+        <label class="field" for="q-email">Почта для ответа<input required maxlength="254" id="q-email" name="email" type="email" autocomplete="email" placeholder="you@mail.ru"></label>
+      </div>
+      <fieldset>
+        <legend>Ответ</legend>
+        <label class="radio"><input type="radio" name="q-visibility" value="private" checked> Только для меня</label>
+        <label class="radio"><input type="radio" name="q-visibility" value="public"> Можно опубликовать</label>
+      </fieldset>
+      <button class="btn btn--gold" type="submit">Отправить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <p class="q-form__status" data-q-status role="status" hidden></p>
+      <a class="link-arrow link-arrow--light" href="tel:+79112758682">Позвонить настоятелю</a>
+    </form>
   </div>
 </section>
 
@@ -484,7 +506,7 @@
       <li><b>Я</b> почитаю <b>к</b>ниги</li>
     </ul>
     <span class="colophon__orn" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 1v18M1 10h18M6 3h8M6 17h8M3 6v8M17 6v8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span>
-    <nav class="colophon__nav" aria-label="Меню в подвале">
+    <nav class="colophon__nav" aria-label="Меню в подвале"><a href="materials/">Материалы и поиск</a><a href="calendar.html#gospel">Евангелие и чтения дня</a><a href="molitvy/">Молитвослов</a>
       <a href="about.html">О храме</a><a href="saints.html">Святые</a><a href="calendar.html">Календарь</a><a href="events.html">События</a><a href="merch.html">Мерч</a><a href="help.html">Как помочь</a><a href="prayer.html">Записки</a>
       <a href="chronicle.html">Летопись</a><a href="build.html">Строительство</a><a href="questions.html">Вопросы</a><a href="contacts.html">Контакты</a>
     </nav>
@@ -514,6 +536,7 @@
   </div>
   <nav aria-label="Мобильное меню">
     <ul class="mobile-menu__list">
+<li><a href="materials/" data-menu-close>Материалы и поиск</a></li><li><a href="calendar.html#gospel" data-menu-close>Евангелие и чтения дня</a></li><li><a href="molitvy/" data-menu-close>Молитвослов</a></li>
       <li><a href="about.html" data-menu-close>О храме</a></li>
       <li><a href="saints.html" data-menu-close>Святые</a></li>
       <li><a href="place.html" data-menu-close>Пулковские высоты</a></li>
@@ -575,5 +598,7 @@
 <!-- Игра со срубом (chapel-game.js, chapel-toy.js, chapel-tilt.js, chapel-game.css) отключена: часовню строят из газобетона. Файлы оставлены. -->
 <script src="assets/js/nearby.js?v=10" defer></script>
 <script src="assets/js/mobile.js?v=6" defer></script>
+<script defer src="assets/js/parchment-select.js"></script>
+<script defer src="assets/js/question.js"></script>
 </body>
 </html>

@@ -1,0 +1,20 @@
+<details class="box"><summary>Чтения и беседы · ближайшие 14 дней</summary>
+<% if(can("editArticles")){ %><form method="post" action="/admin/articles"><input type="hidden" name="csrf" value="<%=csrf%>"><label>Беседа на другую дату <input required name="day" type="date" min="<%=firstReading%>" max="<%=lastReading%>"></label> <button name="op" value="newDay">Добавить черновик</button></form><% } %>
+<p>Запас чтений — <%=reserve.days%> дн. Беседы без пропусков — <%=reserve.notes%> дн. Учитываем опубликованные и назначенные не позже начала своего дня по Москве.</p>
+<% if(reserve.days<7||reserve.notes<7){ %><b role="alert">Запас меньше недели</b><% } %>
+<p>Первый день без чтения — <%=reserve.first%>. Без готовой беседы — <%=reserve.next%>.</p>
+<% for(const d of fortnight){ %>
+<div class="box"><a href="/calendar.html?date=<%=d.day%>#gospel" target="_blank" rel="noopener"><%=d.day%> · <%=d.ref||'Нет чтения'%></a>
+<% if(d.source){ %> · <a href="<%=d.source%>" target="_blank" rel="noopener">Сверить источник</a><% } %>
+<% if(d.doc){ %><p><a href="?id=<%=d.doc.id%>"><%=stages[d.doc.stage]%> · <%=d.doc.title%></a></p>
+<% if(d.doc.online){ %>Опубликовано<% }else if(d.doc.scheduled){ %>Запланировано<%=d.ready?'':' после начала дня'%><% } %>
+<% }else if(d.ref&&can('editArticles')){ %>
+<form method="post" action="/admin/articles"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="day" value="<%=d.day%>"><button name="op" value="newDay"><%=d.note?'Взять готовый черновик':'Начать беседу'%></button></form>
+<% } %></div><% } %></details>
+<details class="box"><summary>Сезонные публикации · 2027</summary>
+<p>Вордстат · все регионы, снимок 28 декабря 2026 года. В календаре видны только выпущенные материалы. Окончание сезона убирает ссылку из подборки, сам материал остаётся по прежнему адресу.</p>
+<% for(const s of seasonal){ %><section class="box"><h2><%=s.title%></h2>
+<p><%=s.phase%> · начать <%=s.start%> · показывать с <%=s.from%> по <%=s.until%></p>
+<p>Запрос №<%=s.ws%> · <%=s.peak%> — <%=s.count.toLocaleString('ru-RU')%> из <%=s.annual.toLocaleString('ru-RU')%> за год</p>
+<% for(const a of s.items){ %><p><% if(a.rev){ %><a href="?id=<%=a.id%>"><%=a.title%></a> · <%=a.online?'На сайте':a.scheduled?'Запланировано':stages[a.stage]%>
+<% }else{ %><%=a.title%> · импортируйте партию <%=a.id<=12?'01–12':a.id<=24?'13–24':'25–50'%><% } %></p><% } %></section><% } %></details>

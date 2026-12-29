@@ -1,0 +1,28 @@
+.edition{background:#f8f3e9;color:#29241d}
+.edition main{max-width:780px;padding:clamp(18px,5vw,56px) 5%;box-sizing:content-box;margin:auto;overflow-wrap:anywhere}
+.edition nav{display:grid;gap:14px;margin:0 0 28px}
+.edition a,.edition summary{color:#694918;text-underline-offset:.2em}
+.edition header{padding:24px 0;border-block:1px solid #aa874966}
+.edition header p,.edition footer{color:#765726;font:16px/1.5 var(--font-body)}
+.edition h1{font:normal clamp(36px,6vw,65px)/1.08 var(--font-display);margin:18px 0;text-wrap:balance}
+.edition [data-narration]{font:22px/1.58 "Old Standard TT",Georgia,serif}
+.edition [data-narration].km-large{font-size:30px}
+.edition h2{margin:1.6em 0 .45em;font:normal 1.28em/1.22 var(--font-display)}
+.edition [data-narration] p{white-space:pre-line;margin-bottom:1em}
+.edition footer{margin:32px 0;padding-top:18px;border-top:1px solid #aa874966}
+.edition .paper{height:55mm;border:1px solid #ac925e;padding:12px;color:#745522}
+.edition form{display:grid;gap:16px;margin-block:16px}
+.edition form button{min-height:44px;background:transparent;color:inherit;border:1px solid #967747;border-radius:22px;cursor:pointer}
+.edition .stamp{color:#87382c}
+@media print{
+ @page{size:A4;margin:16mm}
+ .edition,.edition main{padding:0;background:white;max-width:none;color:black}
+ .edition nav,.edition details,.edition [role=status]{display:none}
+ .edition .issue header,.edition footer{padding:3mm 0;margin:0}
+ .edition .issue h1{font-size:22pt;margin:2mm 0}
+ .edition .issue h2{break-after:avoid;font-size:14pt;margin:3mm 0 1mm}
+ .edition .issue [data-narration]{font-size:12pt;line-height:1.35}
+ .edition .issue [data-narration] p{margin:0 0 2mm;orphans:2;widows:2}
+ .edition .issue .km-large[data-narration]{font-size:16pt}
+ .edition .paper{break-inside:avoid}
+}

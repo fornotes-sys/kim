@@ -18,8 +18,8 @@
 .km-end,.km-next,.km-result{display:block;margin:32px 0 16px;border-top:1px solid #b5986459;padding:24px 0}
 .km-end summary{cursor:pointer;margin:1.2em 0;color:var(--gold-ink)}
 .km-result{text-decoration:none;margin:0}
-.km-result h2{font-size:32px;line-height:1.15}
-.km-result:hover h2{color:var(--gold-ink)}
+.km-result h2,.km-entry .km-result h3{font-size:32px;line-height:1.15}
+.km-result:hover h2,.km-entry .km-result:hover h3{color:var(--gold-ink)}
 .km-result p{margin-top:14px;max-width:760px;line-height:1.6}
 .km-find{margin:28px 0;display:flex;gap:12px}
 .km-story input{font:inherit;background:#ffffff80;border:1px solid #b5986488;padding:12px 18px;border-radius:32px;min-width:0;max-width:100%;flex:1}
@@ -29,6 +29,21 @@
 @media print{.km-rail,.km-end,.km-next,.km-find{display:none}.km-grid{display:block}}
 
 .km-toc summary{cursor:pointer;display:list-item}.km-toc summary::marker{font-size:.7em}.km-grid>.km-answer{margin-bottom:20px}.km-story .km-text pre{white-space:pre-wrap}
+#km-clear:not([hidden]){display:block;color:var(--gold-ink);text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-bottom:8px;cursor:pointer}
+#km-days{white-space:pre-line}
+#note{scroll-margin-top:110px}
+.km-story .km-topics{display:flex;flex-wrap:wrap;gap:8px 20px;margin-block:18px 26px}
+.km-story .km-topics a{display:flex;align-items:center;min-height:44px;text-underline-offset:4px;color:var(--gold-ink)}
+.km-story .km-topics[aria-label="Разделы портала"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+.km-story .km-topics[aria-label="Разделы портала"] a{justify-content:space-between;gap:12px;padding:14px 4px;background:none;border:0;border-radius:0;border-bottom:1px solid #98733455;color:var(--ink);font:500 17px/1.45 var(--font-body);text-decoration:none}
+.km-story .km-topics[aria-label="Разделы портала"] a::after{content:"→";color:var(--gold-ink)}
+.km-story .km-topics a:is(:hover,:focus-visible){color:var(--cinnabar);text-decoration:underline}
+.km-story:has(.km-find)>h2,.km-story#giving h2{font-size:clamp(30px,3vw,42px);line-height:1.15;margin:32px 0 12px}
+#giving h3{font-size:clamp(24px,3vw,32px);line-height:1.25}
+#giving p{margin-block:14px}
+#giving .btn{white-space:normal;height:auto;padding-block:12px;text-align:center}
+@media(max-width:960px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:minmax(0,1fr)}}
 
 .km-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;margin:16px 0;font:16px/1.5 var(--font-body)}
 .km-tools a,.km-links a,.km-story #saved a{color:var(--gold-ink);text-underline-offset:4px;text-decoration:underline}
@@ -41,5 +56,5 @@
 .km-story [data-save][aria-pressed=true]{color:white;background:#75521e}
 .km-story :focus-visible{outline:2px solid #75521e;outline-offset:3px}
 .km-story :is(#saved,h3),.km-entry{scroll-margin-top:115px}
-@media(max-width:680px){.km-entry .km-result{padding:22px 0 12px}.km-entry [data-save]{position:static;margin-bottom:20px}.km-result h2{font-size:26px}.km-topics a{padding:9px 12px}.km-tools{gap:0 16px}.km-find input{width:100%}}
+@media(max-width:680px){.km-entry .km-result{padding:22px 0 12px}.km-entry [data-save]{position:static;margin-bottom:20px}.km-entry .km-result h3{font-size:26px}.km-topics a{padding:9px 12px}.km-tools{gap:0 16px}.km-find input{width:100%}}
 @media print{.km-tools,.km-story [data-save]{display:none!important}}

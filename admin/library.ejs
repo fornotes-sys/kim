@@ -1,0 +1,14 @@
+<details class="box"><summary>Библиотека · 100 материалов по десять</summary>
+<% if(library.paused){ %><p>Расширение после сотого материала на паузе. Проверьте незавершённые партии и недельный запас календаря.</p><% } %>
+<h3>Каких тем не хватило читателям</h3>
+<p>Добровольные отметки после поиска. Считаем обращения за 28 и 90 дней, без текста запроса и данных посетителя.</p>
+<% if(!library.demand.length){ %><p>Пока нет отметок.</p><% } %>
+<% for(const r of library.demand){ %><p><%=r.title%> · 28 дней — <%=r.n28%> · 90 дней — <%=r.n90%></p><% } %>
+<% for(const b of library.batches){ %>
+<details class="box"><summary><%=b.start%>–<%=b.end%> · готово <%=b.ready%> из 10</summary>
+<% for(const a of b.items){ %><p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a>
+<% if(a.rev){ %> · <a href="?id=<%=a.id%>">Карточка</a><% }else{ %> · до импорта<% } %><br>
+<%=a.query%> · Вордстат за год — <%=a.volume||'—'%> · далее №<%=a.next%><br>
+<%=a.issues.length?'Осталось проверить — '+a.issues.join(', '):'Проверено'%>
+<% if(a.reviewDate){ %> · <%=a.reviewDue?'Пора оценить результат':'Анализ'%> <%=a.reviewDate%><% } %></p><% } %>
+</details><% } %></details>

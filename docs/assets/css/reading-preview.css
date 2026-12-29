@@ -1,0 +1,14 @@
+#gospel{max-width:880px;margin:42px auto;padding:32px clamp(18px,4vw,48px);border-block:1px solid #aa874958;scroll-margin-top:110px;line-height:1.55}
+#gospel h2{font-size:clamp(32px,4.2vw,52px);margin:16px 0;line-height:1.1}
+#gospel .rg-label{font:23px "Old Standard TT",serif;color:var(--gold-ink)}
+#gospel .rg-links{display:flex;flex-wrap:wrap;gap:15px 26px;align-items:center;margin-top:22px}
+#gospel a:not(.btn){color:var(--gold-ink);text-decoration:underline;text-underline-offset:4px}
+#gospel .rg-note{font:21px/1.5 "Old Standard TT",serif;margin:32px 0}
+#gospel .rg-note small,#gospel .rg-date{color:var(--muted);font:14px/1.5 var(--font-body)}
+#gospel p{margin:16px 0}
+
+.rg-season{margin:24px 0;padding-top:16px;border-top:1px solid #aa874958}
+.rg-season h3{font-size:clamp(23px,3vw,30px);line-height:1.2}
+.rg-season a{display:block;padding:10px 0}
+#kc-jump{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:20px auto}
+#kc-jump input{font:inherit;border:1px solid #aa874980;background:#fff8;border-radius:20px;max-width:100%;padding:8px 14px}
