@@ -1,3 +1,6 @@
+import {articleTasks} from './article-tasks.mjs'
+import {articleQueue} from './article-queue.mjs'
+import {proposals} from './article-proposals.mjs'
 import {sourceReview} from './source-review.mjs'
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
@@ -14,7 +17,7 @@ const actions={save:['editArticles','draft'],edit:['editArticles','editing'],sub
 const folder=join(import.meta.dirname,'../project')
 const normal=s=>s.toLowerCase().replaceAll('ё','е')
 const bodyLimit=id=>fullRules.includes(id)?40000:30000
-const batch=id=>fullRules.includes(id)?'full':rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
+const batch=id=>Number(id)>100?'new':fullRules.includes(id)?'full':rules.includes(id)?'rules':id==='prayerbook'?'book':Number(id)>50?'fourth':id.startsWith('day-')?'days':Number(id)>24?'third':Number(id)>12?'second':'first'
 function pilot(){
  const plan=join(folder,'editorial-100.tsv')
  if(!existsSync(plan))return []
@@ -69,6 +72,7 @@ export function articles(db,check){
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
  const shelf=library(db)
  const release=releases(db,check)
+ const tasks=articleTasks(db,check),extra=proposals(folder)
  const cyclesFile=join(folder,'pilot','cycles.json')
  const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
  const sources=[...pilot(),...prayerbook(),...drafts()]
@@ -77,16 +81,20 @@ export function articles(db,check){
  function add(doc,rev,stage,actor,comment=''){
   db.prepare('INSERT INTO article_versions VALUES(?,?,?,?,?,?,?)').run(doc.id,rev,stage,actor,Date.now(),JSON.stringify(doc),comment)
  }
- function view({id,version,q='',status=''}){
+ function view(query,actor=''){
+  const {id,version,q='',status=''}=query
+  for(const key of ['q','status','topic','sort','filter','page'])check(query[key]===undefined||typeof query[key]==='string'&&query[key].length<=200)
   check(typeof q==='string'&&q.length<=200&&(!status||Object.hasOwn(stages,status)))
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
-  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.seo,a.query,a.answer,a.body].join(' ')).includes(normal(q.trim())))
+  const additional=extra.items.filter(x=>!list.some(y=>y.id===x.id))
   const overview=release.overview()
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
   const day=moscow(),{fortnight,reserve}=preparation(overview,day)
-  const planned=list.map(a=>({...a,...overview(a.id)}))
+  const planned=tasks.decorate(list.map(a=>({...a,...overview(a.id)})))
+  const queue=articleQueue(planned,query,actor,day,topicsFor)
+  check((!query.filter||Object.hasOwn(queue.filters,query.filter))&&Object.hasOwn(queue.labels,queue.sort))
   const result={guarded,needsChecks,library:shelf.dashboard([...planned,...missing],reserve,day),firstReading:readings.keys().next().value,lastReading:[...readings.keys()].at(-1),bodyLimit,topicsFor,publicPath,batch,reserve,seasonal:seasonPlan([...planned,...missing],day),
-   fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:rows.map(a=>({...a,...overview(a.id)})),missing,stages,q,status,count:list.length,current:null}
+   fortnight:fortnight.map(x=>({...x,doc:planned.find(a=>a.id==='day-'+x.day)})),rows:queue.rows,queue,additional,missing,stages,q,status,count:list.length,current:null}
   if(!id)return result
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
@@ -94,11 +102,14 @@ export function articles(db,check){
   const source=sources.find(x=>x.id===id),hint=suggestions.get(id)
   const suggestion=source&&hint?{...hint,body:source.body,answer:source.answer,
    links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
-  return {...result,issues:editorialIssues(shown.doc,day),suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
+  const task=planned.find(a=>a.id===id)
+  const acknowledgements=tasks.readers(id,shown.rev)
+  return {...result,task,acknowledgements,brief:extra.notes.get(id),issues:editorialIssues(shown.doc,day),suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can,primary=false){
   const op=b.op
   if(['publish','schedule','cancel','withdraw'].includes(op)){
+   if(op==='withdraw')check(can('withdrawArticles'),'Снять статью может только администратор.')
    check(can('publishArticles'),'Нет права выпуска')
    return release.update(b,actor)
   }
@@ -111,19 +122,38 @@ export function articles(db,check){
   }
   if(op==='import'){
    check(can('editArticles'))
-   const missing=view({}).missing.filter(a=>batch(a.id)===(b.batch||'first'))
+   const source=view({})
+   const missing=[...source.missing,...source.additional].filter(a=>b.batch==='all'?Number(a.id)>0:batch(a.id)===(b.batch||'first'))
    check(missing.length&&missing.map(x=>x.id).join(',')===b.ids,'Обновите список импорта')
    for(const doc of missing)add(doc,1,'draft',actor,'Из редакционного плана')
    return ''
   }
+  const quick=op==='approvePublish'
+  if(quick)check(can('priestArticles')||(can('editArticles')&&can('reviewArticles')&&can('publishArticles')),'Нет права согласовать и опубликовать статью.')
+  if(op==='read'||op==='plan'){
+   check(can('articles')&&typeof b.id==='string'&&typeof b.rev==='string')
+   const current=history(b.id)[0]
+   check(current&&String(current.rev)===b.rev,'Статья изменилась. Откройте свежую версию.')
+   if(op==='read')tasks.read(b.id,current.rev,actor)
+   else{
+    check(can('editArticles')||can('priestArticles'),'Нет права редактировать сроки.')
+    tasks.plan(b,actor)
+   }
+   return b.id
+  }
   const ownerOp=op==='allow'||op==='revoke'
-  check(typeof op==='string'&&typeof b.id==='string'&&(ownerOp||Object.hasOwn(actions,op)))
+  check(typeof op==='string'&&typeof b.id==='string'&&(ownerOp||quick||Object.hasOwn(actions,op)))
   if(ownerOp)check(primary===true&&guarded(b.id),'Решение о допуске принимает владелец сайта.')
-  const [right,stage]=ownerOp?['publishArticles','draft']:actions[op]
-  check(can(right),'Нет права на это действие')
+  const [right,stage]=ownerOp?['publishArticles','draft']:quick?['priestArticles','approved']:actions[op]
+  check(quick||can(right)||(op==='save'&&can('priestArticles')),'Нет права на это действие')
   const versions=history(b.id),v=versions[0]
   check(v&&String(v.rev)===b.rev,'Материал уже изменён. Вернитесь назад, скопируйте свои правки и откройте свежую версию.')
-  let doc=v.doc
+  let doc=v.doc,changed=false
+  if(op==='archive'&&release.status(doc.id).online)check(can('withdrawArticles'),'Архивировать статью на сайте может только администратор.')
+  if(quick){
+   const {online,scheduled}=release.status(doc.id)
+   check(v.stage!=='archive'&&!scheduled&&online?.rev!==v.rev&&(online?.token||'')===(b.online||''),'Статус выпуска изменился. Обновите статью.')
+  }
   if(op==='allow'||op==='submit'||op==='approve'){
    if(op!=='allow'&&guarded(doc.id))check(doc.permit,'Материал остаётся в черновиках до допуска владельца.')
    if(needsChecks(doc.id)){
@@ -134,7 +164,7 @@ export function articles(db,check){
   const field=(k,max,required=false)=>{
    const s=b[k]??''
    check(typeof s==='string'&&s.length<=max&&(!required||s.trim()),'Проверьте поле «'+k+'»')
-   return s.trim()
+   return s.replaceAll('\r\n','\n').trim()
   }
   let comment=field('comment',1200,op==='return')
   if(ownerOp){
@@ -156,14 +186,26 @@ export function articles(db,check){
    check(old&&old!==v)
    doc=needsChecks(old.doc.id)?resetChecks(old.doc):old.doc
    comment='Восстановлена версия '+old.rev
-  }else if(op==='save'){
-   doc={...doc,title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
+  }else if(op==='save'||quick){
+   const fields={title:field('title',200,true),author:field('author',160),answer:field('answer',800),body:field('body',bodyLimit(doc.id),true),seo:field('seo',200)}
    if(needsChecks(doc.id)){
     const sourceNote=field('sourceNote',400),reviewDate=field('reviewDate',10)
     const rightsNote=field('rightsNote',400),responsible=field('responsible',160)
     check(!reviewDate||validDay(reviewDate),'Проверьте дату разбора.')
-    doc={...resetChecks(doc),sourceNote,sourceBy:sourceNote&&b.verified==='yes'?actor:'',
-     rightsNote,rightsBy:rightsNote&&b.rightsOK==='yes'?actor:'',linksOK:b.linksOK==='yes',responsible,reviewDate}
+    Object.assign(fields,{sourceNote,rightsNote,responsible,reviewDate})
+   }
+   changed=Object.keys(fields).some(k=>fields[k]!==String(doc[k]??'').replaceAll('\r\n','\n').trim())
+   if(!quick||changed||needsChecks(doc.id)&&editorialIssues(doc,moscow()).length){
+    doc={...resetChecks(doc),...fields}
+    if(needsChecks(doc.id))Object.assign(doc,{
+     sourceBy:fields.sourceNote&&b.verified==='yes'?actor:'',rightsBy:fields.rightsNote&&b.rightsOK==='yes'?actor:'',linksOK:b.linksOK==='yes'
+    })
+   }
+   if(quick){
+    check(!guarded(doc.id)||doc.permit,'Сохраните правки. Для изменённого текста нужен новый допуск владельца.')
+    const issues=editorialIssues(doc,moscow())
+    check(!issues.length,'Перед публикацией проверьте — '+issues.join(', ')+'.')
+    doc={...doc,reviewer:field('reviewer',120,true),checked:Date.now()}
    }
    check(!all().some(x=>x.id!==doc.id&&normal(x.title)===normal(doc.title)),'Материал с таким заголовком уже есть')
   }else if(right==='reviewArticles'){
@@ -174,7 +216,21 @@ export function articles(db,check){
   }else if(op==='edit')check(v.stage==='draft')
   if((op==='return'||op==='archive')&&guarded(doc.id))doc=resetChecks(doc)
   if(stage!=='approved')doc={...doc,reviewer:'',checked:null}
-  add(doc,v.rev+1,stage,actor,comment)
+  const rev=v.rev+1
+  // The approval, acknowledgement and public release must succeed together.
+  if(quick)db.exec('SAVEPOINT immediate_release')
+  try{
+   add(doc,rev,stage,actor,comment)
+   if(changed||op==='restore')tasks.edited(doc.id,rev)
+   if(stage==='approved')tasks.read(doc.id,rev,actor)
+   if(quick){
+    release.update({id:doc.id,op:'publish',rev:String(rev)},actor)
+    db.exec('RELEASE immediate_release')
+   }
+  }catch(e){
+   if(quick)db.exec('ROLLBACK TO immediate_release; RELEASE immediate_release')
+   throw e
+  }
   return doc.id
  }
  return {requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}

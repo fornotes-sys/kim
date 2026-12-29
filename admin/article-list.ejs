@@ -1,0 +1,71 @@
+<% const f=queue,selected=(left,right)=>left===right?'selected':'',allDrafts=[...missing.filter(a=>Number(a.id)>0),...additional] %>
+<div class="ar-options">
+<% if(can('editArticles')&&(missing.length||additional.length)){ %>
+<details class="ar-import" <%=!count?'open':''%>>
+<summary>Добавить черновики <b><%=allDrafts.length||''%></b></summary>
+<div class="ar-sources">
+<% for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['new','Новые статьи 101–124'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){
+ const group=key==='new'?additional:missing.filter(a=>batch(a.id)===key);if(!group.length)continue %>
+<details><summary><%=label%> · <%=group.length%></summary>
+<% for(const a of group){ %><details><summary><%=a.id%> · <%=a.title%></summary><p><%=a.type%> · <%=a.path%> <% if(a.volume){ %>· Вордстат за год, все регионы — <%=a.volume%><% } %></p><% if(a.answer){ %><p><%=a.answer%></p><% } %><pre><%=a.body%></pre></details><% } %>
+<form method="post"><input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="batch" value="<%=key%>"><input type="hidden" name="ids" value="<%=group.map(x=>x.id).join(',')%>">
+<button name="op" value="import">Добавить в черновики</button></form></details>
+<% } %>
+<% if(allDrafts.length){ %>
+<form method="post" class="ar-all">
+<p>Эти статьи ещё не добавлены. Сохранённые правки останутся на месте. Посетители сайта черновиков не увидят.</p>
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="batch" value="all"><input type="hidden" name="ids" value="<%=allDrafts.map(x=>x.id).join(',')%>">
+<button name="op" value="import">Добавить все статьи · <%=allDrafts.length%></button>
+</form><% } %>
+</div></details><% } %>
+<details class="ar-extra"><summary>План и календарь</summary>
+<p><a href="/admin/articles/series">Календарь шести серий · 90 дней</a></p>
+<details class="box"><summary>Проверить первые 12 материалов на сайте</summary>
+<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>
+<% for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ %>
+<p><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> — <%=stages[a.stage]||'До импорта'%></p><% } %></details>
+<% if(Math.min(reserve.days,reserve.notes)<7){ %><p>Запас меньше недели. Проверьте календарь чтений и бесед.</p><% } %>
+<%- include('calendar-plan') %><%- include('library') %></details></div>
+<% if(!count){ %><p>Пока нет черновиков. <%=can('editArticles')?'Добавьте статьи из плана.':'Редактор сможет добавить их из плана.'%></p><% }else{ %>
+<nav class="ar-tabs" aria-label="Состояние статей">
+<% for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124']]){if(key==='extra'&&!f.counts.extra)continue; %>
+<a href="<%=f.link({filter:key,status:'',page:1})%>" <% if(f.filter===key&&!status){ %>aria-current="page"<% } %>><%=label%> <b><%=key?f.counts[key]:count%></b></a>
+<% } %></nav>
+<details class="ar-filters" open><summary>Поиск, тематика и сортировка</summary>
+<form class="ar-search" method="get" action="/admin/articles">
+<% if(status){ %><input type="hidden" name="status" value="<%=status%>"><% } %>
+<label>Поиск<input type="search" name="q" maxlength="200" value="<%=q%>" placeholder="Название, текст или сотрудник"></label>
+<label>Тематика<select name="topic"><option value="">Все темы</option><% for(const [k,v] of f.themes){ %><option value="<%=k%>" <%=selected(k,f.topic)%>><%=v%></option><% } %></select></label>
+<label>Показать<select name="filter"><option value="">Все статьи</option><% for(const [k,v] of Object.entries(f.filters)){if(k==='extra'&&!f.counts.extra)continue; %><option value="<%=k%>" <%=selected(k,f.filter)%>><%=v%></option><% } %></select></label>
+<label>Сортировка<select name="sort"><% for(const [k,v] of Object.entries(f.labels)){ %><option value="<%=k%>" <%=selected(k,f.sort)%>><%=v%></option><% } %></select></label>
+<button>Найти</button>
+</form></details>
+<div class="ar-summary"><span>Найдено <strong><%=f.total%></strong> из <%=count%> · Время московское</span>
+<% if(q||status||f.filter||f.topic||f.sort!=='draft'){ %><a href="/admin/articles">Сбросить фильтры</a><% } %>
+<% if(f.counts.late){ %><a href="/admin/articles?filter=late" class="ar-late">Срок прошёл · <%=f.counts.late%></a><% } %>
+</div>
+<details class="ar-status"><summary>Этап работы<%=status?' · '+stages[status]:''%></summary>
+<% for(const [k,v] of Object.entries(stages)){ %><a href="<%=f.link({status:k,filter:'',page:1})%>"><%=v%></a> <% } %></details>
+<% if(!f.total){ %><p>Совпадений нет. <a href="/admin/articles">Показать все материалы</a></p><% }else{ %>
+<div class="ar-list">
+<div class="ar-head"><span>Статья и тема</span><span>Согласование</span><span>Публикация</span><span>Дополнение</span><span>Прочитали</span></div>
+<% let previous=''; for(const a of f.items){
+ if(f.sort==='topic'&&!f.topic&&previous!==a.categories[0].title){previous=a.categories[0].title; %><h2 class="ar-group"><%=previous%></h2><% } %>
+<a class="story ar-row" href="<%=f.link({id:a.id})%>">
+<div class="ar-title"><small><%=a.categories.map(t=>t.title).join(' · ')%></small><strong><%=a.title%></strong>
+<small>№ <%=a.id%> · В черновиках с <%=stamp(a.draftAt)%></small></div>
+<div><b class="ar-state <%=a.approved?'ar-ok':''%>"><%=a.approved?'Согласована':a.stage==='archive'?'Архив':'Не согласована'%></b>
+<small><%=a.approved?a.reviewer:stages[a.stage]%> · v<%=a.rev%></small>
+<% if(a.approved){ %><small><%=stamp(a.checked)%></small><% } %></div>
+<div><em>Публикация</em>
+<% if(a.online){ %><strong class="ar-live">На сайте · v<%=a.online.rev%></strong><small><%=stamp(a.online.due)%></small><% if(a.online.firstPublished&&a.online.firstPublished!==a.online.due){ %><small>Впервые · <%=stamp(a.online.firstPublished)%></small><% } %><% } %>
+<% if(a.planned){ %><strong><%=a.scheduled?'Запланирована':'В плане'%></strong><small class="<%=a.publishLate?'ar-late':''%>"><%=stamp(a.planned)%></small>
+<% }else if(!a.online){ %>Нет даты<% } %></div>
+<div><em>Дополнение</em>
+<% if(a.update){ %><strong class="<%=a.updateLate?'ar-late':''%>"><%=a.updateBy?'До ':'Проверить '%><%=dayLabel(a.update)%></strong><% }else{ %>Нет срока<% } %>
+<% if(a.editedAt){ %><small>Правки · <%=stamp(a.editedAt)%></small><% } %></div>
+<div><em>Прочитали</em>
+<% if(a.readers.length){ for(const r of a.readers){ %><strong><%=r.actor%></strong><small><%=stamp(r.stamp)%></small><% } }else{ %><small>Нет отметок</small><% } %></div>
+</a><% } %></div>
+<% if(f.pages>1){ %><nav class="ar-pages" aria-label="Страницы списка"><% for(let i=1;i<=f.pages;i++){ %><a href="<%=f.link({page:i})%>" <% if(i===f.page){ %>aria-current="page"<% } %>><%=i%></a><% } %></nav><% } %>
+<% } } %>

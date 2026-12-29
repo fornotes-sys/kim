@@ -36,6 +36,11 @@ function seed(){
   ['prayerbook','Домашнее чтение · демо','Выберите время, когда сможете спокойно прочесть молитву.']
  ])docs.push({...example,id,title,body,seo:title,answer:'Учебный пример для проверки выпуска.',author:'Редактор',type:id==='66'?'Заметка':'Молитвослов',path:'Демо',stage:'draft',rev:1})
  const data=structuredClone(sample)
+ const signed={...example,id:'04',title:'Как выбрать время для беседы',answer:'Заранее спросите, когда священник сможет поговорить с вами.',body:'Если удобнее начать письменно, оставьте вопрос в форме прихода.',author:'Редактор',stage:'approved',type:'Заметка',path:'Демо',rev:2,seo:'Личная беседа со священником',checked:now-86400000,reviewer:'Отец Кирилл · демо',readers:[{actor:'Отец Кирилл · демо',stamp:now-86400000}]}
+ docs.push(signed)
+ data.releases={'04':{online:{id:'04',rev:2,due:now-86400000,token:'demo-release',seo:signed.seo}}}
+ Object.assign(docs[2],{publishBy:now+86400000,updateBy:date(8),readers:[{actor:'Редактор',stamp:now-600000}]})
+ for(const [i,d] of docs.entries())d.draftAt=now-(i+2)*86400000
  for(const route of Object.values(data.delivery))Object.assign(route,{place:'Храм прихода · демо',term:'До начала ближайшей службы'})
  data.reports.build={period:'Подготовка площадки',needs:'Временное ограждение и освещение',target:500000,raised:320000,spent:85000,date:date(-1),report:'Оплатили доставку и установку ограждения.'}
  data.reports.parish={period:today.slice(0,7),needs:'Отопление и электричество',target:90000,raised:67000,spent:42000,date:date(-2),report:'Оплатили отопление за прошлый месяц.'}
@@ -46,7 +51,7 @@ function seed(){
  data.plan=structuredClone(docs)
  data.report.monthly.scopes.forEach(({v},i)=>Object.assign(v,{visitors:400-40*i,returning:100-10*i,target:60,indexed:0,noteStart:50,noteDone:40,routes:32,contacts:12,opens:350,audio:89,downloads:41,subscriptions:8}))
  data.months={[today.slice(0,7)]:Object.fromEntries(data.report.monthly.scopes.map(r=>[r.scope,r.v]))}
- for(const doc of docs)doc.created=now
+ for(const doc of docs)doc.created=doc.checked||doc.draftAt
  return {...data,mail,notes,docs,users:[{email:'editor@example.test',role:'staff',permissions:['articles','editArticles','events','log']},{email:'priest@example.test',role:'staff',permissions:['notes','worship','questions','replyQuestions']}],
  routes:{question:['priest@example.test'],note:['priest@example.test']},contacts:['news','family','opening','news'].map((topic,i)=>({topic,email:'reader'+i+'@example.test',id:String(i),source:'index',requested:now-86400000,confirmed:now-80000000})),
  activity:['access','note','backup'].map((kind,i)=>({kind,actor:'Администратор',stamp:now-i*3600000,status:'Демо'})),backups:[backup(now-900000),backup(now-4500000)],
@@ -137,7 +142,7 @@ function demoEvidence(doc){
   finding:'Учебный пример сверки. Утверждение текста остаётся за редакцией прихода.',
   basis:'Пример источника',references:[{label:reference}],question}
 }
-const guarded=id=>+id>50||id==='prayerbook'
+const guarded=id=>(+id>50&&+id<=100)||id==='prayerbook'
 const needsChecks=id=>!id.startsWith('day-')
 function demoChecklist(d,day=today){
  const issues=[]
@@ -158,6 +163,11 @@ function editor(){
  const {id,q='',status='',version}=params
  const docs=db.docs.map(d=>({...d,...db.releases?.[d.id]}))
  const latest=db.docs.find(a=>a.id===id)
+ const topicsFor=id=>{
+  const key=({'01':'start','02':'notes','03':'home','04':'talk','66':'sacraments'})[id]
+  return key?[{key,title:demoTopics[key]}]:[]
+ }
+ const queue=articleQueue(docs.map(d=>({...d,draftAt:d.draftAt||d.created})),params,'Отец Кирилл · демо',today,topicsFor)
  const versions=latest?[articleVersion(latest),...db.history?.[id]||[]]:[]
  const current=versions[0],shown=versions.find(v=>String(v.rev)===version)||current,doc=shown?.doc
  const rows=docs.filter(d=>(!status||status===d.stage)&&normalizeTitle([d.title,d.query,d.answer,d.body,d.seo].join(' ')).includes(normalizeTitle(q)))
@@ -182,7 +192,7 @@ function editor(){
  const reserve={days,notes:notes<0?14:notes,first:date(days),next:date(notes<0?14:notes)}
  const pilot=items.filter(d=>Number(d.id)>0),books=items.filter(d=>d.id==='prayerbook')
  const library={demand:[],pilot,books,batches:[{start:1,end:10,ready:pilot.filter(i=>!i.issues.length).length,items:pilot}]}
- return {rows,doc,guarded,needsChecks,issues:doc?demoChecklist(doc):[],evidence:demoEvidence(doc),stages:sample.stages,count:docs.length,current,shown,versions,q,status,library,missing:[],reserve,fortnight,firstReading,lastReading,seasonal:[],bodyLimit:()=>30000,batch:()=>'first',topicsFor:()=>[],suggestion:null,online:null,scheduled:null,...(latest?db.releases?.[id]:{}),publicPath:r=>'?id='+r.id+'&version='+r.rev,books:[],chapters:[],cycles:[],next:null,html:node.outerHTML}
+ return {rows,queue,additional:[],brief:null,acknowledgements:doc?.readers||[],task:latest,doc,guarded,needsChecks,issues:doc?demoChecklist(doc):[],evidence:demoEvidence(doc),stages:sample.stages,count:docs.length,current,shown,versions,q,status,library,missing:[],reserve,fortnight,firstReading,lastReading,seasonal:[],bodyLimit:()=>30000,batch:()=>'first',topicsFor,suggestion:null,online:null,scheduled:null,...(latest?db.releases?.[id]:{}),publicPath:r=>'?id='+r.id+'&version='+r.rev,books:[],chapters:[],cycles:[],next:null,html:node.outerHTML}
 }
 function changeArticle(v,op){
  const created=Date.now()
@@ -205,6 +215,16 @@ function changeArticle(v,op){
   delete releases[key];return doc.id
  }
  if(String(doc.rev)!==v.rev)return message('Материал изменился. Откройте свежую версию.')
+ if(op==='read'){
+  doc.readers??=[]
+  if(!doc.readers.some(r=>r.actor==='Отец Кирилл · демо'))doc.readers.push({actor:'Отец Кирилл · демо',stamp:created})
+  return doc.id
+ }
+ if(op==='plan'){
+  if(v.planRev!==String(doc.planRev||0))return message('Обновите сроки.')
+  Object.assign(doc,{planRev:(doc.planRev||0)+1,plannedAt:created,publishBy:v.publishBy?moscowTime(v.publishBy):null,updateBy:v.updateBy})
+  return doc.id
+ }
  if(['allow','submit','approve','publish','schedule'].includes(op)){
   if(op!=='allow'&&guarded(doc.id)&&!doc.permit)return message('Сначала подтвердите допуск для этого текста.')
   const issues=demoChecklist(doc,op==='schedule'?v.when.slice(0,10):today)
@@ -218,7 +238,7 @@ function changeArticle(v,op){
   releases[scheduled?'scheduled':'online']={id:doc.id,rev:doc.rev,due,seo:doc.seo,token:String(created)}
   return doc.id
  }
- const stage=({allow:'draft',revoke:'draft',archive:'archive',edit:'editing',approve:'approved',submit:'review',return:'editing',save:'draft',restore:'draft'})[op]
+ const stage=({approvePublish:'approved',allow:'draft',revoke:'draft',archive:'archive',edit:'editing',approve:'approved',submit:'review',return:'editing',save:'draft',restore:'draft'})[op]
  if(!stage)return message('Выберите действие в карточке.')
  const next={...doc}
  let comment=v.comment?.trim()||''
@@ -237,14 +257,26 @@ function changeArticle(v,op){
   const old=db.history?.[doc.id]?.find(e=>String(e.rev)===v.version)
   if(!old)return message('Версия не найдена.')
   Object.assign(next,old.doc);comment='Восстановлена версия '+old.rev
- }else if(op==='save'){
+ }else if(op==='save'||op==='approvePublish'){
   for(const key of ['title','answer','author','body','seo','sourceNote','rightsNote','responsible','reviewDate'])next[key]=v[key]?.trim()||''
   if(!next.title||!next.body)return message('Заполните заголовок и текст.')
   if(db.docs.some(d=>d!==doc&&normalizeTitle(d.title)===normalizeTitle(next.title)))return message('Материал с таким заголовком уже есть.')
+  const changed=['title','answer','author','body','seo','sourceNote','rightsNote','responsible','reviewDate'].some(k=>next[k]!==String(doc[k]||'').trim())
+  if(changed)next.editedAt=created
+  if(op==='save'||changed||demoChecklist(doc).length){
   next.sourceBy=next.sourceNote&&v.verified==='yes'?'Редактор':''
   next.rightsBy=next.rightsNote&&v.rightsOK==='yes'?'Редактор':''
   next.linksOK=v.linksOK==='yes'
   next.permit=null
+  }
+  if(op==='approvePublish'){
+   if(!v.reviewer?.trim()||releases.scheduled||doc.stage==='archive'||releases.online?.rev===doc.rev||(releases.online?.token||'')!==v.online)return message('Проверьте подпись и статус выпуска.')
+   if(guarded(doc.id)&&!next.permit)return message('Сохраните правки и получите допуск для новой версии.')
+   const issues=demoChecklist(next)
+   if(issues.length)return message('Перед публикацией проверьте — '+issues.join(', ')+'.')
+   if(Object.values(db.releases).some(r=>Object.values(r).some(x=>x.id!==doc.id&&normalizeTitle(x.seo)===normalizeTitle(next.seo))))return message('Поисковый заголовок уже занят.')
+   releases.online={id:doc.id,rev:doc.rev+1,due:created,token:String(created),seo:next.seo}
+  }
  }else if(op==='return'&&!comment)return message('Напишите замечания для редактора.')
  if(['revoke','restore'].includes(op)||guarded(doc.id)&&['archive','return'].includes(op))Object.assign(next,{permit:null,sourceBy:'',rightsBy:'',linksOK:false})
  if(op==='approve'&&doc.stage!=='review')return message('Сначала передайте текст на проверку.')
@@ -252,7 +284,8 @@ function changeArticle(v,op){
  db.history??={}
  const previous=db.history[doc.id]??=[]
  previous.unshift(articleVersion(doc))
- Object.assign(doc,next,{created,comment,stage,rev:doc.rev+1,checked:op==='approve'?created:null,reviewer:op==='approve'?v.reviewer.trim():''})
+ const signed=stage==='approved'
+ Object.assign(doc,next,{created,comment,stage,rev:doc.rev+1,checked:signed?created:null,reviewer:signed?v.reviewer.trim():'',readers:signed?[{actor:'Отец Кирилл · демо',stamp:created}]:[]})
  return doc.id
 }
 function seriesStatus(card){
@@ -354,6 +387,7 @@ function draw(preview=null){
  document.querySelector('#theme').href=({series:'series',today:'home'})[view] ? view.replace('today','home')+'.css?v=66':'panel.css?v=66'
  document.body.className=parsed.body.className
  document.body.replaceChildren(...parsed.body.childNodes)
+ if(section==='articles')initArticleDesk()
  if(section==='visibility')document.querySelector('#web > summary')?.insertAdjacentHTML('afterend','<p><b>Демо.</b> Подключение и загрузка работают на вымышленных данных в этой вкладке. Запросы в поисковые системы не отправляются.</p>')
  for(const a of document.links){
   let h=a.getAttribute('href')
@@ -876,8 +910,9 @@ document.addEventListener('submit',async e=>{
  }else if(section==='articles'){
   const id=changeArticle(v,op)
   if(!id)return
+  if(op==='approvePublish')result='Статья согласована в демо. На рабочем сайте ничего не изменилось.'
   kind='content'
-  path+='?id='+id
+  path+='?'+new URLSearchParams({...params,id,version:''})
  }else return message('Это действие недоступно в демонстрационной панели.')
  const activity=[{kind,stamp:Date.now(),actor:'Администратор',status:'Только демо'},...db.activity.slice(0,199)]
  const next={...db,rows:pendingRows||db.rows,activity}

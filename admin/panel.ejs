@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=section==='notes'?'Записки и поминовения':names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"><link rel="stylesheet" href="/admin/studio.css?v=photos1"><% if(['merch','events','build'].includes(section)){ %><link rel="stylesheet" href="/admin/photos.css?v=1"><script defer src="/admin/photos.js?v=1"></script><% } %><% if(section==='notes'&&service){ %><script defer src="/admin/worship.js?v=unified"></script><% } %></head>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=section==='notes'?'Записки и поминовения':names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"><link rel="stylesheet" href="/admin/studio.css?v=148"><% if(['merch','events','build'].includes(section)){ %><link rel="stylesheet" href="/admin/photos.css?v=1"><script defer src="/admin/photos.js?v=1"></script><% } %><% if(section==='notes'&&service){ %><script defer src="/admin/worship.js?v=unified"></script><% } %><% if(section==='articles'){ %><script defer src="/admin/article-form.js?v=148"></script><% } %></head>
 <body class="studio<%=section==='notes'&&service?' worship':''%>"><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
 <%- include('rail') %>
 <% const gallery=s==='events', isAlbum=gallery&&typeof album!=='undefined'&&album, editing=content&&form %>
@@ -16,7 +16,7 @@
 
 <% if(s==='mailbox'){ %><%- include('mailbox') %>
 <% }else if(['users','routes','contacts','log'].includes(s)){ %><%- include('team') %>
-<% }else if(s==='articles'){ %><p><a class="btn" href="/admin/articles/series">Календарь шести серий · 90 дней</a></p><%- include('articles',editor) %>
+<% }else if(s==='articles'){ %><%- include('articles',editor) %>
 <% }else if(content&&form){ %>
 <%- include('photo-editor',{s,r,url,photo,isAlbum}) %>
 <% }else if(gallery){ %>

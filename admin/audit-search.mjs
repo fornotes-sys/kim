@@ -12,6 +12,9 @@ import {portal} from './portal.mjs'
 import {publicPath} from './topics.mjs'
 import {readings} from './readings.mjs'
 import {suggestions} from './search.mjs'
+import {proposals} from './article-proposals.mjs'
+import {join} from 'node:path'
+const briefs=proposals(join(import.meta.dirname,'../project')).notes
 
 const origin='https://parish.invalid'
 const app=express(),policy=indexing({origin,get:()=>({})})
@@ -130,8 +133,8 @@ async function crawl(){
    check(item&&item.mainEntityOfPage===url&&item.headline===root.children('h1,h2').text()&&
     item.description===a.answer&&ans.children('p').text()===a.answer&&ans.find('a').first().attr('href')===path+'#short-answer-'+a.id,path+' ответ '+a.id)
    check(JSON.stringify([...refs])===JSON.stringify(item?.citation||[]),path+' источники '+a.id)
-   const note=suggestions.get(a.id).note
-   check(!note||!html.includes(note),path+' внутренняя заметка '+a.id)
+   const notes=briefs.has(a.id)?Object.values(briefs.get(a.id)):[suggestions.get(a.id).note]
+   check(notes.every(note=>!note||!html.includes(note)),path+' внутренняя заметка '+a.id)
    if(refs.size)cited++
    for(const ref of refs)sources.add(ref)
    citations+=refs.size
@@ -170,8 +173,17 @@ try{
  assert.equal(policy.open(),false)
  assert.equal(await get('/robots.txt'),'User-agent: *\nDisallow: /\n')
  summary.full=await crawl()
+ const extra=editor.view({}).additional
+ assert.equal(extra.length,24)
+ live=[...rows,...extra.map(a=>({...a,author:'Тестовый автор',reviewer:'Тестовый редактор',checked:Date.UTC(2026,0,1),due:Date.UTC(2026,0,2)}))]
+ for(const key of ['id','title','seo','query'])assert.equal(new Set(live.map(a=>a[key])).size,live.length,'Повтор поля '+key)
+ for(const a of extra){
+  assert.ok(a.body.trim()&&!a.body.startsWith(a.answer)&&a.next!==a.id&&extra.some(x=>x.id===a.next))
+  assert.ok(!a.author&&!a.reviewer&&!a.permit)
+ }
+ summary.extended=await crawl()
  let searches=0
- for(const a of rows){
+ for(const a of live){
   const $=load(await get('/materials/?q='+encodeURIComponent(a.query)))
   check($('.km-entry [data-save]').first().attr('data-save')===a.id&&
    $('link[rel=canonical]').attr('href')===origin+'/materials/',a.id+' точный запрос')
