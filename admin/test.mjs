@@ -419,6 +419,13 @@ test('Панель, публикация и проверка копии',async t
  assert.equal((await post('articles',draft)).status,400)
  const preview=await read('/admin/articles?id=01')
  assert.match(preview,/&lt;script&gt;/)
+ const evidence=load(preview)('[data-source-review]')
+ assert.ok(evidence.is('[open]'))
+ assert.match(evidence.find('[role=alert]').text(),/отличается от сверенной/)
+ assert.ok(evidence.find('a[rel~="noreferrer"][href^="https://"]').length)
+ const original=load(await read('/admin/articles?id=01&version=1'))('[data-source-review]')
+ assert.equal(original.length,1)
+ assert.equal(original.find('[role=alert]').length,0)
  assert.equal((await post('articles',{id:'01',rev:2,op:'submit'})).status,303)
  assert.equal((await post('articles',{id:'01',rev:3,op:'approve'})).status,403)
  assert.equal((await post('articles',{id:'01',rev:3,op:'publish'})).status,403)
@@ -1349,6 +1356,35 @@ test('Навигация по живым публикациям, темам и �
 })
 
 import {suggestions} from './search.mjs'
+import {sourceReview} from './source-review.mjs'
+
+test('Сверка 100 исходников относится только к сохранённому тексту и не ставит подпись',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const editor=articles(db,assert.ok)
+ const rows=editor.view({}).missing.filter(a=>+a.id>0)
+ const records=fs.readFileSync('../project/source-review.tsv','utf8').trimEnd().split(/\r?\n/).slice(1)
+ assert.equal(records.length,100)
+ assert.deepEqual(records.map(s=>s.split('\t')[0]),rows.map(a=>a.id).sort((a,b)=>a-b))
+ for(const a of rows){
+  const review=sourceReview(a)
+  assert.ok(review?.matches&&review.finding&&review.basis&&review.question&&review.references.length,a.id)
+  assert.match(review.date,/^\d{2}\.\d{2}\.\d{4}$/)
+  assert.equal(!!(a.sourceBy||a.linksOK||a.author||a.reviewer||a.checked||a.evidence),false)
+  for(const ref of review.references){
+   if(ref.href)assert.equal(new URL(ref.href).protocol,'https:')
+   else{
+    assert.match(ref.label,/^(?:admin|docs|project)\/[\w./-]+$/)
+    assert.ok(!ref.label.includes('..')&&fs.statSync('../'+ref.label).isFile(),ref.label)
+   }
+  }
+  for(const key of ['body','answer','title','seo'])assert.equal(sourceReview({...a,[key]:a[key]+'!'}).matches,false,key)
+  assert.ok(sourceReview({...a,body:a.body.replaceAll('\n','\r\n')}).matches)
+ }
+ assert.equal(sourceReview({id:'day-2027-01-01'}),null)
+ assert.deepEqual(editor.live(),[])
+})
+
 import {maps} from './seo.mjs'
 import {renderPage as renderPortalPage} from './site.mjs'
 test('100 материалов · запросы, короткие ответы, общие страницы и источники',async t=>{
@@ -1430,8 +1466,14 @@ test('100 материалов · запросы, короткие ответы,
    assert.equal(node.headline,a.title)
    assert.equal(node.mainEntityOfPage,origin+path)
    const citations=el.find('[data-narration] a[href^="https://"]').map((_,x)=>$(x).attr('href')).get()
-   assert.deepEqual(node.citation||[],[...new Set(citations)])
+   const register=new Set(sourceReview(a).references.map(r=>r.href).filter(Boolean))
+   const directions=citations.filter(h=>h.startsWith('https://yandex.ru/maps/?text='))
+   assert.equal(directions.length,a.id==='12'?1:0)
+   assert.deepEqual(node.citation||[],[...new Set(citations.filter(h=>!directions.includes(h)))])
+   for(const link of node.citation||[])assert.ok(register.has(new URL(link).href),a.id+' '+link)
    assert.ok(!$.html().includes(suggestions.get(a.id).note))
+   assert.equal($('[data-source-review]').length,0)
+   assert.ok(!$.text().includes(sourceReview(a).question))
    const next=el.find('.km-next a').toArray().map(x=>x.attribs.href)
    assert.ok(next.length>=2&&next.every(u=>links.has(u)&&u.split('#')[0]!==path),a.id)
    assert.equal(new Set(next.map(u=>u.split('#')[0])).size,next.length)
@@ -1466,9 +1508,14 @@ test('Поисковые рекомендации не заменяют рабо
   assert.throws(()=>editor.change({op:'import',batch,ids},'Редактор',()=>true))
  }
  assert.equal(editor.view({}).count,100)
+ const sameHost=editor.view({id:'40'}).evidence.references.filter(r=>r.href?.includes('pravenc.ru'))
+ assert.equal(sameHost.length,2)
+ assert.notEqual(sameHost[0].label,sameHost[1].label)
  const previous=editor.view({id:'100'}).doc
  editor.change({...previous,op:'save',rev:'1',answer:'Своя версия',seo:'Свой заголовок',body:'Текст редактора'},'Редактор',()=>true)
  const edited=articles(db,assert.ok).view({id:'100'})
+ assert.equal(edited.evidence.matches,false)
+ assert.equal(editor.view({id:'100',version:'1'}).evidence.matches,true)
  assert.equal(edited.doc.answer,'Своя версия')
  assert.equal(edited.doc.body,'Текст редактора')
  assert.equal(edited.suggestion.body,previous.body)

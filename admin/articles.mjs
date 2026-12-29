@@ -1,3 +1,4 @@
+import {sourceReview} from './source-review.mjs'
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
@@ -86,7 +87,7 @@ export function articles(db,check){
   const source=sources.find(x=>x.id===id),hint=suggestions.get(id)
   const suggestion=source&&hint?{...hint,body:source.body,answer:source.answer,
    links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
-  return {...result,suggestion,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
