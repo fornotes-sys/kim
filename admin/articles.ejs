@@ -32,6 +32,21 @@
 <% } %></details>
 <% } %>
 <% if(latest&&can('editArticles')){ %>
+<% if(suggestion){ %>
+<details class="box"><summary>Поиск и краткий ответ · рекомендации редактору</summary>
+<p>Запрос «<%=doc.query%>». Вордстат за декабрь 2025 — ноябрь 2026, все регионы · <%=doc.volume%>.</p>
+<p><strong><%=suggestion.seo%></strong></p><p><%=suggestion.answer%></p>
+<p><%=suggestion.note%></p>
+<p>Сверьте факты, цитаты и ссылки перед выпуском. На общей странице заголовок для поиска задаёт первый опубликованный материал по номеру. На страницах прихода сохраняется название раздела.</p>
+<% if(!doc.body.includes('https://')){ %><p>В тексте нет внешней ссылки. Для местных сведений уточните данные в приходе. Для справки укажите источник.</p><% } %>
+<details><summary>Связанные темы</summary><ul><% for(const item of suggestion.links){ %>
+<li><a href="/admin/articles/pilot/<%=item.id%>"><%=item.id%> · <%=item.title%></a></li><% } %></ul></details>
+<% if(suggestion.body!==doc.body){ %>
+<details><summary>Сравнить с текстом из редакционного плана</summary>
+<p>Ваша версия сохранена. Нужные фрагменты можно перенести в форму редактирования.</p>
+<div class="comparison"><div><b>В редакции</b><pre><%=doc.body%></pre></div><div><b>В плане</b><pre><%=suggestion.body%></pre></div></div></details>
+<% } %>
+</details><% } %>
 <details class="box"><summary>Редактировать текст и данные для поиска</summary>
 <form method="post">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">

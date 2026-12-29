@@ -687,7 +687,7 @@ test('Выпуск по Москве, отмена, сохранение про�
 })
 
 import express from 'express'
-import {portal} from './portal.mjs'
+import {portal,search} from './portal.mjs'
 test('Карта открытых адресов, поиск без аналитики и ссылки на блоки',async t=>{
  const app=express(),origin='https://parish.example.test'
  const rows=['prayer.html','prayer.html','/treby/'].map((path,i)=>({
@@ -1346,4 +1346,136 @@ test('Навигация по живым публикациям, темам и �
  const story=await read('/prosveshchenie/azbuki/')
  assert.equal(story('.km-action').attr('href'),'/materials/topic/letters/')
  assert.equal(story('.km-next a').length,0)
+})
+
+import {suggestions} from './search.mjs'
+import {maps} from './seo.mjs'
+import {renderPage as renderPortalPage} from './site.mjs'
+test('100 материалов · запросы, короткие ответы, общие страницы и источники',async t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const editor=articles(db,assert.ok)
+ // This synthetic fixture exercises rendering without releasing any draft.
+ const rows=editor.view({}).missing.filter(a=>Number(a.id)>0).map(a=>({...a,author:'Автор',reviewer:'Редактор',due:1,checked:1}))
+ const base=a=>publicPath(a).split('#')[0]
+ const urls=new Set(rows.map(base))
+ assert.equal(rows.length,100)
+ assert.equal(urls.size,65)
+ assert.equal(suggestions.size,100)
+ const table=path=>fs.readFileSync(new URL('../project/'+path,import.meta.url),'utf8').trimEnd().split(/\r?\n/).slice(1).map(l=>l.split('\t'))
+ const ws=new Map(table('wordstat/annual.tsv').map(row=>[row[0],row]))
+ const plan=table('editorial-100.tsv')
+ for(const a of rows)assert.equal(search(rows,a.query.toUpperCase()+'?')[0]?.id,a.id,a.query)
+ const revised={...rows[0],title:'Тема',answer:'Ответ',body:'Текст',seo:'Свой заголовок',query:'Редакционная фраза'}
+ assert.deepEqual(search([revised],rows[0].query),[])
+ assert.deepEqual(search([revised],'редакционная фраза'),[revised])
+ for(const field of ['seo','answer','query','ws'])assert.equal(new Set(rows.map(a=>a[field])).size,100,field)
+ for(const a of rows){
+  const hint=suggestions.get(a.id),source=ws.get(a.ws)
+  assert.deepEqual(plan[+a.id-1].slice(8,12),[source[1],...source.slice(4,7)],a.id)
+  assert.equal(a.answer,hint.answer,a.id)
+  assert.equal(a.seo,hint.seo,a.id)
+  assert.ok(a.answer.length>40&&a.answer.length<=800&&a.seo.length<=200&&hint.note,a.id)
+  assert.ok(!a.body.startsWith(a.answer),a.id)
+  const paths=hint.links.map(id=>base(rows.find(b=>b.id===id)))
+  assert.ok(paths.length>=2&&paths.length<=3&&!paths.includes(base(a))&&new Set(paths).size===paths.length,a.id)
+ }
+ const app=express(),origin='https://parish.invalid'
+ const pageHTML=page=>renderPortalPage(page,[],{},{},false,false,[{id:15,title:'Вопрос',answer:'Ответ'}])
+ const decorate=portal({app,origin,indexable:false,editorial:{live:()=>rows,render:editor.render},pageHTML})
+ app.get(/^\/([a-z]+)\.html$/,(req,res)=>res.send(decorate(req.params[0],pageHTML(req.params[0]),req,res)))
+ const server=app.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const read=async path=>{
+  const r=await fetch('http://127.0.0.1:'+server.address().port+path)
+  assert.equal(r.status,200,path)
+  assert.equal(r.headers.get('x-robots-tag'),'noindex',path)
+  return load(await r.text())
+ }
+ const titles=new Set(),descriptions=new Set(),anchors=new Map(),destinations=[]
+ const links=new Set(rows.map(publicPath))
+ const xml=maps(origin,rows,[...urls].filter(u=>u.endsWith('.html')).map(u=>u.slice(1)))
+ const locations=['pages','articles'].flatMap(part=>{
+  const $=load(xml.get('/sitemap-'+part+'.xml'),{xml:true})
+  return $('loc').map((_,el)=>$(el).text().slice(origin.length)).get()
+ })
+ assert.deepEqual(locations.sort(),[...urls].sort())
+ for(const path of urls){
+  const $=await read(path)
+  assert.equal($('link[rel=canonical]').length,1,path)
+  assert.equal($('h1').length,1,path)
+  assert.equal($('link[rel=canonical]').attr('href'),origin+path,path)
+  anchors.set(path,new Set($('[id]').map((_,el)=>$(el).attr('id')).get()))
+  for(const el of $('[data-narration] a,.km-index a,.km-answer a').toArray()){
+   const ref=new URL($(el).attr('href'),origin+path)
+   if(ref.origin===origin)destinations.push(ref)
+  }
+  assert.equal($('meta[name=description]').length,1,path)
+  assert.ok($('meta[name=description]').attr('content')?.trim(),path)
+  assert.equal($('meta[property="og:url"]').attr('content'),origin+path)
+  titles.add($('title').text())
+  descriptions.add($('meta[name=description]').attr('content'))
+  const graph=JSON.parse($('script[type="application/ld+json"]').last().text())['@graph']
+  const items=rows.filter(a=>base(a)===path).sort((a,b)=>a.id-b.id)
+  assert.equal(graph.filter(x=>x['@type']==='Article').length,items.length,path)
+  if(items.length>1)assert.deepEqual($('.km-index a').map((_,el)=>$(el).attr('href')).get(),items.map(a=>'#material-'+a.id))
+  for(const a of items){
+   const el=$('#material-'+a.id),node=graph.find(x=>x.url===origin+publicPath(a))
+   assert.equal(el.length,1,a.id)
+   assert.equal($('[id="short-answer-'+a.id+'"]').length,1,a.id)
+   assert.equal(el.find('#short-answer-'+a.id+' p').text(),a.answer,a.id)
+   assert.equal(el.find('#short-answer-'+a.id+' a').first().attr('href'),path+'#short-answer-'+a.id)
+   assert.equal(node.description,a.answer)
+   assert.equal(node.headline,a.title)
+   assert.equal(node.mainEntityOfPage,origin+path)
+   const citations=el.find('[data-narration] a[href^="https://"]').map((_,x)=>$(x).attr('href')).get()
+   assert.deepEqual(node.citation||[],[...new Set(citations)])
+   assert.ok(!$.html().includes(suggestions.get(a.id).note))
+   const next=el.find('.km-next a').toArray().map(x=>x.attribs.href)
+   assert.ok(next.length>=2&&next.every(u=>links.has(u)&&u.split('#')[0]!==path),a.id)
+   assert.equal(new Set(next.map(u=>u.split('#')[0])).size,next.length)
+  }
+ }
+ for(const url of destinations){
+  assert.ok(anchors.has(url.pathname),url.href)
+  if(url.hash)assert.ok(anchors.get(url.pathname).has(url.hash.slice(1)),url.href)
+ }
+ assert.equal(titles.size,65)
+ assert.equal(descriptions.size,65)
+ const path='/treby/'
+ const before=(await read(path))('title').text()
+ rows.reverse()
+ assert.equal((await read(path))('title').text(),before)
+ const only=rows.find(a=>a.id==='100')
+ rows.splice(0,rows.length,only)
+ const single=await read(path)
+ assert.equal(single('h1').text(),only.title)
+ assert.equal(single('.km-next a,.km-index a').length,0)
+ assert.equal(single('meta[name=description]').attr('content'),only.answer)
+})
+
+test('Поисковые рекомендации не заменяют работу редактора и не открывают выпуск',t=>{
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ const editor=articles(db,assert.ok)
+ for(const batch of ['first','second','third','fourth']){
+  const v=editor.view({})
+  const ids=v.missing.filter(a=>v.batch(a.id)===batch).map(a=>a.id).join(',')
+  editor.change({op:'import',batch,ids},'Редактор',()=>true)
+  assert.throws(()=>editor.change({op:'import',batch,ids},'Редактор',()=>true))
+ }
+ assert.equal(editor.view({}).count,100)
+ const previous=editor.view({id:'100'}).doc
+ editor.change({...previous,op:'save',rev:'1',answer:'Своя версия',seo:'Свой заголовок',body:'Текст редактора'},'Редактор',()=>true)
+ const edited=articles(db,assert.ok).view({id:'100'})
+ assert.equal(edited.doc.answer,'Своя версия')
+ assert.equal(edited.doc.body,'Текст редактора')
+ assert.equal(edited.suggestion.body,previous.body)
+ assert.deepEqual(edited.suggestion.links.map(a=>a.id),suggestions.get('100').links)
+ assert.equal(edited.suggestion.answer,previous.answer)
+ assert.equal(edited.versions.length,2)
+ assert.equal(editor.view({id:'100'}).doc.seo,'Свой заголовок')
+ assert.equal(edited.current.stage,'draft')
+ assert.deepEqual(editor.live(),[])
 })

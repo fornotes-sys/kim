@@ -58,3 +58,13 @@
 .km-story :is(#saved,h3),.km-entry{scroll-margin-top:115px}
 @media(max-width:680px){.km-entry .km-result{padding:22px 0 12px}.km-entry [data-save]{position:static;margin-bottom:20px}.km-entry .km-result h3{font-size:26px}.km-topics a{padding:9px 12px}.km-tools{gap:0 16px}.km-find input{width:100%}}
 @media print{.km-tools,.km-story [data-save]{display:none!important}}
+
+.km-answer[id]{scroll-margin-top:115px}
+.km-answer small{display:block;margin-top:12px}
+.km-answer small a{color:var(--gold-ink);text-decoration:underline;text-underline-offset:3px}
+@media print{.km-answer small:has(a){display:none}}
+.km-index{max-width:1120px;padding:14px clamp(20px,4vw,32px);margin:auto;overflow-wrap:anywhere;line-height:1.55}
+.km-story .km-index{padding-inline:0}
+.km-index summary{cursor:pointer;color:var(--gold-ink);padding:10px 0}
+.km-index ul{list-style:none;padding:0}
+.km-index a{display:block;padding:10px 0;text-decoration:underline;text-underline-offset:4px}

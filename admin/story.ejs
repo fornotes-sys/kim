@@ -10,7 +10,8 @@
 </nav>
 <% } %>
 <div class="km-grid">
-<% if(a.answer){ %><p class="km-answer"><%=a.answer%></p><% } %>
+<% if(a.answer){ %><div class="km-answer" id="short-answer-<%=a.id%>"><p><%=a.answer%></p>
+<% if(typeof preview==='undefined'||!preview){ %><small><a href="<%=publicPath(a).split('#')[0]%>#short-answer-<%=a.id%>">Ссылка на ответ</a><% if(toc.length){ %> · <a href="#<%=toc[0].id%>"><%=toc[0].title%></a><% } %></small><% } %></div><% } %>
 <div class="km-rail"><nav aria-label="В материале">
 <% if(toc.length){ %><details class="km-toc"><summary>В этом материале</summary><% for(const part of toc){ %><a href="#<%=part.id%>"><%=part.title%></a><% } %></details><% } %>
 <a class="km-action" href="<%=action[0]%>"><%=action[1]%> →</a>

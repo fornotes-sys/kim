@@ -1,3 +1,4 @@
+import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {library,groups} from './library.mjs'
@@ -25,8 +26,11 @@ function pilot(){
   if(!existsSync(file))return []
   const [heading,...lines]=readFileSync(file,'utf8').split(/\r?\n/)
   if(heading!=='## '+title)return []
-  const text=lines.join('\n').trim(),answer=Number(id)>50?text.split('\n\n')[0]:''
-  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:text.slice(answer.length).trim(),author:'',answer,seo:title}]
+  const text=lines.join('\n').trim(),hint=suggestions.get(id)
+  // 51–100 already include the lead in Markdown. Keep it exactly once.
+  const lead=Number(id)>50?text.split('\n\n')[0]:''
+  const answer=lead||hint?.answer||''
+  return [{id,title,path,type,next:next.padStart(2,'0'),ws,query,volume,body:text.slice(lead.length).trim(),author:'',answer,seo:hint?.seo||title}]
  })
 }
 function prayerbook(){
@@ -68,7 +72,7 @@ export function articles(db,check){
  function view({id,version,q='',status=''}){
   check(typeof q==='string'&&q.length<=200&&(!status||Object.hasOwn(stages,status)))
   const list=all(),missing=sources.filter(x=>!list.some(y=>y.id===x.id))
-  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.query,a.body].join(' ')).includes(normal(q.trim())))
+  const rows=list.filter(a=>(!status||status===a.stage)&&normal([a.title,a.seo,a.query,a.answer,a.body].join(' ')).includes(normal(q.trim())))
   const overview=release.overview()
   missing.sort((a,b)=>(parseInt(b.volume)||0)-(parseInt(a.volume)||0))
   const day=moscow(),{fortnight,reserve}=preparation(overview,day)
@@ -79,7 +83,10 @@ export function articles(db,check){
   check(typeof id==='string'&&list.some(x=>x.id===id))
   const versions=history(id),current=versions[0],shown=version?versions.find(x=>String(x.rev)===version):current
   check(shown,'Нет такой версии')
-  return {...result,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
+  const source=sources.find(x=>x.id===id),hint=suggestions.get(id)
+  const suggestion=source&&hint?{...hint,body:source.body,answer:source.answer,
+   links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
+  return {...result,suggestion,cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can){
   const op=b.op
