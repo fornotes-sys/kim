@@ -40,10 +40,12 @@ function savedQuestions(db,key,total){
 
 async function startEdge(dir,backend){
  const {key,cert,ca}=certificates(dir)
+ const pool={keepAlive:true,maxSockets:8,maxFreeSockets:4,timeout:3000}
+ const upstreamPool=new http.Agent(pool)
  const edge=https.createServer({key,cert},(req,res)=>{
   const headers={host:local+':'+edge.address().port,'x-forwarded-proto':'https','x-forwarded-for':req.socket.remoteAddress}
   for(const name of ['origin','content-type','content-length','cookie'])if(req.headers[name])headers[name]=req.headers[name]
-  const proxy=http.request({hostname:local,port:backend,path:req.url,method:req.method,headers},upstream=>{
+  const proxy=http.request({agent:upstreamPool,hostname:local,port:backend,path:req.url,method:req.method,headers},upstream=>{
    res.writeHead(upstream.statusCode,upstream.headers)
    upstream.pipe(res)
   })
@@ -53,7 +55,9 @@ async function startEdge(dir,backend){
  edge.listen(0,local)
  await once(edge,'listening')
  const origin='https://'+local+':'+edge.address().port
- const agent=new https.Agent({ca,keepAlive:true,rejectUnauthorized:true})
+ // Bound live connections and retire idle ones before the server keep-alive timeout.
+ // The client-side queue is included in end-to-end timings. Never retry a failed request.
+ const agent=new https.Agent({...pool,ca,rejectUnauthorized:true})
  function request(path,options){
   return new Promise((resolve,reject)=>{
    const headers={...options.headers}
@@ -68,7 +72,7 @@ async function startEdge(dir,backend){
    req.end(options.body?.toString())
   })
  }
- return {origin,request,close(){agent.destroy();edge.close();edge.closeAllConnections()}}
+ return {origin,request,close(){agent.destroy();upstreamPool.destroy();edge.close();edge.closeAllConnections()}}
 }
 async function measure(rate,form=false){
  const dir=mkdtempSync(join(tmpdir(),'kim-load-'))
