@@ -55,7 +55,8 @@
 <% }else if(s==='visibility'){ %><%- include('visibility',report) %>
 <% }else if(s==='metrics'){ %><fieldset <%=write?"":"disabled"%>>
 <form action="<%=url%>" method="post" class="box"><input type="hidden" name="csrf" value="<%=csrf%>">
-<h2>Счётчики сайта</h2><p>Счётчики подключаются только на публичных страницах. Панель управления исключена. Вебвизор выключен.</p>
+<h2>Счётчики сайта</h2><p>Счётчики подключаются только с согласия посетителя на общих информационных страницах. Формы обращений, поиск и молитвослов исключены. Вебвизор выключен.</p>
+<% if(typeof formsEnabled!=='undefined'&&!formsEnabled){%><p>Онлайн-приём и статистика закрыты. После утверждения документов администратор сервера указывает действующую редакцию в настройках запуска.</p><% }%><p>Подключение счётчиков не открывает индексацию.</p>
 <label>Номер Яндекс Метрики<input inputmode="numeric" name="ya" value="<%=metrics.ya%>" placeholder="12345678"></label>
 <label>Google Analytics 4<input name="ga" value="<%=metrics.ga%>" placeholder="G-XXXXXXXXXX"></label>
 <label><input name="active" type="checkbox" <%=metrics.active?'checked':''%>> Включить указанные счётчики</label><button>Сохранить</button></form></fieldset>

@@ -1,3 +1,4 @@
+import {revision} from './privacy.mjs'
 import {initWorship,expireNotes} from './worship.mjs'
 
 import {scryptSync,randomBytes,timingSafeEqual} from 'node:crypto'
@@ -93,7 +94,8 @@ export function setup({connections,env,app,admin,db,save,get,origin,sessions,tok
  setInterval(tick,60000).unref()
  app.post('/notes',limit(15),express.json({limit:'10kb'}),(req,res)=>{
   if(req.get('origin')!==origin)return res.sendStatus(403)
-  const {kind,text}=req.body||{}
+  const {kind,text,consent}=req.body||{}
+  if(consent!==revision)return res.sendStatus(400)
   if(typeof kind!=='string'||!Object.hasOwn(kinds,kind)||typeof text!=='string'||!text.trim()||text.length>1200)return res.sendStatus(400)
   if(!accepts(kind))return res.sendStatus(503)
   const lines=text.split('\n').map(l=>l.trim()).filter(Boolean)
@@ -105,7 +107,7 @@ export function setup({connections,env,app,admin,db,save,get,origin,sessions,tok
   db.exec('BEGIN IMMEDIATE')
   try{
    run("INSERT INTO notes VALUES(?,?,?,?,'pending',0,0)",id,Date.now(),kind,encrypt(lines.join('\n')))
-   run('INSERT INTO note_routes VALUES(?,?,?)',id,encrypt(JSON.stringify(route(kind))),dedup)
+   run('INSERT INTO note_routes VALUES(?,?,?)',id,encrypt(JSON.stringify({...route(kind),consent})),dedup)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
   record('note')

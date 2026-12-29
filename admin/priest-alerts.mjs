@@ -1,3 +1,4 @@
+import {voicePort,transcribe} from './max-voice.mjs'
 import {maxInbox} from './max-inbox.mjs'
 import express from 'express'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
@@ -60,7 +61,7 @@ export function historyPages(q,created){
  return pages
 }
 
-export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check,call=request}){
+export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check,call=request,maintenance=false}){
  const url=origin+'/api/max/priest'
  const run=(s,...a)=>db.prepare(s).run(...a)
  const one=(s,...a)=>db.prepare(s).get(...a)
@@ -90,7 +91,12 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  }
  function view(){
   const cfg=config()
-  return {connected:!!cfg,name:cfg?.name,choices:choices(),bindings:(cfg?.bindings||[]).map(b=>({
+  let mailErrors=0,maxErrors=0
+  for(const row of all("SELECT target FROM priest_alerts WHERE status='failed' OR (status='pending' AND tries>0)")){
+   if(open(row.target).uid)maxErrors++
+   else mailErrors++
+  }
+  return {paused:maintenance,voice:!!voicePort(),mailErrors,maxErrors,connected:!!cfg,name:cfg?.name,choices:choices(),bindings:(cfg?.bindings||[]).map(b=>({
    id:b.id,email:b.email,kinds:b.kinds,valid:authorized(b)})),
    failed:one("SELECT count(*) n FROM priest_alerts WHERE status='failed'").n,
    pending:one("SELECT count(*) n FROM priest_alerts WHERE status='pending'").n}
@@ -101,6 +107,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  }
  let running=false,answer
  function queue(kind,qid,turn){
+  if(maintenance)return
   const time=Date.now()
   for(const person of targets(kind))run("INSERT INTO priest_alerts(kind,qid,turn,target,due,status,created) VALUES(?,?,?,?,?,'pending',?)",kind,qid,turn,seal(person),time,time)
   staff.record(kind,'Сайт',true)
@@ -129,7 +136,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
  }
  const inbox=maxInbox({db,hash,open,config,authorized,tell,history})
  // Seed existing bindings from retained successful notifications once.
- if(!get('maxInboxSeed').done){
+ if(!maintenance&&!get('maxInboxSeed').done){
   for(const row of all("SELECT * FROM priest_alerts WHERE status='sent' AND created>=? ORDER BY id",Date.now()-7*24*hour)){
    const t=open(row.target)
    if(t.uid&&binding(t.uid,t.id,row.kind))inbox.grant(t,row)
@@ -158,7 +165,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   return 'sent'
  }
  async function drain(){
-  if(running)return
+  if(maintenance||running)return
   running=true
   try{
    const time=Date.now()
@@ -176,10 +183,13 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   }finally{running=false}
  }
  function flush(){return drain().catch(()=>console.error('Не удалось проверить очередь уведомлений'))}
- setInterval(flush,60000).unref()
- setImmediate(flush)
+ if(!maintenance){
+  setInterval(flush,60000).unref()
+  setImmediate(flush)
+ }
  let configuring=false
  admin.post('/priest-alerts',async(req,res)=>{
+  if(maintenance)return res.sendStatus(503)
   const b=req.body||{},u=req.user
   if(!u.primary||b.csrf!==u.csrf)return res.sendStatus(403)
   if(configuring)return res.sendStatus(409)
@@ -235,6 +245,8 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   check(b.op==='edit')
   const target=cfg.bindings.find(p=>p.id===b.id)
   check(target&&authorized(target))
+  // Enabling an event again must not reactivate old confirmations.
+  for(const kind of target.kinds)if(!kinds.includes(kind))(target.epochs??={})[kind]=code()
   target.kinds=kinds
   inbox.forget(target)
   persist(cfg)
@@ -293,7 +305,7 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
    inbox.refresh()
    buttons.push(...inbox.actions({id:source.id,kinds:[source.kind]},source.qid))
   }
-  const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.':
+  const hint=page===last?'Выберите «Ответить» на этом сообщении, чтобы продолжить переписку.'+(voicePort()?' Можно записать голосовой ответ.':''):
    'Для ответа перейдите к последней странице.'
   const heading='История №'+source.qid+' · '+q.topic+' · '+(page+1)+' из '+pages.length+' · МСК'
   const mid=await tell(cfg,uid,heading+'\n\n'+pages[page]+'\n\n'+hint,{buttons,quiet:true})
@@ -305,14 +317,60 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   permitHistory(target)
   for(const {text,to} of links)put('history:'+target.id+':'+text,{...target,historyPage:to},ttl)
  }
+ const recording=new Set()
+ const currentDraft=(uid,draft)=>{
+  if(!draft||draft.uid!==uid||draft.archive||!(draft.until>Date.now()))return false
+  const person=binding(uid,draft.id,draft.kind)
+  return person&&person.epochs?.[draft.kind]===draft.epoch
+ }
+ const validVoice=(uid,notice)=>{
+  if(!currentDraft(uid,notice))return false
+  const row=one('SELECT payload FROM questions WHERE id=?',notice.qid)
+  if(!row)return false
+  const replies=open(row.payload).replies||[]
+  return replies.length===notice.turn&&replies.at(-1)?.state!=='sending'
+ }
+ async function review(cfg,uid,notice,body){
+  const pin=code().slice(0,12)
+  const ttl=Math.min(600000,notice.until-Date.now())
+  if(ttl<=0||!validVoice(uid,notice))return tell(cfg,uid,'Переписка изменилась. Откройте её заново.')
+  const key='draft:'+uid+':'+pin
+  put(key,{...notice,voice:true,body},ttl)
+  const preview='Вопрос №'+notice.qid+' · проверьте текст письма, особенно имена, даты и церковные слова.\n\n'+body+
+   '\n\nЧтобы исправить письмо, ответьте на это сообщение новой записью или полным текстом. Подтвердите отправку в течение '+Math.ceil(ttl/60000)+' мин. или отмените её.'
+  try{
+   const mid=await tell(cfg,uid,preview,{quiet:true,buttons:['Отправить '+pin,'Отменить '+pin]})
+   if(lookup(key)&&validVoice(uid,notice))put('review:'+uid+':'+mid,{pin},ttl)
+   else remove(key)
+  }catch(err){remove(key);throw err}
+ }
+ async function dictate(cfg,uid,notice,audio,oldKey){
+  const say=text=>tell(cfg,uid,text,{quiet:true})
+  if(!validVoice(uid,notice))return say('Ответьте на последнее сообщение нужной переписки в личном чате.')
+  if(!voicePort())return say('Распознавание голоса отключено. Ответьте текстом.')
+  if(recording.has(uid)||recording.size>=2)return say('Распознавание занято. Повторите запись чуть позже.')
+  if(oldKey)remove(oldKey)
+  recording.add(uid)
+  try{
+   await say('Распознаю ответ на вопрос №'+notice.qid+'. Письмо пока не отправлено.')
+   const body=await transcribe(audio.payload?.url,()=>validVoice(uid,notice))
+   if(!binding(uid,notice.id,notice.kind))return
+   return await review(cfg,uid,notice,body)
+  }catch{
+   if(binding(uid,notice.id,notice.kind))return say('Не удалось подготовить текст. Письмо не отправлено. Откройте вопрос заново и ответьте текстом или записью до 3 минут и 10 МиБ.')
+  }finally{recording.delete(uid)}
+ }
  async function handle(cfg,message){
   const uid=String(message.sender?.user_id)
   const text=typeof message.body?.text==='string'?message.body.text.trim():''
+  const attachments=message.body?.attachments??[]
+  if(!Array.isArray(attachments)||attachments.some(a=>!a||typeof a.type!=='string'))return
+  const audio=attachments.find(a=>a.type==='audio')
   const mid=message.body?.mid
-  if(message.link?.type==='forward'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||!mid||!text||lookup('seen:'+mid))return
+  if(message.link&&message.link.type!=='reply'||message.recipient?.chat_type!=='dialog'||message.sender?.is_bot||!/^\d+$/.test(uid)||typeof mid!=='string'||!mid||(!text&&!audio)||lookup('seen:'+mid))return
   put('seen:'+mid,{},24*hour)
   const say=(body,options)=>tell(cfg,uid,body,options)
-  if(text.startsWith('/link ')){
+  if(!audio&&text.startsWith('/link ')){
    const pin=text.slice(6).trim(),person=lookup('pair:'+pin)
    if(!person||lookup('active:'+person.email)?.pin!==pin||!authorized(person)||cfg.bindings.some(p=>p.uid===uid||p.email===person.email))return say('Код недействителен или привязка уже существует.')
    remove('pair:'+pin)
@@ -324,6 +382,28 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   const person=cfg.bindings.find(p=>p.uid===uid&&authorized(p))
   if(!person)return
   const quoted=message.link?.type==='reply'&&lookup('notice:'+message.link.message?.mid)
+  const edit=message.link?.type==='reply'&&lookup('review:'+uid+':'+message.link.message?.mid)
+  const editKey=edit&&'draft:'+uid+':'+edit.pin
+  const previous=edit&&lookup(editKey)
+  if(edit&&!previous)return say('Черновик уже закрыт. Откройте вопрос заново.')
+  if(audio){
+   if(text||attachments.length!==1)return say('Отправьте одну запись без подписи в ответ на вопрос.')
+   const source=previous||(quoted&&{...quoted,epoch:person.epochs?.[quoted.kind]})
+   return dictate(cfg,uid,source,audio,editKey)
+  }
+  if(previous){
+   if(!validVoice(uid,previous))return say('Откройте актуальную переписку.')
+   if(attachments.some(a=>a.type!=='share')||text.length>3600)return say('Нужен полный текст до 3600 знаков. Предыдущий черновик остаётся активным.')
+   remove(editKey)
+   return review(cfg,uid,previous,text)
+  }
+  const cancel=text.match(/^Отменить ([a-f0-9]{12})$/i)
+  if(cancel){
+   const key='draft:'+uid+':'+cancel[1].toLowerCase()
+   if(!lookup(key)?.voice)return say('Черновик уже закрыт.')
+   remove(key)
+   return say('Черновик отменён. Письмо не отправлено.')
+  }
   if(message.link?.type!=='reply'){
    const response=inbox.command(cfg,person,text)
    if(response)return response
@@ -342,27 +422,34 @@ export function priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,de
   if(confirm){
    const key='draft:'+uid+':'+confirm[1].toLowerCase()
    const draft=lookup(key)
-   if(!draft||!binding(uid,draft.id,draft.kind))return say('Подтверждение недействительно. Начните заново.')
+   if(message.link||attachments.length||!currentDraft(uid,draft))return say('Подтверждение недействительно. Начните заново.')
    remove(key)
+   if(draft.voice&&!validVoice(uid,draft))return say('Переписка изменилась. Письмо не отправлено.')
    const result=await answer(draft,person.email)
+   if(!binding(uid,draft.id,draft.kind))return
    return say('Вопрос №'+draft.qid+'. '+result,{buttons:[historyLabel(draft.qid)]})
   }
   const notice=quoted
   if(!notice||notice.uid!==uid||!binding(uid,notice.id,notice.kind))return say('Откройте «Меню» или выберите «Ответить» на уведомлении за последние семь дней.',{buttons:['Меню']})
   if(text.length>4000||message.body.attachments?.some(a=>a.type!=='share'))return say('Пришлите только текст до 4000 знаков.')
   const pin=code().slice(0,12)
-  put('draft:'+uid+':'+pin,{...notice,body:text},600000)
+  put('draft:'+uid+':'+pin,{...notice,body:text,epoch:person.epochs?.[notice.kind]},Math.min(600000,notice.until-Date.now()))
   return tell(cfg,uid,'Вопрос №'+notice.qid+'. Для отправки ответа по почте нажмите кнопку в течение 10 минут или напишите команду\nОтправить '+pin+'\nБез подтверждения письмо не уйдёт.',{buttons:['Отправить '+pin]})
  }
  app.post('/api/max/priest',(req,res,next)=>{
+  if(maintenance)return res.sendStatus(503)
   const cfg=config(),secret=req.get('X-Max-Bot-Api-Secret')||''
   if(!cfg||!/^[a-f0-9]{64}$/.test(secret)||!timingSafeEqual(Buffer.from(secret),Buffer.from(cfg.secret)))return res.sendStatus(403)
   req.priestBot=cfg
   next()
  },express.json({limit:'128kb'}),(req,res)=>{
-  if(req.body?.update_type==='message_created'&&req.body.message)
-   void handle(req.priestBot,req.body.message).catch(()=>console.error('Не удалось обработать сообщение MAX'))
+  const cfg=config()
+  // Start validating and claiming the message before acknowledging the webhook.
+  // Voice decoding and SMTP still complete asynchronously.
+  const task=cfg&&cfg.secret===req.priestBot.secret&&req.body?.update_type==='message_created'&&req.body.message
+   ?handle(cfg,req.body.message).catch(()=>console.error('Не удалось обработать сообщение MAX')):undefined
   res.sendStatus(200)
+  return task
  })
  return {queue,view,flush,attach(fn){answer=fn}}
 }

@@ -65,6 +65,12 @@ export function mailSettings({env,get,save,encrypt,decrypt,admin,sessions}){
   const {pass,...fields}=active[kind]
   return {...fields,kind,hasPassword:!!pass,connected:usable(active[kind]),ports:ports[kind]}
  })
+ // Restored databases may hold credentials even when the process has no mail environment.
+ if(env.KIM_MAINTENANCE==='1'){
+  const unavailable=async()=>{throw Error('maintenance')}
+  admin.post('/mailbox/:kind',(req,res)=>res.sendStatus(503))
+  return {paused:true,enabled:false,view,onChange(){},incoming:{},send:unavailable,imapClient:unavailable}
+ }
  const limit=rateLimit({windowMs:900000,limit:30,message:'Повторите проверку позже.'})
  admin.post('/mailbox/:kind',(req,res,next)=>{
   if(!req.user.primary||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)

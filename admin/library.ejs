@@ -1,3 +1,15 @@
+<% for(const [title,items] of [['Первые выпуски',library.pilot],['Молитвослов',library.books]]){ %>
+<details class="box" data-release-queue><summary><%=title%> · готово <%=items.filter(a=>!a.issues.length).length%> из <%=items.length%></summary>
+<p>Готовыми считаются проверенные версии, которые уже на сайте или запланированы к выпуску. Для материалов 51–100 и всех глав молитвослова нужен отдельный допуск владельца.</p>
+<% for(const a of items){ %><p>
+<% if(a.rev){ %><a href="?id=<%=a.id%>"><%=a.id%> · <%=a.title%></a> · <%=stages[a.stage]%>
+<% }else if(Number(a.id)){ %><a href="/admin/articles/pilot/<%=a.id%>"><%=a.id%> · <%=a.title%></a> · до импорта
+<% }else{ %><%=a.title%> · до импорта<% } %>
+<% if(a.rev&&a.issues.length){ %><br>Осталось проверить — <%=a.issues.join(', ')%><% } %>
+<% if(a.online){ %> · На сайте версия <%=a.online.rev%><% } %>
+<% if(a.scheduled){ %> · Запланирована версия <%=a.scheduled.rev%><% } %>
+<% if(a.reviewDate){ %> · <%=a.reviewDue?'Пора оценить результат':'Дата разбора'%> <%=a.reviewDate%><% } %></p><% } %>
+</details><% } %>
 <details class="box"><summary>Библиотека · 100 материалов по десять</summary>
 <% if(library.paused){ %><p>Расширение после сотого материала на паузе. Проверьте незавершённые партии и недельный запас календаря.</p><% } %>
 <h3>Каких тем не хватило читателям</h3>

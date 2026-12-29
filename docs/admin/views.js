@@ -948,7 +948,7 @@ function encode_char(c) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
     ; __append(escapeFn(names[section]))
     ; __append(" · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css?v=37\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio\">")
-    ;  const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith("data:image/")?i.image:i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image 
+    ;  const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith("data:image/")?i.image:i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image
     ; __append("\n")
     ; __append( include('rail') )
     ; __append("\n<main><header><span>Управление приходом</span><a target=\"_blank\" rel=\"noopener\" href=\"")
@@ -956,33 +956,33 @@ function encode_char(c) {
     ; __append("\">Открыть сайт</a></header>\n<div class=\"line\"><h1>")
     ; __append(escapeFn(s==="routes"?"Связь":names[s]))
     ; __append("</h1>\n")
-    ;  if(content&&!form&&write){ 
+    ;  if(content&&!form&&write){
     ; __append("<a class=\"btn\" href=\"?edit=new\">＋ ")
     ; __append(escapeFn(({merch:'Добавить товар',events:'Добавить фото',build:'Добавить этап'})[s]))
     ; __append("</a>")
-    ;  } 
+    ;  }
     ; __append("</div>\n")
-    ;  if(notice){ 
+    ;  if(notice){
     ; __append("<p role=\"status\">")
     ; __append(escapeFn(notice))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(visits&&!form){ 
+    ;  if(visits&&!form){
     ; __append( include('visit') )
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(s==='mailbox'){ 
+    ;  if(s==='mailbox'){
     ; __append( include('mailbox') )
     ; __append("\n")
-    ;  }else if(['users','routes','contacts','log'].includes(s)){ 
+    ;  }else if(['users','routes','contacts','log'].includes(s)){
     ; __append( include('team') )
     ; __append("\n")
-    ;  }else if(s==='articles'){ 
+    ;  }else if(s==='articles'){
     ; __append("<p><a class=\"btn\" href=\"/admin/articles/series\">Календарь шести серий · 90 дней</a></p>")
     ; __append( include('articles',editor) )
     ; __append("\n")
-    ;  }else if(content&&form){ 
+    ;  }else if(content&&form){
     ; __append("\n<form method=\"post\" enctype=\"multipart/form-data\" action=\"")
     ; __append(escapeFn(url))
     ; __append("\" class=\"box\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -1000,29 +1000,29 @@ function encode_char(c) {
     ; __append("</textarea></label>\n<div class=\"fields\"><label>Порядок на странице<input type=\"number\" min=\"0\" max=\"9999\" name=\"position\" required value=\"")
     ; __append(escapeFn(r.position??(items.length+1)*10))
     ; __append("\"></label>\n")
-    ;  if(s==='merch'){ 
+    ;  if(s==='merch'){
     ; __append("<label>Цена, ₽ · необязательно<input name=\"price\" type=\"number\" min=\"1\" value=\"")
     ; __append(escapeFn(r.price))
     ; __append("\"></label>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<label>Дата<input type=\"date\" name=\"date\" value=\"")
     ; __append(escapeFn(r.date))
     ; __append("\"></label>")
-    ;  } 
+    ;  }
     ; __append("</div>\n")
-    ;  if(s==='build'){ 
+    ;  if(s==='build'){
     ; __append("<label>Состояние этапа<select name=\"status\"><option value=\"\">Не указывать</option>")
-    ;  states.forEach(t=>{ 
+    ;  states.forEach(t=>{
     ; __append("<option ")
     ; __append(escapeFn(t===r.status?'selected':''))
     ; __append(">")
     ; __append(escapeFn(t))
     ; __append("</option>")
-    ;  }) 
+    ;  })
     ; __append("</select></label>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(s==='events'){ 
+    ;  if(s==='events'){
     ; __append("\n<label>Место проведения<input name=\"venue\" maxlength=\"160\" value=\"")
     ; __append(escapeFn(r.venue||''))
     ; __append("\"></label>\n<label>Адрес<input name=\"address\" maxlength=\"300\" value=\"")
@@ -1030,15 +1030,15 @@ function encode_char(c) {
     ; __append("\"></label>\n<label><input type=\"checkbox\" name=\"eventConfirmed\" value=\"yes\" ")
     ; __append(escapeFn(r.eventConfirmed?'checked':''))
     ; __append("> Дата и место мероприятия подтверждены. Добавить разметку события после публикации.</label>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(r.image){ 
+    ;  if(r.image){
     ; __append("<img class=\"preview\" src=\"")
     ; __append(escapeFn(photo(r)))
     ; __append("\" alt=\"")
     ; __append(escapeFn(r.alt))
     ; __append("\">")
-    ;  } 
+    ;  }
     ; __append("\n<label>")
     ; __append(escapeFn(r.image?'Заменить фотографию':'Фотография'))
     ; __append("<input type=\"file\" name=\"photo\" accept=\"image/png,image/webp,image/jpeg\" ")
@@ -1052,17 +1052,17 @@ function encode_char(c) {
     ; __append("</button><a href=\"")
     ; __append(escapeFn(url))
     ; __append("\">Отмена</a></div>\n</form>\n")
-    ;  }else if(content){ 
+    ;  }else if(content){
     ; __append("\n<p>На сайте · ")
     ; __append(escapeFn(items.filter(i=>i.published).length))
     ; __append("　 Черновики · ")
     ; __append(escapeFn(items.filter(i=>!i.published).length))
     ; __append("</p>\n")
-    ;  if(s==='build'&&ownerView){ 
+    ;  if(s==='build'&&ownerView){
     ; __append( include('giving') )
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(s==='build'&&!ownerView){ 
+    ;  if(s==='build'&&!ownerView){
     ; __append("<details class=\"box\"><summary>Цель и сумма сбора</summary><fieldset ")
     ; __append(escapeFn(can("fund")?"":"disabled"))
     ; __append("><form method=\"post\" action=\"")
@@ -1074,33 +1074,33 @@ function encode_char(c) {
     ; __append("\"></label><label>Собрано, ₽<input type=\"number\" name=\"raised\" min=\"0\" value=\"")
     ; __append(escapeFn(fund.raised))
     ; __append("\"></label></div><p>Укажите проверенные суммы вручную. Очистите оба поля, чтобы скрыть цифры.</p><button name=\"action\" value=\"fund\">Сохранить</button></form></fieldset></details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(s==='merch'){ 
+    ;  if(s==='merch'){
     ; __append("<p>На главной показан шопер. Указанная цена не включает онлайн-продажи.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(s==='events'){ 
+    ;  if(s==='events'){
     ; __append("<p>Первые четыре опубликованных фотографии попадают на главную.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<div class=\"list\">")
-    ;  for(const i of items){ 
+    ;  for(const i of items){
     ; __append("<a class=\"row\" ")
-    ;  if(write){ 
+    ;  if(write){
     ; __append("href=\"?edit=")
     ; __append(escapeFn(i.id))
     ; __append("\"")
-    ;  } 
+    ;  }
     ; __append(">\n")
-    ;  if(i.image){ 
+    ;  if(i.image){
     ; __append("<img src=\"")
     ; __append(escapeFn(photo(i)))
     ; __append("\" alt=\"\" loading=\"lazy\">")
-    ;  }else{ 
+    ;  }else{
     ; __append("<strong>")
     ; __append(escapeFn(i.position))
     ; __append("</strong>")
-    ;  } 
+    ;  }
     ; __append("\n<div><h3>")
     ; __append(escapeFn(i.title))
     ; __append("</h3><p>")
@@ -1110,33 +1110,33 @@ function encode_char(c) {
     ; __append("\">")
     ; __append(escapeFn(i.published?'На сайте':'Черновик'))
     ; __append("</span>")
-    ;  if(write){ 
+    ;  if(write){
     ; __append("<b>›</b>")
-    ;  } 
+    ;  }
     ; __append("</a>")
-    ;  } 
+    ;  }
     ; __append("</div>\n")
-    ;  }else if(s==='questions'){ 
+    ;  }else if(s==='questions'){
     ; __append("\n")
     ; __append( include('questions') )
     ; __append("\n")
-    ;  }else if(s==='notes'){ 
+    ;  }else if(s==='notes'){
     ; __append("\n")
-    ;  if(delivery){ 
+    ;  if(delivery){
     ; __append( include('delivery') )
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('worship')){ 
+    ;  if(can('worship')){
     ; __append("<a class=\"btn\" href=\"/admin/notes/worship\">Подготовка к богослужению →</a>")
-    ;  } 
+    ;  }
     ; __append("\n<p>")
     ; __append(escapeFn(ready?'Пересылка настроена. Обычные отправленные записки хранятся 30 дней с даты приёма, назначенные на службу — до 30 дней после завершения.':'Приём выключен. Настройте SMTP и адрес прихода на сервере.'))
     ; __append("</p>\n")
-    ;  if(!notes.length){ 
+    ;  if(!notes.length){
     ; __append("<p>Записок пока нет.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const n of notes){ 
+    ;  for(const n of notes){
     ; __append("\n<article class=\"box note-item\"><details><summary>")
     ; __append(escapeFn(n.title))
     ; __append(" · ")
@@ -1154,47 +1154,51 @@ function encode_char(c) {
     ; __append("</small>\n<h2>")
     ; __append(escapeFn(n.title))
     ; __append("</h2><p>Принята сайтом")
-    ;  if(n.state==='sent'){ 
+    ;  if(n.state==='sent'){
     ; __append(" · Передана в приход по почте")
-    ;  } 
-    ;  if(n.confirmed){ 
+    ;  }
+    ;  if(n.confirmed){
     ; __append(" · Поминовение подтверждено вручную, чтений — ")
     ; __append(escapeFn(n.confirmed))
-    ;  } 
+    ;  }
     ; __append("</p><p>")
     ; __append(escapeFn(n.body))
     ; __append("</p>\n")
-    ;  if(n.state==='failed'&&ready&&write){ 
+    ;  if(n.state==='failed'&&ready&&write){
     ; __append("<form method=\"post\" action=\"/admin/notes\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(n.id))
     ; __append("\"><button>Отправить повторно</button></form>")
-    ;  } 
+    ;  }
     ; __append("</details></article>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else if(s==='visibility'){ 
+    ;  }else if(s==='visibility'){
     ; __append( include('visibility',report) )
     ; __append("\n")
-    ;  }else if(s==='metrics'){ 
+    ;  }else if(s==='metrics'){
     ; __append("<fieldset ")
     ; __append(escapeFn(write?"":"disabled"))
     ; __append(">\n<form action=\"")
     ; __append(escapeFn(url))
     ; __append("\" method=\"post\" class=\"box\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
-    ; __append("\">\n<h2>Счётчики сайта</h2><p>Счётчики подключаются только на публичных страницах. Панель управления исключена. Вебвизор выключен.</p>\n<label>Номер Яндекс Метрики<input inputmode=\"numeric\" name=\"ya\" value=\"")
+    ; __append("\">\n<h2>Счётчики сайта</h2><p>Счётчики подключаются только с согласия посетителя на общих информационных страницах. Формы обращений, поиск и молитвослов исключены. Вебвизор выключен.</p>\n")
+    ;  if(typeof formsEnabled!=='undefined'&&!formsEnabled){
+    ; __append("<p>Онлайн-приём и статистика закрыты. После утверждения документов администратор сервера указывает действующую редакцию в настройках запуска.</p>")
+    ;  }
+    ; __append("<p>Подключение счётчиков не открывает индексацию.</p>\n<label>Номер Яндекс Метрики<input inputmode=\"numeric\" name=\"ya\" value=\"")
     ; __append(escapeFn(metrics.ya))
     ; __append("\" placeholder=\"12345678\"></label>\n<label>Google Analytics 4<input name=\"ga\" value=\"")
     ; __append(escapeFn(metrics.ga))
     ; __append("\" placeholder=\"G-XXXXXXXXXX\"></label>\n<label><input name=\"active\" type=\"checkbox\" ")
     ; __append(escapeFn(metrics.active?'checked':''))
     ; __append("> Включить указанные счётчики</label><button>Сохранить</button></form></fieldset>\n")
-    ;  }else if(s==='bank'){ 
-    ;  if(payments){ 
+    ;  }else if(s==='bank'){
+    ;  if(payments){
     ; __append( include('giving') )
-    ;  } 
+    ;  }
     ; __append("<fieldset ")
     ; __append(escapeFn(write?"":"disabled"))
     ; __append(">\n<form method=\"post\" action=\"")
@@ -1208,22 +1212,22 @@ function encode_char(c) {
     ; __append("\"></label>\n<label>Пароль терминала<input name=\"secret\" type=\"password\" autocomplete=\"new-password\" placeholder=\"")
     ; __append(escapeFn(bank.configured?'Сохранён. Оставьте пустым, чтобы не менять':'Введите пароль от банка'))
     ; __append("\"></label>\n<button>Сохранить настройки</button></form></fieldset>\n")
-    ;  if(bank.configured&&can("checkBank")){ 
+    ;  if(bank.configured&&can("checkBank")){
     ; __append("<form method=\"post\" action=\"")
     ; __append(escapeFn(url))
     ; __append("\" class=\"box\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><label>Идентификатор платежа · PaymentId<input name=\"payment\" inputmode=\"numeric\" required></label><button name=\"action\" value=\"check\">Запросить статус</button></form>")
-    ;  } 
-    ;  if(bank.configured&&write){ 
+    ;  }
+    ;  if(bank.configured&&write){
     ; __append("\n<details class=\"box\"><summary>Отключить терминал</summary><form method=\"post\" action=\"")
     ; __append(escapeFn(url))
     ; __append("\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name=\"action\" value=\"clear\">Удалить настройки терминала</button></form></details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n<form method=\"post\" action=\"")
     ; __append(escapeFn(url))
     ; __append("\" class=\"box\"><input type=\"hidden\" name=\"csrf\" value=\"")
@@ -1233,11 +1237,11 @@ function encode_char(c) {
     ; __append("</h2>\n<p>")
     ; __append(escapeFn(backups[0]?.health))
     ; __append("</p><p>Ежечасно сохраняются и проверяются материалы, загруженные фото и настройки на этом сервере. Исходники, реестр подписок и ключ шифрования в эту копию не входят. Время московское.</p>\n")
-    ;  if(write){ 
+    ;  if(write){
     ; __append("<button>Создать и проверить копию</button>")
-    ;  } 
+    ;  }
     ; __append("</form>\n")
-    ;  for(const f of backups){ 
+    ;  for(const f of backups){
     ; __append("<div class=\"line file\"><span>")
     ; __append(escapeFn(f.time))
     ; __append(" · ")
@@ -1247,9 +1251,9 @@ function encode_char(c) {
     ; __append("</span><a href=\"?verify=")
     ; __append(escapeFn(f.name))
     ; __append("\">Проверить</a></div>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("</main></body></html>\n")
   }
   return __output;
@@ -1278,7 +1282,7 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; 
+    ;
 const icon=n=>include('icons',{n})
 const menu={today:'Сегодня',...names}
 if(names.questions)menu.questions='Входящие'
@@ -1293,11 +1297,11 @@ const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5
     ; __append("\n\n<div class=\"top mobile\"><img src=\"/assets/img/emblem-small.webp\" alt=\"\">Кирилл и Мефодий<button type=\"button\" class=\"toggle\" aria-label=\"Меню\" aria-controls=\"rail\" aria-expanded=\"false\">")
     ; __append(icon(11))
     ; __append("</button></div>\n<aside id=\"rail\"><section><img src=\"/assets/img/emblem-small.webp\" alt=\"\"><span>Кирилл и Мефодий<small>Пулковские высоты</small></span></section>\n<nav aria-label=\"Разделы панели\">\n")
-    ;  for(const [label,keys] of groups){if(!keys.some(k=>menu[k]))continue 
+    ;  for(const [label,keys] of groups){if(!keys.some(k=>menu[k]))continue
     ; __append("\n<label>")
     ; __append(escapeFn(label))
     ; __append("</label>\n")
-    ;  for(const key of keys){if(!menu[key])continue 
+    ;  for(const key of keys){if(!menu[key])continue
     ; __append("\n<a href=\"/admin/")
     ; __append(escapeFn(key))
     ; __append("\" aria-current=\"")
@@ -1305,19 +1309,19 @@ const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5
     ; __append("\">")
     ; __append(icon(symbols[key]??8))
     ; __append(escapeFn(menu[key]))
-    ;  if(key==='questions'&&unreadCount){ 
+    ;  if(key==='questions'&&unreadCount){
     ; __append("<b class=\"q-count\">")
     ; __append(escapeFn(unreadCount))
     ; __append("</b>")
-    ;  } 
+    ;  }
     ; __append("</a>\n")
-    ;  }} 
+    ;  }}
     ; __append("</nav>\n<form method=\"post\" action=\"/admin/exit\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><small>")
     ; __append(escapeFn(account))
     ; __append("</small><button class=\"exit\">Сбросить демо</button></form></aside>\n<div class=\"mobile bottom\">\n")
-    ;  for(const [key,title] of [['today','Сегодня'],['questions','Входящие'],['notes/worship','Печать'],['routes','Связь']]){if(menu[key]){ 
+    ;  for(const [key,title] of [['today','Сегодня'],['questions','Входящие'],['notes/worship','Печать'],['routes','Связь']]){if(menu[key]){
     ; __append("\n<a href=\"/admin/")
     ; __append(escapeFn(key))
     ; __append("\" aria-current=\"")
@@ -1326,7 +1330,7 @@ const symbols={today:0,questions:1,notes:2,'notes/worship':3,articles:4,events:5
     ; __append(icon(symbols[key]))
     ; __append(escapeFn(title))
     ; __append("</a>\n")
-    ;  }} 
+    ;  }}
     ; __append("<button class=\"toggle\" type=\"button\" aria-controls=\"rail\" aria-expanded=\"false\">")
     ; __append(icon(11))
     ; __append("Ещё</button></div>\n")
@@ -1389,25 +1393,82 @@ function encode_char(c) {
   with (locals || {}) {
     ; __append("<details class=\"box\" ")
     ; __append(escapeFn(visits.length?'open':''))
-    ; __append("><summary>Молебны у поклонного креста · ")
-    ; __append(escapeFn(visits.length))
-    ; __append("</summary>\n<p>Ближайшую встречу увидят посетители календаря и контактов. После начала она исчезнет из расписания.</p>\n")
-    ;  for(const r of visits){ 
-    ; __append("<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append("><summary>Расписание богослужений · ")
+    ; __append(escapeFn(visits.filter(v=>!v.cancelled).length))
+    ; __append("</summary>\n<p>В календаре встречи собраны по месяцам. Ближайшую дату видно также на главной и в контактах. После начала службы карточка исчезнет.</p>\n")
+    ;  const pictures=items.filter(i=>i.section==='events'&&i.published&&i.image)
+for(const v of [...visits,null]){
+    ; __append("\n<details ")
+    ; __append(escapeFn(!v&&!visits.length?'open':''))
+    ; __append(">\n<summary>")
+    ; __append(escapeFn(v?v.day.split('-').reverse().join('.')+' · '+v.time+' МСК · '+(v.service||'Молебен')+(v.cancelled?' · Отменено':''):'Добавить богослужение'))
+    ; __append("</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
-    ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
-    ; __append(escapeFn(r.day))
-    ; __append("\"><input type=\"hidden\" name=\"time\" value=\"")
-    ; __append(escapeFn(r.time))
     ; __append("\">\n")
-    ; __append(escapeFn(r.day.split('-').reverse().join('.')))
-    ; __append(" · ")
-    ; __append(escapeFn(r.time))
-    ; __append(" МСК <button name=\"op\" value=\"remove\">Снять с расписания</button></form>")
-    ;  } 
-    ; __append("\n<form method=\"post\" action=\"/admin/visit/schedule\"><input type=\"hidden\" name=\"csrf\" value=\"")
+    ;  if(v){
+    ; __append("<input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(v.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(v.rev))
+    ; __append("\">")
+    ;  }
+    ; __append("\n<label>Название богослужения<input name=\"service\" maxlength=\"100\" required value=\"")
+    ; __append(escapeFn(v?.service||'Молебен'))
+    ; __append("\"></label>\n<label>Место и адрес<input name=\"place\" maxlength=\"250\" required value=\"")
+    ; __append(escapeFn(v?.place||'Шушары, улица Евгения Котова, поклонный крест'))
+    ; __append("\"></label>\n<label>Дата<input type=\"date\" name=\"day\" required value=\"")
+    ; __append(escapeFn(v?.day))
+    ; __append("\"></label>\n<label>Время по Москве<input type=\"time\" name=\"time\" required value=\"")
+    ; __append(escapeFn(v?.time))
+    ; __append("\"></label>\n<p>Укажите только проверенные сведения. Остальные поля можно оставить пустыми.</p>\n<label>Широта места встречи<input name=\"latitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
+    ; __append(escapeFn(v?.latitude))
+    ; __append("\"></label>\n<label>Долгота места встречи<input name=\"longitude\" inputmode=\"decimal\" maxlength=\"12\" value=\"")
+    ; __append(escapeFn(v?.longitude))
+    ; __append("\"></label>\n<label>Как пройти к месту встречи<textarea name=\"approach\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.approach))
+    ; __append("</textarea></label>\n<label>Остановки и маршруты транспорта<textarea name=\"transport\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.transport))
+    ; __append("</textarea></label>\n<label>Где можно оставить машину<textarea name=\"parking\" maxlength=\"400\">")
+    ; __append(escapeFn(v?.parking))
+    ; __append("</textarea></label>\n<label>Фото подхода к месту встречи из открытой галереи<select name=\"photo\"><option value=\"\">Без фотографии</option>\n")
+    ;  for(const image of pictures){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(image.id))
+    ; __append(":")
+    ; __append(escapeFn(image.rev))
+    ; __append("\" ")
+    ; __append(escapeFn(image.id===v?.photo&&image.rev===v?.photoRev?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(image.title))
+    ; __append("</option>")
+    ;  }
+    ; __append("\n</select></label>\n")
+    ;  if(v?.photo&&!pictures.some(i=>i.id===v.photo&&i.rev===v.photoRev)){
+    ; __append("<p>Фотография изменилась или снята с публикации. Выберите её заново, если она подходит.</p>")
+    ;  }
+    ; __append("\n<label>Сообщение для тех, кто собирается на службу<textarea name=\"note\" maxlength=\"250\">")
+    ; __append(escapeFn(v?.cancelled?'':v?.note))
+    ; __append("</textarea></label>\n<label><input name=\"confirm\" type=\"checkbox\" required value=\"yes\"> Настоятель подтвердил название, дату, время и место. Я проверил сведения о дороге и текст объявления.</label>\n<button name=\"op\" value=\"")
+    ; __append(escapeFn(v?'move':'add'))
+    ; __append("\">")
+    ; __append(escapeFn(v?(v.cancelled?'Вернуть в расписание':'Сохранить изменения'):'Опубликовать в расписании'))
+    ; __append("</button>\n</form>\n")
+    ;  if(v&&!v.cancelled){
+    ; __append("<details><summary>Отменить богослужение</summary>\n<form method=\"post\" action=\"/admin/visit/schedule\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
-    ; __append("\">\n<label>Дата<input type=\"date\" name=\"day\" required></label><label>Время по Москве<input type=\"time\" name=\"time\" required></label>\n<label><input name=\"confirm\" type=\"checkbox\" required value=\"yes\"> Настоятель подтвердил дату, время и место</label>\n<button name=\"op\" value=\"add\">Опубликовать в расписании</button></form></details>\n")
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(v.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(v.rev))
+    ; __append("\">\n<label>Что сообщить об отмене<textarea name=\"note\" maxlength=\"250\"></textarea></label>\n<label><input type=\"checkbox\" required name=\"cancel\" value=\"yes\"> Настоятель подтвердил отмену.</label>\n<button name=\"op\" value=\"remove\">Объявить об отмене</button></form></details>\n")
+    ;  }else if(v?.cancelled){
+    ; __append("<p>Сообщение об отмене появилось в календаре и контактах. ")
+    ; __append(escapeFn(v.note))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n</details>")
+    ;  }
+    ; __append("</details>\n")
   }
   return __output;
 
@@ -1435,26 +1496,30 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
+    ;  if(probe.paused){
+    ; __append("\n<p role=\"status\">На время обслуживания отправка, приём и проверка писем приостановлены. Настройки почты сохранены.</p>\n")
+    ;  }else{
+    ; __append("\n")
     ; __append( include('mail-test') )
     ; __append("\n<p>Настройте отправку и приём писем для одного ящика. Кнопки «Проверить SMTP» и «Проверить IMAP» не отправляют письма и не меняют отметки о прочтении.</p>\n")
-    ;  for(const c of connections){const smtp=c.kind==='smtp', prefix=c.kind.toUpperCase() 
+    ;  for(const c of connections){const smtp=c.kind==='smtp', prefix=c.kind.toUpperCase()
     ; __append("\n<section class=\"box\" id=\"")
     ; __append(escapeFn(c.kind))
     ; __append("\">\n<h2>")
     ; __append(escapeFn(smtp?'Исходящая почта · SMTP':'Входящие ответы · IMAP'))
     ; __append("</h2>\n<p>")
     ; __append(escapeFn(c.managed?'Настройки панели':c.connected?'Настройки сервера':'Не настроено'))
-    ;  if(c.checked){ 
+    ;  if(c.checked){
     ; __append(" · Проверено при сохранении ")
     ; __append(escapeFn(new Date(c.checked).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
     ; __append(" МСК")
-    ;  } 
+    ;  }
     ; __append("</p>\n")
-    ;  if(mailNotice?.kind===c.kind){ 
+    ;  if(mailNotice?.kind===c.kind){
     ; __append("<p role=\"status\">")
     ; __append(escapeFn(mailNotice.message))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n<form data-connection action=\"/admin/mailbox/")
     ; __append(escapeFn(c.kind))
     ; __append("\" method=\"post\" autocomplete=\"off\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -1468,7 +1533,7 @@ function encode_char(c) {
     ; __append(".example.org\" value=\"")
     ; __append(escapeFn(c.host))
     ; __append("\"></label>\n<label>Порт и защита<select name=\"port\">")
-    ;  for(const port of c.ports){ 
+    ;  for(const port of c.ports){
     ; __append("<option value=\"")
     ; __append(escapeFn(port))
     ; __append("\" ")
@@ -1478,7 +1543,7 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(port===587?'STARTTLS':'TLS'))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<label>Логин<input required name=\"user\" maxlength=\"254\" value=\"")
     ; __append(escapeFn(c.user))
     ; __append("\"></label>\n<label>Пароль приложения<input type=\"password\" name=\"pass\" autocomplete=\"new-password\" maxlength=\"1024\" placeholder=\"")
@@ -1486,19 +1551,19 @@ function encode_char(c) {
     ; __append("\" ")
     ; __append(escapeFn(c.hasPassword?'':'required'))
     ; __append("></label>\n</div>\n")
-    ;  if(smtp){ 
+    ;  if(smtp){
     ; __append("<label>Адрес отправителя<input required type=\"email\" name=\"from\" maxlength=\"254\" value=\"")
     ; __append(escapeFn(c.from))
     ; __append("\"></label>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<label>Папка для ответов<input required name=\"folder\" value=\"")
     ; __append(escapeFn(c.folder))
     ; __append("\" maxlength=\"254\"></label>\n<p>Ответы должны приходить на адрес отправителя SMTP. Проверка папки выполняется каждую минуту.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<p role=\"status\" hidden></p>\n<div class=\"actions\"><button name=\"action\" value=\"test\" class=\"sub\">Проверить ")
     ; __append(escapeFn(prefix))
     ; __append("</button>\n<button name=\"action\" value=\"apply\">Проверить и подключить</button></div>\n</form>\n")
-    ;  if(c.managed){ 
+    ;  if(c.managed){
     ; __append("<details><summary>Вернуть настройки сервера</summary>\n<form method=\"post\" action=\"/admin/mailbox/")
     ; __append(escapeFn(c.kind))
     ; __append("\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -1508,10 +1573,12 @@ function encode_char(c) {
     ; __append("\">\n<label><input required type=\"checkbox\" name=\"confirm\" value=\"yes\"> Удалить настройки ")
     ; __append(escapeFn(prefix))
     ; __append(" из панели. Если на сервере нет настроек, подключение отключится.</label>\n<button name=\"action\" value=\"reset\">Вернуть настройки сервера</button></form></details>")
-    ;  } 
+    ;  }
     ; __append("\n</section>")
-    ;  } 
+    ;  }
     ; __append("\n\n")
+    ;  }
+    ; __append("\n")
   }
   return __output;
 
@@ -1539,31 +1606,31 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ;  const stamp=n=>new Date(n).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}), waiting=probe.state==='waiting' 
+    ;  const stamp=n=>new Date(n).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}), waiting=probe.state==='waiting'
     ; __append("\n<section class=\"box\" id=\"mail-test\" data-state=\"")
     ; __append(escapeFn(probe.state||'idle'))
     ; __append("\">\n<h2>Проверка почты с ответом</h2>\n")
-    ;  if(locals.testNotice){ 
+    ;  if(locals.testNotice){
     ; __append("<p role=\"status\">")
     ; __append(escapeFn(testNotice))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!probe.ready){ 
+    ;  if(!probe.ready){
     ; __append("<p>Сначала подключите SMTP и IMAP ниже.</p>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n")
-    ;  if(probe.state){ 
+    ;  if(probe.state){
     ; __append("\n<p>Получатель · ")
     ; __append(escapeFn(probe.to))
     ; __append(" · время московское</p>\n")
-    ;  if(probe.accepted){ 
+    ;  if(probe.accepted){
     ; __append("<p><strong>SMTP</strong> · сервер принял письмо в ")
     ; __append(escapeFn(stamp(probe.accepted)))
     ; __append(".</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(waiting){ 
+    ;  if(waiting){
     ; __append("\n<p><strong>IMAP</strong> · ждём ответ до ")
     ; __append(escapeFn(stamp(probe.deadline)))
     ; __append(". Откройте письмо «КиМ · Проверка почты», нажмите «Ответить» и отправьте несколько слов с того же адреса.</p>\n<p role=\"status\">")
@@ -1574,26 +1641,26 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"started\" value=\"")
     ; __append(escapeFn(probe.started))
     ; __append("\">\n<button name=\"action\" value=\"check\">Проверить ответ сейчас</button><button name=\"action\" value=\"cancel\" class=\"sub\">Остановить ожидание</button></form>\n")
-    ;  }else if(probe.state==='received'){ 
+    ;  }else if(probe.state==='received'){
     ; __append("\n<p role=\"status\"><strong>IMAP · ответ найден в ")
     ; __append(escapeFn(stamp(probe.received)))
     ; __append(".</strong> Отправка и приём работают.</p>\n")
-    ;  }else if(probe.state==='expired'){ 
+    ;  }else if(probe.state==='expired'){
     ; __append("<p role=\"status\">За 30 минут ответ не найден. Проверьте папку IMAP, спам и адрес отправителя ответа.</p>\n")
-    ;  }else if(probe.state==='sending'){ 
+    ;  }else if(probe.state==='sending'){
     ; __append("<p>Отправляем письмо…</p>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p role=\"status\">SMTP не подтвердил отправку. Проверьте настройки и почту получателя перед повтором.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!waiting&&probe.state!=='sending'){ 
+    ;  if(!waiting&&probe.state!=='sending'){
     ; __append("\n<form method=\"post\" action=\"/admin/mail-test\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<label>Второй адрес, с которого вы сможете ответить<input type=\"email\" name=\"to\" maxlength=\"254\" required autocomplete=\"off\" placeholder=\"Например, ваша личная почта\"></label>\n<button name=\"action\" value=\"send\">Отправить тестовое письмо</button>\n<p>Используются сохранённые настройки. Ответ проверяем 30 минут. Текст ответа в панели не сохраняется.</p>\n</form>\n")
-    ;  } 
-    ;  } 
+    ;  }
+    ;  }
     ; __append("</section>\n")
   }
   return __output;
@@ -1622,11 +1689,11 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ;  const date=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}) 
+    ;  const date=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})
     ; __append("\n")
-    ;  if(section==='users'){ 
+    ;  if(section==='users'){
     ; __append("\n<p>Администратор управляет всеми разделами и пользователями. Для сотрудника отметьте доступные разделы и действия. Выбор действия автоматически даёт просмотр раздела.</p>\n")
-    ;  for(const u of [{email:'',role:'staff',permissions:[]},...users]){ 
+    ;  for(const u of [{email:'',role:'staff',permissions:[]},...users]){
     ; __append("\n<details class=\"user-record\"><summary>")
     ; __append(escapeFn(u.email||"Добавить пользователя"))
     ; __append(" · ")
@@ -1640,7 +1707,7 @@ function encode_char(c) {
     ; __append("\" ")
     ; __append(escapeFn(u.email?'readonly':''))
     ; __append("></label>\n<label class=\"role-choice\">Роль<select name=\"role\">")
-    ;  for(const [k,v] of Object.entries(roles)){ 
+    ;  for(const [k,v] of Object.entries(roles)){
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\" ")
@@ -1648,9 +1715,9 @@ function encode_char(c) {
     ; __append(">")
     ; __append(escapeFn(v))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<fieldset class=\"permissions\"><legend>Доступ сотрудника</legend>\n")
-    ;  for(const [key,actions] of Object.entries(grants)){ 
+    ;  for(const [key,actions] of Object.entries(grants)){
     ; __append("\n<div><label><input type=\"checkbox\" name=\"rights\" value=\"")
     ; __append(escapeFn(key))
     ; __append("\" ")
@@ -1658,7 +1725,7 @@ function encode_char(c) {
     ; __append("><strong>")
     ; __append(escapeFn(names[key]))
     ; __append("</strong> · просмотр</label>\n")
-    ;  for(const [action,label] of Object.entries(actions)){ 
+    ;  for(const [action,label] of Object.entries(actions)){
     ; __append("<label><input type=\"checkbox\" name=\"rights\" value=\"")
     ; __append(escapeFn(action))
     ; __append("\" ")
@@ -1666,9 +1733,9 @@ function encode_char(c) {
     ; __append(">")
     ; __append(escapeFn(label))
     ; __append("</label>")
-    ;  } 
+    ;  }
     ; __append("</div>\n")
-    ;  } 
+    ;  }
     ; __append("</fieldset>\n<label>")
     ; __append(escapeFn(u.email?'Новый пароль, если нужно изменить':'Пароль от 16 символов'))
     ; __append("<input type=\"password\" name=\"password\" minlength=\"16\" maxlength=\"256\" autocomplete=\"new-password\" ")
@@ -1676,35 +1743,35 @@ function encode_char(c) {
     ; __append("></label>\n<button>")
     ; __append(escapeFn(u.email?'Сохранить':'Добавить пользователя'))
     ; __append("</button>\n")
-    ;  if(u.email){ 
+    ;  if(u.email){
     ; __append("<details><summary>Отозвать доступ</summary><button name=\"action\" value=\"remove\">Удалить пользователя и убрать из уведомлений</button></details>")
-    ;  } 
+    ;  }
     ; __append("</form></details>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else if(section==='routes'){ 
+    ;  }else if(section==='routes'){
     ; __append("\n")
-    ;  if(ownerView){ 
+    ;  if(ownerView){
     ; __append("<div class=\"q-tools\"><a class=\"btn\" href=\"/admin/mailbox#smtp\">Исходящая почта</a><a class=\"btn\" href=\"/admin/mailbox#imap\">Входящая почта</a><a class=\"btn\" href=\"#max\">MAX</a></div>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(alerts){ 
+    ;  if(alerts){
     ; __append( include('priest-alerts') )
-    ;  } 
+    ;  }
     ; __append("\n<p>Все события попадают в журнал. Для отправки по почте укажите адреса через запятую. Пустое поле отключает письма. Тексты записок и адреса подписчиков в уведомления не входят.</p>\n<p>")
     ; __append(escapeFn(enabled?'Почта настроена':'Для отправки писем настройте SMTP'))
     ; __append("</p>\n")
-    ;  if(users.length){ 
+    ;  if(users.length){
     ; __append("<p>Пользователи · ")
     ; __append(escapeFn(users.map(u=>u.email).join(', ')))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n<form class=\"box\" method=\"post\"><fieldset ")
     ; __append(escapeFn(write?"":"disabled"))
     ; __append("><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n")
-    ;  for(const [k,v] of Object.entries(events)){ 
+    ;  for(const [k,v] of Object.entries(events)){
     ; __append("<label>")
     ; __append(escapeFn(v))
     ; __append("<input name=\"")
@@ -1712,43 +1779,43 @@ function encode_char(c) {
     ; __append("\" value=\"")
     ; __append(escapeFn((routes[k]||[]).join(', ')))
     ; __append("\" placeholder=\"Только журнал\"></label>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(write){ 
+    ;  if(write){
     ; __append("<button>Сохранить получателей</button>")
-    ;  } 
+    ;  }
     ; __append("</fieldset></form>\n")
-    ;  }else if(section==='contacts'){ 
+    ;  }else if(section==='contacts'){
     ; __append("\n<p>Подтверждённых подписок · ")
     ; __append(escapeFn(contacts.length))
     ; __append(". Один адрес может получать несколько видов писем.</p>\n")
-    ;  if(legacy){ 
+    ;  if(legacy){
     ; __append("<p>Прежних адресов без нового подтверждения · ")
     ; __append(escapeFn(legacy))
     ; __append(". Они исключены из отправок и выгрузок.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!enabled){ 
+    ;  if(!enabled){
     ; __append("<p>Форма подписки появится после настройки SMTP.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const [key,title] of Object.entries(channels)){const n=contacts.filter(c=>c.topic===key).length 
+    ;  for(const [key,title] of Object.entries(channels)){const n=contacts.filter(c=>c.topic===key).length
     ; __append("\n<p>")
     ; __append(escapeFn(title))
     ; __append(" · ")
     ; __append(escapeFn(n))
     ; __append(" ")
-    ;  if(n&&key!=='opening'&&can('exportCSV')){ 
+    ;  if(n&&key!=='opening'&&can('exportCSV')){
     ; __append("<a href=\"/admin/contacts.csv?topic=")
     ; __append(escapeFn(key))
     ; __append("\">Скачать CSV</a>")
-    ;  } 
+    ;  }
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('sendBulletin')&&enabled){ 
+    ;  if(can('sendBulletin')&&enabled){
     ; __append("\n")
-    ;  if(preview){ 
+    ;  if(preview){
     ; __append("\n<section class=\"box\"><h2>Проверка письма</h2><p>")
     ; __append(escapeFn(channels[preview.topic]))
     ; __append(" · получателей в этой группе — ")
@@ -1762,31 +1829,31 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"nonce\" value=\"")
     ; __append(escapeFn(preview.nonce))
     ; __append("\">\n")
-    ;  if(preview.ids.length){ 
+    ;  if(preview.ids.length){
     ; __append("\n")
-    ;  if(preview.topic==='opening'){ 
+    ;  if(preview.topic==='opening'){
     ; __append("<label><input type=\"checkbox\" name=\"room\" value=\"yes\" required> Помещение готово. Доступность, вместимость, ответственные и расписание проверены. Настоятель согласовал программу.</label>")
-    ;  } 
+    ;  }
     ; __append("\n<label><input required type=\"checkbox\" name=\"confirm\" value=\"yes\"> Проверил письмо и выбранную тему</label>\n<button name=\"action\" value=\"send\">Отправить до ")
     ; __append(escapeFn(preview.ids.length))
     ; __append(" писем</button>")
-    ;  } 
+    ;  }
     ; __append("\n<button name=\"action\" value=\"cancel\" formnovalidate>Закрыть без отправки</button></form></section>")
-    ;  } 
+    ;  }
     ; __append("\n<details class=\"box\"><summary>Подготовить письмо</summary>\n<p>Не более 25 получателей за раз. Для следующей группы повторите предпросмотр того же текста. Изменённый текст считается новым выпуском. Разовое извещение отправляет только владелец.</p>\n<form method=\"post\" action=\"/admin/contacts/issue\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<label>Кому<select name=\"topic\" required><option value=\"\">Выберите подписку</option>\n")
-    ;  for(const [k,v] of Object.entries(channels)){if(k!=='opening'||ownerView){ 
+    ;  for(const [k,v] of Object.entries(channels)){if(k!=='opening'||ownerView){
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\">")
     ; __append(escapeFn(v))
     ; __append("</option>")
-    ;  }} 
+    ;  }}
     ; __append("</select></label>\n<label>Тема письма<input name=\"subject\" required maxlength=\"160\"></label>\n<label>Текст<textarea name=\"body\" rows=\"9\" required maxlength=\"6000\"></textarea></label>\n<button name=\"action\" value=\"preview\">Проверить перед отправкой</button></form></details>\n")
-    ;  if(issues.length){ 
+    ;  if(issues.length){
     ; __append("<details class=\"box\"><summary>Последние отправки</summary>\n")
-    ;  for(const i of issues){ 
+    ;  for(const i of issues){
     ; __append("<p>")
     ; __append(escapeFn(date(i.created)))
     ; __append(" · ")
@@ -1798,17 +1865,17 @@ function encode_char(c) {
     ; __append(" из ")
     ; __append(escapeFn(i.attempted))
     ; __append("</p>\n")
-    ;  if(ownerView||i.topic!=='opening'){ 
+    ;  if(ownerView||i.topic!=='opening'){
     ; __append("<form method=\"post\" action=\"/admin/contacts/issue\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"issue\" value=\"")
     ; __append(escapeFn(i.id))
     ; __append("\">\n<button name=\"action\" value=\"resume\">Проверить следующую группу</button></form>")
-    ;  } } 
+    ;  } }
     ; __append("\n<p>При неопределённом результате проверьте журнал почтового сервера. Автоповтор отключён.</p></details>")
-    ;  }} 
+    ;  }}
     ; __append("\n")
-    ;  for(const c of contacts){ 
+    ;  for(const c of contacts){
     ; __append("<details class=\"box\"><summary>")
     ; __append(escapeFn(c.email))
     ; __append(" · ")
@@ -1820,19 +1887,19 @@ function encode_char(c) {
     ; __append(" · Подтверждение ")
     ; __append(escapeFn(date(c.confirmed)))
     ; __append("</p>\n")
-    ;  if(write){ 
+    ;  if(write){
     ; __append("<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(c.id))
     ; __append("\"><button>Удалить контакт</button></form>")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n<p>Последние 200 событий · Московское время</p>\n")
-    ;  for(const a of activity){ 
+    ;  for(const a of activity){
     ; __append("<article class=\"box\"><strong>")
     ; __append(escapeFn(events[a.kind]))
     ; __append("</strong><div>")
@@ -1842,9 +1909,9 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(a.status))
     ; __append("</div></article>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("\n")
   }
   return __output;
@@ -1873,26 +1940,44 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; __append("<section class=\"box\">\n<h2>Уведомления священнику</h2>\n<p>Для почты укажите получателей в первых двух полях ниже. В уведомлении будут номер вопроса и ссылка на закрытую переписку. В личном чате MAX священник может открыть текст по кнопке «Читать». Имя и почту из полей формы бот не показывает.</p>\n<p>В очереди · ")
+    ; __append("<section class=\"box\">\n<h2>Уведомления священнику</h2>\n")
+    ;  if(alerts.paused){
+    ; __append("<p role=\"status\">На время обслуживания уведомления и ответы через MAX приостановлены. Очередь сохранена.</p>")
+    ;  }else{
+    ; __append("\n<p>Для почты укажите получателей в первых двух полях ниже. В уведомлении будут номер вопроса и ссылка на закрытую переписку. В личном чате MAX священник может открыть текст по кнопке «Читать». Имя и почту из полей формы бот не показывает.</p>\n<p>В очереди · ")
     ; __append(escapeFn(alerts.pending))
     ; __append("　 Ошибки за семь дней · ")
     ; __append(escapeFn(alerts.failed))
     ; __append("</p>\n")
-    ;  if(alerts.failed){ 
+    ;  if(alerts.mailErrors||alerts.maxErrors){
+    ; __append("\n<p role=\"alert\">Не удалось передать часть уведомлений. По почте · ")
+    ; __append(escapeFn(alerts.mailErrors))
+    ; __append(". В MAX · ")
+    ; __append(escapeFn(alerts.maxErrors))
+    ; __append(". В эти числа входят и те уведомления, которые сайт ещё попробует отправить.</p>\n")
+    ;  }
+    ; __append("\n")
+    ;  if(alerts.failed){
     ; __append("\n<form method=\"post\" action=\"/admin/priest-alerts\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><button name=\"op\" value=\"retry\">Повторить неудачные отправки</button></form>\n")
-    ;  } 
+    ;  }
     ; __append("\n<h3 id=\"max\">Личные сообщения в MAX</h3>\n")
-    ;  if(!alerts.connected){ 
+    ;  if(alerts.voice){
+    ; __append("\n<p>Для диктовки указан локальный распознаватель. В ответ на вопрос отправьте одну запись до трёх минут без подписи. Проверьте текст. Чтобы исправить его, ответьте на черновик новой записью или полным текстом. Подтвердите отправку в течение десяти минут или отмените её. Запись и черновик останутся в личном чате MAX.</p>\n")
+    ;  }else{
+    ; __append("\n<p>Диктовка отключена. Для неё нужны FFmpeg и локальный Whisper на сервере прихода. Ответ можно написать в личном чате.</p>\n")
+    ;  }
+    ; __append("\n")
+    ;  if(!alerts.connected){
     ; __append("\n<p>Подключите отдельного бота прихода. Для приёма ответов сайту нужен публичный адрес с HTTPS.</p>\n<form method=\"post\" action=\"/admin/priest-alerts\" autocomplete=\"off\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<label>Токен бота<input name=\"token\" type=\"password\" autocomplete=\"new-password\" maxlength=\"512\" required></label>\n<button name=\"op\" value=\"connect\">Подключить MAX</button></form>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n<p>Подключён бот «")
     ; __append(escapeFn(alerts.name))
     ; __append("».</p>\n")
-    ;  for(const b of alerts.bindings){ 
+    ;  for(const b of alerts.bindings){
     ; __append("\n<form method=\"post\" action=\"/admin/priest-alerts\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -1900,29 +1985,30 @@ function encode_char(c) {
     ; __append("\">\n<strong>")
     ; __append(escapeFn(b.email))
     ; __append("</strong>\n")
-    ;  if(b.valid){ 
+    ;  if(b.valid){
     ; __append("\n<label><input name=\"question\" type=\"checkbox\" ")
     ; __append(escapeFn(b.kinds.includes('question')?'checked':''))
     ; __append("> Новые вопросы</label>\n<label><input name=\"letter\" type=\"checkbox\" ")
     ; __append(escapeFn(b.kinds.includes('letter')?'checked':''))
     ; __append("> Ответные письма</label>\n<button name=\"op\" value=\"edit\">Сохранить</button>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>Учётная запись изменилась. Удалите привязку и создайте новую.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<button name=\"op\" value=\"remove\" class=\"sub\">Отключить получателя</button>\n</form>\n")
-    ;  } 
+    ;  }
     ; __append("\n<details><summary>Подключить получателя</summary>\n<p>Выберите учётную запись с правом отвечать. Передайте одноразовый код лично владельцу этой записи. Он должен отправить команду боту в личном чате.</p>\n<form method=\"post\" action=\"/admin/priest-alerts\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<label>Получатель<select name=\"email\">")
-    ;  for(const p of alerts.choices){ 
+    ;  for(const p of alerts.choices){
     ; __append("<option>")
     ; __append(escapeFn(p.email))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<label><input name=\"question\" type=\"checkbox\" checked> Новые вопросы</label>\n<label><input name=\"letter\" type=\"checkbox\" checked> Ответные письма</label>\n<button name=\"op\" value=\"pair\">Создать код на 10 минут</button></form></details>\n<p>Напишите боту «Меню» в личном чате. Через сутки без ответа бот напомнит о вопросе один раз. На последней странице истории можно отложить вопрос или убрать его в личный архив.</p>\n<p>В MAX нажмите «Читать» для одного сообщения или «История» для всей переписки. Выберите «Ответить» на тексте письма или на последней странице истории. Подтвердите отправку кнопкой бота. Прочитанный текст остаётся в личном чате MAX. Прихожанин получит письмо по электронной почте.</p>\n<details><summary>Отключить бота и удалить привязки</summary>\n<form method=\"post\" action=\"/admin/priest-alerts\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><button name=\"op\" value=\"disconnect\">Отключить MAX</button></form></details>\n")
-    ;  } 
+    ;  }
+    ;  }
     ; __append("</section>\n")
   }
   return __output;
@@ -1952,11 +2038,11 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ; __append("<div class=\"editorial\">\n")
-    ;  if(!current){ 
+    ;  if(!current){
     ; __append("\n")
-    ;  if(!q&&!status){ 
+    ;  if(!q&&!status){
     ; __append("<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст. Ссылки на формы ведут на сайт.</p>\n")
-    ;  for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){ 
+    ;  for(const a of [...rows,...missing].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){
     ; __append("\n<p><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(a.id))
     ; __append("\">")
@@ -1966,23 +2052,23 @@ function encode_char(c) {
     ; __append("</a> — ")
     ; __append(escapeFn(stages[a.stage]||'До импорта'))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n<p>В редакции — ")
     ; __append(escapeFn(count))
     ; __append(". Материалы видны только сотрудникам с доступом к разделу.</p>\n")
-    ;  if(!q&&!status){ 
+    ;  if(!q&&!status){
     ; __append("\n")
-    ;  if(Math.min(reserve.days,reserve.notes)<7){ 
+    ;  if(Math.min(reserve.days,reserve.notes)<7){
     ; __append("<p role=\"alert\">Запас меньше недели. Проверьте календарь чтений и бесед.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
     ; __append( include('calendar-plan') )
     ; __append( include('library') )
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue 
+    ;  if(can('editArticles')&&missing.length){ for(const [key,label] of [['first','Материалы 01–12'],['second','Материалы 13–24'],['third','Материалы 25–50'],['fourth','Материалы 51–100'],['book','Домашний молитвослов'],['rules','Молитвослов · четыре главы'],['full','Молитвослов · полные правила и последования'],['days','Беседы по Евангелию']]){const group=missing.filter(a=>batch(a.id)===key);if(!group.length)continue
     ; __append("\n<details class=\"box\" ")
     ; __append(escapeFn(!count&&key==='first'?'open':''))
     ; __append("><summary>")
@@ -1990,7 +2076,7 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(group.length))
     ; __append("</summary>\n<p>Проверьте список. Импорт добавит только новые черновики.</p>\n")
-    ;  for(const a of group){ 
+    ;  for(const a of group){
     ; __append("<details><summary>")
     ; __append(escapeFn(a.id))
     ; __append(" · ")
@@ -2000,20 +2086,20 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(a.path))
     ; __append(" ")
-    ;  if(a.volume){ 
+    ;  if(a.volume){
     ; __append("· Вордстат за год, все регионы — ")
     ; __append(escapeFn(a.volume))
-    ;  } 
+    ;  }
     ; __append("</p>")
-    ;  if(a.answer){ 
+    ;  if(a.answer){
     ; __append("<p>")
     ; __append(escapeFn(a.answer))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("<pre>")
     ; __append(escapeFn(a.body))
     ; __append("</pre></details>")
-    ;  } 
+    ;  }
     ; __append("\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"batch\" value=\"")
@@ -2021,13 +2107,13 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"ids\" value=\"")
     ; __append(escapeFn(group.map(x=>x.id).join(',')))
     ; __append("\">\n<button name=\"op\" value=\"import\">Добавить в черновики</button></form></details>\n")
-    ;  }}else if(!count){ 
+    ;  }}else if(!count){
     ; __append("<p>Пока нет материалов. Для импорта нужны редакционный план и папка project/pilot на сервере.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<form class=\"filter\"><label>Поиск по тексту и запросу<input name=\"q\" maxlength=\"200\" value=\"")
     ; __append(escapeFn(q))
     ; __append("\"></label>\n<label>Статус<select name=\"status\"><option value=\"\">Все материалы</option>")
-    ;  for(const [k,v] of Object.entries(stages)){ 
+    ;  for(const [k,v] of Object.entries(stages)){
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\" ")
@@ -2035,13 +2121,13 @@ function encode_char(c) {
     ; __append(">")
     ; __append(escapeFn(v))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label><button>Найти</button></form>\n")
-    ;  if(count&&!rows.length){ 
+    ;  if(count&&!rows.length){
     ; __append("<p>Совпадений нет. <a href=\"?\">Сбросить фильтры</a></p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const a of rows){ 
+    ;  for(const a of rows){
     ; __append("<a class=\"story\" href=\"?id=")
     ; __append(escapeFn(a.id))
     ; __append("\"><span>")
@@ -2052,18 +2138,18 @@ function encode_char(c) {
     ; __append(escapeFn(stages[a.stage]))
     ; __append(" · v")
     ; __append(escapeFn(a.rev))
-    ;  if(a.online){ 
+    ;  if(a.online){
     ; __append(" · На сайте v")
     ; __append(escapeFn(a.online.rev))
-    ;  } 
-    ;  if(a.scheduled){ 
+    ;  }
+    ;  if(a.scheduled){
     ; __append(" · Запланировано v")
     ; __append(escapeFn(a.scheduled.rev))
-    ;  } 
+    ;  }
     ; __append("</span></a>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else{ const latest=shown===current 
+    ;  }else{ const latest=shown===current
     ; __append("\n<a href=\"/admin/articles\">← Все материалы</a>\n<p>")
     ; __append(escapeFn(stages[shown.stage]))
     ; __append(" · Версия ")
@@ -2075,23 +2161,23 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(doc.path))
     ; __append("</p>\n")
-    ;  if(doc.id.startsWith('day-')){ 
+    ;  if(doc.id.startsWith('day-')){
     ; __append("<p><a href=\"/calendar.html?date=")
     ; __append(escapeFn(doc.id.slice(4)))
     ; __append("#gospel\" target=\"_blank\" rel=\"noopener\">Сверить отрывок и толкование</a></p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(shown.comment){ 
+    ;  if(shown.comment){
     ; __append("<p class=\"feedback\">")
     ; __append(escapeFn(shown.comment))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!latest){ 
+    ;  if(!latest){
     ; __append("\n<a href=\"?id=")
     ; __append(escapeFn(doc.id))
     ; __append("\">Вернуться к текущей редакции</a>\n<details class=\"box\"><summary>Сравнить с текущей редакцией</summary>\n")
-    ;  for(const k of ['title','answer','author','body','seo']){if(doc[k]===current.doc[k])continue 
+    ;  for(const k of ['title','answer','author','body','seo']){if(doc[k]===current.doc[k])continue
     ; __append("\n<div class=\"comparison\"><div><b>Версия ")
     ; __append(escapeFn(shown.rev))
     ; __append("</b><pre>")
@@ -2099,49 +2185,49 @@ function encode_char(c) {
     ; __append("</pre></div><div><b>Сейчас</b><pre>")
     ; __append(escapeFn(current.doc[k]))
     ; __append("</pre></div></div>\n")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(evidence&&(can('editArticles')||can('reviewArticles'))){ 
+    ;  if(evidence&&(can('editArticles')||can('reviewArticles'))){
     ; __append("\n<details class=\"box\" data-source-review ")
     ; __append(escapeFn(evidence.matches?'':'open'))
     ; __append(">\n<summary>Источники и вопросы к выпуску · ")
     ; __append(escapeFn(evidence.date))
     ; __append("</summary>\n")
-    ;  if(evidence.matches){ 
+    ;  if(evidence.matches){
     ; __append("<p>Текст и заголовки совпадают со сверенной редакцией плана.</p>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p role=\"alert\">Эта версия отличается от сверенной. Заново проверьте изменённые места. Ниже приведены сведения о редакции из плана.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<p>")
     ; __append(escapeFn(evidence.finding))
     ; __append("</p>\n<p><strong>")
     ; __append(escapeFn(evidence.basis))
     ; __append("</strong></p>\n<ol>")
-    ;  for(const ref of evidence.references){ 
+    ;  for(const ref of evidence.references){
     ; __append("\n<li>")
-    ;  if(ref.href){ 
+    ;  if(ref.href){
     ; __append("<a href=\"")
     ; __append(escapeFn(ref.href))
     ; __append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
     ; __append(escapeFn(ref.label))
     ; __append("</a>")
-    ;  }else{ 
+    ;  }else{
     ; __append("<code>")
     ; __append(escapeFn(ref.label))
     ; __append("</code>")
-    ;  } 
+    ;  }
     ; __append("</li>\n")
-    ;  } 
+    ;  }
     ; __append("</ol>\n<p><b>Перед выпуском</b></p><p>")
     ; __append(escapeFn(evidence.question))
     ; __append("</p>\n<p>Авторство, сверку источников и богословское согласование редакция подтверждает отдельно.</p>\n</details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(latest&&can('editArticles')){ 
+    ;  if(latest&&can('editArticles')){
     ; __append("\n")
-    ;  if(suggestion){ 
+    ;  if(suggestion){
     ; __append("\n<details class=\"box\"><summary>Поиск и краткий ответ · рекомендации редактору</summary>\n<p>Запрос «")
     ; __append(escapeFn(doc.query))
     ; __append("». Вордстат за декабрь 2025 — ноябрь 2026, все регионы · ")
@@ -2153,12 +2239,12 @@ function encode_char(c) {
     ; __append("</p>\n<p>")
     ; __append(escapeFn(suggestion.note))
     ; __append("</p>\n<p>Сверьте факты, цитаты и ссылки перед выпуском. На общей странице заголовок для поиска задаёт первый опубликованный материал по номеру. На страницах прихода сохраняется название раздела.</p>\n")
-    ;  if(!doc.body.includes('https://')){ 
+    ;  if(!doc.body.includes('https://')){
 
     ; __append("<p>В тексте нет внешней ссылки. Для местных сведений уточните данные в приходе. Для справки укажите источник.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<details><summary>Связанные темы</summary><ul>")
-    ;  for(const item of suggestion.links){ 
+    ;  for(const item of suggestion.links){
     ; __append("\n<li><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(item.id))
     ; __append("\">")
@@ -2166,17 +2252,17 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(item.title))
     ; __append("</a></li>")
-    ;  } 
+    ;  }
     ; __append("</ul></details>\n")
-    ;  if(suggestion.body!==doc.body){ 
+    ;  if(suggestion.body!==doc.body){
     ; __append("\n<details><summary>Сравнить с текстом из редакционного плана</summary>\n<p>Ваша версия сохранена. Нужные фрагменты можно перенести в форму редактирования.</p>\n<div class=\"comparison\"><div><b>В редакции</b><pre>")
     ; __append(escapeFn(doc.body))
     ; __append("</pre></div><div><b>В плане</b><pre>")
     ; __append(escapeFn(suggestion.body))
     ; __append("</pre></div></div></details>\n")
-    ;  } 
+    ;  }
     ; __append("\n</details>")
-    ;  } 
+    ;  }
     ; __append("\n<details class=\"box\"><summary>Редактировать текст и данные для поиска</summary>\n<form method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -2196,102 +2282,102 @@ function encode_char(c) {
     ; __append("</textarea></label>\n<label>Заголовок для поиска<input name=\"seo\" maxlength=\"200\" value=\"")
     ; __append(escapeFn(doc.seo))
     ; __append("\"></label>\n")
-    ;  if(Number(doc.id)>0){ 
+    ;  if(needsChecks(doc.id)){
     ; __append("\n<fieldset><legend>Проверка этой версии</legend>\n")
-    ;  if(doc.sourceBy){ 
+    ;  if(doc.sourceBy){
     ; __append("<p>Предыдущая сверка — ")
     ; __append(escapeFn(doc.sourceBy))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n<label>Издание, страница или ссылка на источник<input name=\"sourceNote\" maxlength=\"400\" value=\"")
     ; __append(escapeFn(doc.sourceNote||''))
-    ; __append("\"></label>\n<label><input name=\"verified\" type=\"checkbox\" value=\"yes\"> Сверил текст с источником</label>\n<label><input name=\"linksOK\" type=\"checkbox\" value=\"yes\"> Проверил ссылки и действие в конце текста</label>\n<label>Дата анализа после выпуска<input type=\"date\" name=\"reviewDate\" value=\"")
+    ; __append("\"></label>\n<label><input name=\"verified\" type=\"checkbox\" value=\"yes\"> Сверил текст с источником</label>\n<label>На каком основании можно опубликовать текст<input name=\"rightsNote\" maxlength=\"400\" value=\"")
+    ; __append(escapeFn(doc.rightsNote||''))
+    ; __append("\"></label>\n<label><input name=\"rightsOK\" type=\"checkbox\" value=\"yes\"> Проверил право на публикацию текста и цитат</label>\n<label><input name=\"linksOK\" type=\"checkbox\" value=\"yes\"> Проверил ссылки и действие в конце текста</label>\n<label>Кто отвечает за выпуск<input name=\"responsible\" maxlength=\"160\" value=\"")
+    ; __append(escapeFn(doc.responsible||''))
+    ; __append("\"></label>\n<label>Дата разбора после выпуска по Москве<input type=\"date\" name=\"reviewDate\" value=\"")
     ; __append(escapeFn(doc.reviewDate||''))
     ; __append("\"></label>\n<p>При правках отметки нужно поставить заново. Они не заменяют согласование со священником.</p></fieldset>")
-    ;  } 
+    ;  }
     ; __append("\n<label>Что изменилось<input name=\"comment\" maxlength=\"1200\"></label>\n<p>После сохранения откроется новая версия черновика. Её потребуется проверить заново.</p>\n<button name=\"op\" value=\"save\">Сохранить и посмотреть</button>\n</form></details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!['rules','book','fourth','full'].includes(batch(doc.id))){ 
     ; __append( include('release',{latest}) )
-    ;  } 
     ; __append("\n<article class=\"reading\">\n<small>КиМ · Редакционный просмотр</small>\n<h2>")
     ; __append(escapeFn(doc.title))
     ; __append("</h2>\n")
-    ;  if(['fourth','book','rules','full'].includes(batch(doc.id))){ 
-    ; __append("<p>Только черновик. Выпуск закрыт.</p>")
-    ;  }else if(doc.author){ 
+    ;  if(doc.author){
     ; __append("<p>")
     ; __append(escapeFn(doc.author))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(doc.answer){ 
+    ;  if(doc.answer){
     ; __append("<blockquote>")
     ; __append(escapeFn(doc.answer))
     ; __append("</blockquote>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(books.length){ 
+    ;  if(books.length){
     ; __append("\n<nav aria-label=\"Другие главы молитвослова\"><strong>Молитвослов</strong><ul>\n")
-    ;  for(const book of books){ 
+    ;  for(const book of books){
     ; __append("<li><a href=\"?id=")
     ; __append(escapeFn(book.id))
     ; __append("\">")
     ; __append(escapeFn(book.title))
     ; __append("</a></li>")
-    ;  } 
+    ;  }
     ; __append("\n</ul></nav>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(chapters.length){ 
+    ;  if(chapters.length){
     ; __append("\n<nav id=\"prayer-index\" aria-label=\"Оглавление главы\"><strong>В этой главе</strong><ol>\n")
-    ;  for(const c of chapters){ 
+    ;  for(const c of chapters){
     ; __append("<li><a href=\"#")
     ; __append(escapeFn(c.anchor))
     ; __append("\">")
     ; __append(escapeFn(c.title))
     ; __append("</a></li>")
-    ;  } 
+    ;  }
     ; __append("\n</ol></nav>")
-    ;  } 
+    ;  }
     ; __append("\n")
     ; __append( html )
     ; __append("\n")
-    ;  if(chapters.length){ 
+    ;  if(chapters.length){
     ; __append("<a href=\"#prayer-index\">К оглавлению главы ↑</a>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(next&&!books.some(x=>x.id===next.id)){ 
+    ;  if(next&&!books.some(x=>x.id===next.id)){
     ; __append("<a href=\"?id=")
     ; __append(escapeFn(next.id))
     ; __append("\">Дальше · ")
     ; __append(escapeFn(next.title))
     ; __append(" →</a>")
-    ;  } 
+    ;  }
     ; __append("\n</article>\n")
-    ;  for(const cycle of cycles){ 
+    ;  for(const cycle of cycles){
     ; __append("<details class=\"box\"><summary>Цикл · ")
     ; __append(escapeFn(cycle.title))
     ; __append("</summary><p>")
     ; __append(escapeFn(cycle.hint))
     ; __append("</p><ol>")
-    ;  for(const step of cycle.steps){ 
+    ;  for(const step of cycle.steps){
     ; __append("<li>")
-    ;  if(step.ready&&step.id!==doc.id){ 
+    ;  if(step.ready&&step.id!==doc.id){
     ; __append("<a href=\"?id=")
     ; __append(escapeFn(step.id))
     ; __append("\">")
     ; __append(escapeFn(step.title))
     ; __append("</a>")
-    ;  }else{ 
+    ;  }else{
     ; __append(escapeFn(step.title))
     ; __append(escapeFn(step.ready?'':' (до импорта)'))
-    ;  } 
+    ;  }
     ; __append("</li>")
-    ;  } 
+    ;  }
     ; __append("</ol></details>")
-    ;  } 
+    ;  }
     ; __append("\n<p>")
     ; __append(escapeFn(topicsFor(doc.id).map(t=>t.title).join(' · ')))
     ; __append("</p>\n<p>Вордстат № ")
@@ -2305,38 +2391,40 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
     ; __append(escapeFn(current.rev))
     ; __append("\">\n")
-    ;  if(!latest&&can('editArticles')){ 
+    ;  if(!latest&&can('editArticles')){
     ; __append("\n<input type=\"hidden\" name=\"version\" value=\"")
     ; __append(escapeFn(shown.rev))
     ; __append("\"><button name=\"op\" value=\"restore\">Восстановить как новый черновик</button>\n")
-    ;  }else if(latest){ 
+    ;  }else if(latest){
     ; __append("\n")
-    ;  if(current.stage==='review'&&can('reviewArticles')){ 
-    ; __append("\n<label>Подпись проверяющего для сайта<input name=\"reviewer\" maxlength=\"120\" placeholder=\"Имя и сан\"></label>\n<label>Замечания проверяющего<textarea name=\"comment\" maxlength=\"1200\"></textarea></label>\n<button name=\"op\" value=\"approve\">Проверено</button><button name=\"op\" value=\"return\">Вернуть с замечаниями</button>\n")
-    ;  } 
+    ;  if(current.stage==='review'&&can('reviewArticles')){
+    ; __append("\n<label>Подпись проверяющего для сайта<input name=\"reviewer\" maxlength=\"120\" placeholder=\"Имя и сан\"></label>\n<label>Замечания проверяющего<textarea name=\"comment\" maxlength=\"1200\"></textarea></label>\n")
+    ;  if(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit)){
+    ; __append("<button name=\"op\" value=\"approve\">Проверено</button>")
+    ;  }
+    ; __append("<button name=\"op\" value=\"return\">Вернуть с замечаниями</button>\n")
+    ;  }
     ; __append("\n")
-    ;  if(can('editArticles')&&current.stage!=='archive'){ 
+    ;  if(can('editArticles')&&current.stage!=='archive'){
     ; __append("\n")
-    ;  if(current.stage==='draft'){ 
+    ;  if(current.stage==='draft'){
     ; __append("<button name=\"op\" value=\"edit\">Взять в редактуру</button>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(['draft','editing'].includes(current.stage)){ 
+    ;  if(['draft','editing'].includes(current.stage)){
     ; __append("\n")
-    ;  if(['fourth','book','rules','full'].includes(batch(doc.id))){ 
-    ; __append("<p>Только черновик. Выпуск закрыт.</p>")
-    ;  }else if(doc.author){ 
+    ;  if(doc.author&&(!needsChecks(doc.id)||!issues.length&&(!guarded(doc.id)||doc.permit))){
     ; __append("<button name=\"op\" value=\"submit\">Передать на богословскую проверку</button>")
-    ;  }else{ 
+    ;  }else if(!doc.author){
     ; __append("<p>Чтобы передать текст на проверку, укажите автора.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("\n<button name=\"op\" value=\"archive\">В архив</button>")
-    ;  } 
-    ;  } 
+    ;  }
+    ;  }
     ; __append("\n</form>\n<h2>История версий</h2>\n")
-    ;  for(const v of versions){ 
+    ;  for(const v of versions){
     ; __append("<a class=\"story\" href=\"?id=")
     ; __append(escapeFn(doc.id))
     ; __append("&amp;version=")
@@ -2352,9 +2440,9 @@ function encode_char(c) {
     ; __append("</span><span>")
     ; __append(escapeFn(new Date(v.created).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
     ; __append(" мск</span></a>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("\n</div>\n")
   }
   return __output;
@@ -2384,7 +2472,7 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ; __append("<details class=\"box\"><summary>Чтения и беседы · ближайшие 14 дней</summary>\n")
-    ;  if(can("editArticles")){ 
+    ;  if(can("editArticles")){
     ; __append("<form method=\"post\" action=\"/admin/articles\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><label>Беседа на другую дату <input required name=\"day\" type=\"date\" min=\"")
@@ -2392,21 +2480,21 @@ function encode_char(c) {
     ; __append("\" max=\"")
     ; __append(escapeFn(lastReading))
     ; __append("\"></label> <button name=\"op\" value=\"newDay\">Добавить черновик</button></form>")
-    ;  } 
+    ;  }
     ; __append("\n<p>Запас чтений — ")
     ; __append(escapeFn(reserve.days))
     ; __append(" дн. Беседы без пропусков — ")
     ; __append(escapeFn(reserve.notes))
     ; __append(" дн. Учитываем опубликованные и назначенные не позже начала своего дня по Москве.</p>\n")
-    ;  if(reserve.days<7||reserve.notes<7){ 
+    ;  if(reserve.days<7||reserve.notes<7){
     ; __append("<b role=\"alert\">Запас меньше недели</b>")
-    ;  } 
+    ;  }
     ; __append("\n<p>Первый день без чтения — ")
     ; __append(escapeFn(reserve.first))
     ; __append(". Без готовой беседы — ")
     ; __append(escapeFn(reserve.next))
     ; __append(".</p>\n")
-    ;  for(const d of fortnight){ 
+    ;  for(const d of fortnight){
     ; __append("\n<div class=\"box\"><a href=\"/calendar.html?date=")
     ; __append(escapeFn(d.day))
     ; __append("#gospel\" target=\"_blank\" rel=\"noopener\">")
@@ -2414,13 +2502,13 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(d.ref||'Нет чтения'))
     ; __append("</a>\n")
-    ;  if(d.source){ 
+    ;  if(d.source){
     ; __append(" · <a href=\"")
     ; __append(escapeFn(d.source))
     ; __append("\" target=\"_blank\" rel=\"noopener\">Сверить источник</a>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(d.doc){ 
+    ;  if(d.doc){
     ; __append("<p><a href=\"?id=")
     ; __append(escapeFn(d.doc.id))
     ; __append("\">")
@@ -2428,14 +2516,14 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(d.doc.title))
     ; __append("</a></p>\n")
-    ;  if(d.doc.online){ 
+    ;  if(d.doc.online){
     ; __append("Опубликовано")
-    ;  }else if(d.doc.scheduled){ 
+    ;  }else if(d.doc.scheduled){
     ; __append("Запланировано")
     ; __append(escapeFn(d.ready?'':' после начала дня'))
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else if(d.ref&&can('editArticles')){ 
+    ;  }else if(d.ref&&can('editArticles')){
     ; __append("\n<form method=\"post\" action=\"/admin/articles\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
@@ -2443,11 +2531,11 @@ function encode_char(c) {
     ; __append("\"><button name=\"op\" value=\"newDay\">")
     ; __append(escapeFn(d.note?'Взять готовый черновик':'Начать беседу'))
     ; __append("</button></form>\n")
-    ;  } 
+    ;  }
     ; __append("</div>")
-    ;  } 
+    ;  }
     ; __append("</details>\n<details class=\"box\"><summary>Сезонные публикации · 2027</summary>\n<p>Вордстат · все регионы, снимок 28 декабря 2026 года. В календаре видны только выпущенные материалы. Окончание сезона убирает ссылку из подборки, сам материал остаётся по прежнему адресу.</p>\n")
-    ;  for(const s of seasonal){ 
+    ;  for(const s of seasonal){
     ; __append("<section class=\"box\"><h2>")
     ; __append(escapeFn(s.title))
     ; __append("</h2>\n<p>")
@@ -2467,9 +2555,9 @@ function encode_char(c) {
     ; __append(" из ")
     ; __append(escapeFn(s.annual.toLocaleString('ru-RU')))
     ; __append(" за год</p>\n")
-    ;  for(const a of s.items){ 
+    ;  for(const a of s.items){
     ; __append("<p>")
-    ;  if(a.rev){ 
+    ;  if(a.rev){
     ; __append("<a href=\"?id=")
     ; __append(escapeFn(a.id))
     ; __append("\">")
@@ -2477,15 +2565,15 @@ function encode_char(c) {
     ; __append("</a> · ")
     ; __append(escapeFn(a.online?'На сайте':a.scheduled?'Запланировано':stages[a.stage]))
     ; __append("\n")
-    ;  }else{ 
+    ;  }else{
     ; __append(escapeFn(a.title))
     ; __append(" · импортируйте партию ")
     ; __append(escapeFn(a.id<=12?'01–12':a.id<=24?'13–24':'25–50'))
-    ;  } 
+    ;  }
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("</section>")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
   }
   return __output;
@@ -2514,16 +2602,74 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; __append("<details class=\"box\"><summary>Библиотека · 100 материалов по десять</summary>\n")
-    ;  if(library.paused){ 
-    ; __append("<p>Расширение после сотого материала на паузе. Проверьте незавершённые партии и недельный запас календаря.</p>")
-    ;  } 
-    ; __append("\n<h3>Каких тем не хватило читателям</h3>\n<p>Добровольные отметки после поиска. Считаем обращения за 28 и 90 дней, без текста запроса и данных посетителя.</p>\n")
-    ;  if(!library.demand.length){ 
-    ; __append("<p>Пока нет отметок.</p>")
-    ;  } 
+    ;  for(const [title,items] of [['Первые выпуски',library.pilot],['Молитвослов',library.books]]){
+    ; __append("\n<details class=\"box\" data-release-queue><summary>")
+    ; __append(escapeFn(title))
+    ; __append(" · готово ")
+    ; __append(escapeFn(items.filter(a=>!a.issues.length).length))
+    ; __append(" из ")
+    ; __append(escapeFn(items.length))
+    ; __append("</summary>\n<p>Готовыми считаются проверенные версии, которые уже на сайте или запланированы к выпуску. Для материалов 51–100 и всех глав молитвослова нужен отдельный допуск владельца.</p>\n")
+    ;  for(const a of items){
+    ; __append("<p>\n")
+    ;  if(a.rev){
+    ; __append("<a href=\"?id=")
+    ; __append(escapeFn(a.id))
+    ; __append("\">")
+    ; __append(escapeFn(a.id))
+    ; __append(" · ")
+    ; __append(escapeFn(a.title))
+    ; __append("</a> · ")
+    ; __append(escapeFn(stages[a.stage]))
     ; __append("\n")
-    ;  for(const r of library.demand){ 
+    ;  }else if(Number(a.id)){
+    ; __append("<a href=\"/admin/articles/pilot/")
+    ; __append(escapeFn(a.id))
+    ; __append("\">")
+    ; __append(escapeFn(a.id))
+    ; __append(" · ")
+    ; __append(escapeFn(a.title))
+    ; __append("</a> · до импорта\n")
+    ;  }else{
+    ; __append(escapeFn(a.title))
+    ; __append(" · до импорта")
+    ;  }
+    ; __append("\n")
+    ;  if(a.rev&&a.issues.length){
+    ; __append("<br>Осталось проверить — ")
+    ; __append(escapeFn(a.issues.join(', ')))
+    ;  }
+    ; __append("\n")
+    ;  if(a.online){
+    ; __append(" · На сайте версия ")
+    ; __append(escapeFn(a.online.rev))
+    ;  }
+    ; __append("\n")
+    ;  if(a.scheduled){
+    ; __append(" · Запланирована версия ")
+    ; __append(escapeFn(a.scheduled.rev))
+    ;  }
+    ; __append("\n")
+    ;  if(a.reviewDate){
+    ; __append(" · ")
+    ; __append(escapeFn(a.reviewDue?'Пора оценить результат':'Дата разбора'))
+    ; __append(" ")
+    ; __append(escapeFn(a.reviewDate))
+    ;  }
+    ; __append("</p>")
+    ;  }
+    ; __append("\n</details>")
+    ;  }
+    ; __append("\n<details class=\"box\"><summary>Библиотека · 100 материалов по десять</summary>\n")
+    ;  if(library.paused){
+    ; __append("<p>Расширение после сотого материала на паузе. Проверьте незавершённые партии и недельный запас календаря.</p>")
+    ;  }
+    ; __append("\n<h3>Каких тем не хватило читателям</h3>\n<p>Добровольные отметки после поиска. Считаем обращения за 28 и 90 дней, без текста запроса и данных посетителя.</p>\n")
+    ;  if(!library.demand.length){
+    ; __append("<p>Пока нет отметок.</p>")
+    ;  }
+    ; __append("\n")
+    ;  for(const r of library.demand){
     ; __append("<p>")
     ; __append(escapeFn(r.title))
     ; __append(" · 28 дней — ")
@@ -2531,9 +2677,9 @@ function encode_char(c) {
     ; __append(" · 90 дней — ")
     ; __append(escapeFn(r.n90))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const b of library.batches){ 
+    ;  for(const b of library.batches){
     ; __append("\n<details class=\"box\"><summary>")
     ; __append(escapeFn(b.start))
     ; __append("–")
@@ -2541,7 +2687,7 @@ function encode_char(c) {
     ; __append(" · готово ")
     ; __append(escapeFn(b.ready))
     ; __append(" из 10</summary>\n")
-    ;  for(const a of b.items){ 
+    ;  for(const a of b.items){
     ; __append("<p><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(a.id))
     ; __append("\">")
@@ -2549,13 +2695,13 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(a.title))
     ; __append("</a>\n")
-    ;  if(a.rev){ 
+    ;  if(a.rev){
     ; __append(" · <a href=\"?id=")
     ; __append(escapeFn(a.id))
     ; __append("\">Карточка</a>")
-    ;  }else{ 
+    ;  }else{
     ; __append(" · до импорта")
-    ;  } 
+    ;  }
     ; __append("<br>\n")
     ; __append(escapeFn(a.query))
     ; __append(" · Вордстат за год — ")
@@ -2565,16 +2711,16 @@ function encode_char(c) {
     ; __append("<br>\n")
     ; __append(escapeFn(a.issues.length?'Осталось проверить — '+a.issues.join(', '):'Проверено'))
     ; __append("\n")
-    ;  if(a.reviewDate){ 
+    ;  if(a.reviewDate){
     ; __append(" · ")
     ; __append(escapeFn(a.reviewDue?'Пора оценить результат':'Анализ'))
     ; __append(" ")
     ; __append(escapeFn(a.reviewDate))
-    ;  } 
+    ;  }
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n</details>")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
   }
   return __output;
@@ -2604,11 +2750,104 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ; __append("<section class=\"box\">\n<h2>Выпуск материала</h2>\n")
-    ;  if(!online&&!scheduled){ 
-    ; __append("На сайте пока нет.")
-    ;  } 
+    ;  if(needsChecks(doc.id)){
+    ; __append("\n<p>Версия ")
+    ; __append(escapeFn(shown.rev))
+    ; __append(" · ")
+    ; __append(escapeFn(publicPath(doc)))
+    ; __append("</p>\n")
+    ;  if(doc.sourceNote){
+    ; __append("<p>Источник — ")
+    ; __append(escapeFn(doc.sourceNote))
+    ; __append(". ")
+    ; __append(escapeFn(doc.sourceBy?'Сверил — '+doc.sourceBy:'Сверка не подтверждена.'))
+    ; __append("</p>")
+    ;  }
     ; __append("\n")
-    ;  for(const [item,label,op] of [[online,'На сайте','withdraw'],[scheduled,'Запланировано','cancel']]){if(!item)continue 
+    ;  if(doc.rightsNote){
+    ; __append("<p>Основание для публикации — ")
+    ; __append(escapeFn(doc.rightsNote))
+    ; __append(". ")
+    ; __append(escapeFn(doc.rightsBy?'Проверил — '+doc.rightsBy:'Права не подтверждены.'))
+    ; __append("</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(doc.linksOK){
+    ; __append("<p>Ссылки и действие проверены.</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(doc.responsible){
+    ; __append("<p>За выпуск отвечает ")
+    ; __append(escapeFn(doc.responsible))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(doc.reviewer){
+    ; __append("<p>Богословская проверка — ")
+    ; __append(escapeFn(doc.reviewer))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(doc.reviewDate){
+    ; __append("<p>Дата разбора — ")
+    ; __append(escapeFn(doc.reviewDate))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(latest&&issues.length&&online?.rev!==shown.rev&&scheduled?.rev!==shown.rev){
+    ; __append("<p>Осталось проверить — ")
+    ; __append(escapeFn(issues.join(', ')))
+    ; __append(".</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(guarded(doc.id)){
+    ; __append("\n")
+    ;  if(doc.permit){
+    ; __append("<p>Владелец допустил текст версии ")
+    ; __append(escapeFn(doc.permit.rev))
+    ; __append(" к богословской проверке. После правок потребуется новый допуск.</p>\n")
+    ;  }else{
+    ; __append("<p>Для этой версии выпуск закрыт. После сверки карточки владелец сайта может допустить её к богословской проверке.</p>")
+    ;  }
+    ; __append("\n")
+    ;  if(latest&&primary&&can('publishArticles')){
+    ; __append("\n")
+    ;  if(!doc.permit&&!issues.length&&['draft','editing'].includes(current.stage)){
+    ; __append("\n<form method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(doc.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(shown.rev))
+    ; __append("\">\n<label><input type=\"checkbox\" name=\"confirm\" value=\"yes\" required> Карточку и текст версии ")
+    ; __append(escapeFn(shown.rev))
+    ; __append(" проверил. Допускаю к проверке только этот текст.</label>\n<button name=\"op\" value=\"allow\">Допустить к богословской проверке</button>\n<p>Публикацию нужно будет подтвердить отдельно.</p>\n</form>")
+    ;  }
+    ; __append("\n")
+    ;  if(doc.permit||online||scheduled){
+    ; __append("\n<details><summary>Отозвать допуск</summary>\n<form method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
+    ; __append(escapeFn(csrf))
+    ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
+    ; __append(escapeFn(doc.id))
+    ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
+    ; __append(escapeFn(shown.rev))
+    ; __append("\">\n<input type=\"hidden\" name=\"online\" value=\"")
+    ; __append(escapeFn(online?.token||''))
+    ; __append("\"><input type=\"hidden\" name=\"scheduled\" value=\"")
+    ; __append(escapeFn(scheduled?.token||''))
+    ; __append("\">\n<label><input type=\"checkbox\" name=\"confirm\" value=\"yes\" required> Вернуть карточку в черновики для повторной проверки")
+    ; __append(escapeFn(online?', снять с сайта версию '+online.rev:''))
+    ; __append(escapeFn(scheduled?', отменить выпуск версии '+scheduled.rev:''))
+    ; __append(".</label>\n<button name=\"op\" value=\"revoke\">Отозвать допуск для этой карточки</button>\n</form></details>")
+    ;  }
+    ; __append("\n")
+    ;  } } }
+    ; __append("\n")
+    ;  if(!online&&!scheduled){
+    ; __append("На сайте пока нет.")
+    ;  }
+    ; __append("\n")
+    ;  for(const [item,label,op] of [[online,'На сайте','withdraw'],[scheduled,'Запланировано','cancel']]){if(!item)continue
     ; __append("\n<p>")
     ; __append(escapeFn(label))
     ; __append(" · <a href=\"?id=")
@@ -2620,13 +2859,13 @@ function encode_char(c) {
     ; __append("</a> · ")
     ; __append(escapeFn(new Date(item.due).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})))
     ; __append(" мск</p>\n")
-    ;  if(op==='withdraw'){ 
+    ;  if(op==='withdraw'){
     ; __append("<a href=\"")
     ; __append(escapeFn(publicPath(item)))
     ; __append("\" target=\"_blank\" rel=\"noopener\">Посмотреть на сайте ↗</a>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('publishArticles')){ 
+    ;  if(can('publishArticles')){
     ; __append("\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -2638,11 +2877,11 @@ function encode_char(c) {
     ; __append("\">")
     ; __append(escapeFn(op==='withdraw'?'Снять с сайта':'Отменить выпуск'))
     ; __append("</button></form>\n")
-    ;  } } 
+    ;  } }
     ; __append("\n")
-    ;  if(latest&&can('publishArticles')&&current.stage==='approved'&&!scheduled&&online?.rev!==shown.rev){ 
+    ;  if(latest&&can('publishArticles')&&current.stage==='approved'&&!scheduled&&online?.rev!==shown.rev){
     ; __append("\n")
-    ;  if(doc.answer&&doc.seo&&doc.author&&doc.reviewer){ 
+    ;  if(!issues.length&&doc.reviewer&&doc.checked&&(!guarded(doc.id)||doc.permit)){
     ; __append("\n<form class=\"filter\" method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -2650,9 +2889,9 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
     ; __append(escapeFn(shown.rev))
     ; __append("\">\n<button name=\"op\" value=\"publish\" formnovalidate>Опубликовать сейчас</button>\n<label>Дата и время по Москве<input type=\"datetime-local\" name=\"when\" required></label>\n<button name=\"op\" value=\"schedule\">Запланировать</button></form>\n")
-    ;  }else{ 
-    ; __append("<p>Для выпуска нужны автор, краткий ответ, поисковый заголовок и новая проверка с публичной подписью.</p>")
-    ;  } } 
+    ;  }else{
+    ; __append("<p>Уточните данные в карточке и передайте текст на повторную проверку.</p>")
+    ;  } }
     ; __append("\n<p>Правки и архивирование не снимают публикацию и не отменяют расписание. Эти действия выполняются отдельно.</p>\n</section>\n")
   }
   return __output;
@@ -2681,7 +2920,7 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ;  if(section==='build'){ for(const [key,label] of Object.entries(goals)){const r=reports[key] 
+    ;  if(section==='build'){ for(const [key,label] of Object.entries(goals)){const r=reports[key]
     ; __append("\n<details class=\"box\"><summary>")
     ; __append(escapeFn(label))
     ; __append(" · публичный отчёт</summary>\n<form method=\"post\" action=\"/admin/giving/report\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -2695,7 +2934,7 @@ function encode_char(c) {
     ; __append("\"></label>\n<label>Текущие нужды<textarea name=\"needs\" maxlength=\"800\">")
     ; __append(escapeFn(r.needs))
     ; __append("</textarea></label>\n<div class=\"fields\">")
-    ;  for(const [k,v] of Object.entries({target:'Цель',raised:'Собрано',spent:'Потрачено'})){ 
+    ;  for(const [k,v] of Object.entries({target:'Цель',raised:'Собрано',spent:'Потрачено'})){
     ; __append("\n<label>")
     ; __append(escapeFn(v))
     ; __append(", ₽<input type=\"number\" min=\"")
@@ -2705,41 +2944,41 @@ function encode_char(c) {
     ; __append("\" value=\"")
     ; __append(escapeFn(r[k]))
     ; __append("\"></label>")
-    ;  } 
+    ;  }
     ; __append("</div>\n<label>Дата сверки<input type=\"date\" name=\"date\" value=\"")
     ; __append(escapeFn(r.date))
     ; __append("\"></label>\n<label>На что пошли средства<textarea name=\"report\" maxlength=\"800\">")
     ; __append(escapeFn(r.report))
     ; __append("</textarea></label>\n<p>Неизвестные суммы оставьте пустыми. Указывайте общие итоги по учёту прихода. Тестовые операции в них не входят.</p>\n<button>Опубликовать отчёт</button></form></details>\n")
-    ;  }}else{ 
+    ;  }}else{
     ; __append("\n<details class=\"box\"><summary>Проверка пожертвований · только DEMO</summary>\n<p>Эти операции не меняют сбор на сайте. Сверяйте результат после возвращения из банка.</p>\n")
-    ;  if(payments.ready){ 
+    ;  if(payments.ready){
     ; __append("<form method=\"post\" action=\"/admin/giving/init\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(payments.key))
     ; __append("\">\n<label>Назначение<select required name=\"goal\"><option value=\"\">Выберите цель</option>")
-    ;  for(const [key,label] of Object.entries(goals)){ 
+    ;  for(const [key,label] of Object.entries(goals)){
     ; __append("<option value=\"")
     ; __append(escapeFn(key))
     ; __append("\">")
     ; __append(escapeFn(label))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<label>Сумма, ₽<input required type=\"number\" name=\"amount\" min=\"1\" max=\"9999999\"></label><button>Открыть тестовую форму банка</button></form>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>Для проверки нужен HTTPS и тестовый терминал DEMO.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const x of payments.totals){ 
+    ;  for(const x of payments.totals){
     ; __append("<p>")
     ; __append(escapeFn(goals[x.goal]))
     ; __append(" · подтверждено в тесте ")
     ; __append(escapeFn(x.total/100))
     ; __append(" ₽</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const x of payments.rows){ 
+    ;  for(const x of payments.rows){
     ; __append("<details><summary>")
     ; __append(escapeFn(goals[x.goal]))
     ; __append(" · ")
@@ -2757,13 +2996,13 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(x.id))
     ; __append("\"><button>Сверить</button>\n")
-    ;  if(!x.issue&&['NEW','AUTHORIZED','CONFIRMED'].includes(x.state)){ 
+    ;  if(!x.issue&&['NEW','AUTHORIZED','CONFIRMED'].includes(x.state)){
     ; __append("<label><input type=\"checkbox\" name=\"confirm\" value=\"yes\"> Подтверждаю полную отмену или возврат</label><button formaction=\"/admin/giving/cancel\">Отменить тестовый платёж</button>")
-    ;  } 
+    ;  }
     ; __append("</form></details>")
-    ;  } 
+    ;  }
     ; __append("\n</details>")
-    ;  } 
+    ;  }
     ; __append("\n")
   }
   return __output;
@@ -2792,7 +3031,7 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; 
+    ;
 const date=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})
 const stages={draft:'Черновик',review:'На согласовании',approved:'Согласовано',published:'На сайте'}
 const delivery={incoming:'Письмо прихожанина',sending:'Отправляется',sent:'Принято почтовым сервером',failed:'Отправка не подтверждена',unknown:'Проверьте отправку перед повтором'}
@@ -2801,56 +3040,58 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append(escapeFn(unreadCount))
     ; __append("</a>\n<span class=\"mail-health\">")
     ; __append(escapeFn(questions.mailbox.state))
-    ;  if(questions.mailbox.time){ 
+    ;  if(questions.mailbox.time){
     ; __append(" · ")
     ; __append(escapeFn(date(questions.mailbox.time)))
     ; __append(" МСК")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(questions.mailbox.skipped){ 
+    ;  if(questions.mailbox.skipped){
     ; __append(" · Проверьте в ящике письма без текста или сверх лимита (")
     ; __append(escapeFn(questions.mailbox.skipped))
     ; __append(")")
-    ;  } 
+    ;  }
     ; __append("</span></div>\n")
-    ;  if(!questions.rows.length){ 
+    ;  if(!questions.rows.length){
     ; __append("<p>")
     ; __append(escapeFn(questions.unread?'Нет непрочитанных вопросов.':'Вопросов пока нет.'))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
     ;  for(const q of questions.rows){
  const d=q.draft, last=q.replies?.at(-1)
- const locked=last?.state==='sending'&&Date.now()-last.time<120000
- const actions=()=>{ 
+ const locked=last?.state==='sending'&&!q.verifyDelivery
+ const actions=()=>{
     ; __append("\n <input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
     ; __append(escapeFn(q.rev))
     ; __append("\">\n ")
-    ;  } 
+    ;  }
     ; __append("\n<article class=\"box q-item\" id=\"q-")
     ; __append(escapeFn(q.id))
     ; __append("\">\n <details class=\"thread\" ")
     ; __append(escapeFn(questions.open===q.id?'open':''))
     ; __append(">\n <summary><span class=\"thread-line\">\n <span>")
-    ;  if(!q.seen){ 
+    ;  if(!q.seen){
     ; __append("<b class=\"dot\" aria-label=\"Не прочитан\">●</b> ")
-    ;  } 
+    ;  }
     ; __append(escapeFn(q.topic))
     ; __append("</span>\n <span class=\"excerpt\">")
     ; __append(escapeFn(last?.state==='incoming'?last.body.slice(0,160):q.question.slice(0,160)))
     ; __append("</span>\n <span class=\"stage\">")
     ; __append(escapeFn(q.status||'Новый'))
     ; __append(escapeFn(d?' · '+stages[d.stage]:''))
+    ; __append(escapeFn(q.overdueSince?' · Ждёт сутки или дольше':''))
+    ; __append(escapeFn(q.verifyDelivery?' · Проверьте отправку':''))
     ; __append("</span>\n <time>")
     ; __append(escapeFn(date(last?.time||q.created).slice(0,-3)))
     ; __append("</time></span></summary>\n <div class=\"q-tools\"><strong>")
     ; __append(escapeFn(q.status||'Новый'))
     ; __append("</strong>\n ")
-    ;  if(!q.seen){ 
+    ;  if(!q.seen){
     ; __append("<b class=\"q-count\">Не прочитан</b>")
-    ;  } 
+    ;  }
     ; __append("\n <small>№ ")
     ; __append(escapeFn(q.id))
     ; __append(" · ")
@@ -2866,69 +3107,79 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append(" · ")
     ; __append(escapeFn(q.email))
     ; __append("</p>\n ")
-    ;  if(locked){ 
+    ;  if(q.overdueSince){
+    ; __append("<p>Вопрос ждёт ответа с ")
+    ; __append(escapeFn(date(q.overdueSince)))
+    ; __append(" МСК.</p>")
+    ;  }
+    ; __append("\n ")
+    ;  if(q.verifyDelivery){
+    ; __append("<p role=\"alert\"><strong>Почтовый сервер не подтвердил отправку.</strong> Прежде чем отвечать снова, проверьте в почте, ушло ли письмо.</p>")
+    ;  }
+    ; __append("\n ")
+    ;  if(locked){
     ; __append("<p>Ответ отправляется. Обновите страницу через минуту.</p>")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n <form class=\"q-tools\" method=\"post\" action=\"/admin/questions/")
     ; __append(escapeFn(q.id))
     ; __append("\">")
-    ;  actions() 
+    ;  actions()
     ; __append("\n <button name=\"op\" value=\"")
     ; __append(escapeFn(q.seen?'unread':'read'))
     ; __append("\">")
     ; __append(escapeFn(q.seen?'Отметить непрочитанным':'Прочитано'))
     ; __append("</button>\n ")
-    ;  if(can('replyQuestions')&&q.status!=='В работе'){ 
+    ;  if(can('replyQuestions')&&q.status!=='В работе'){
     ; __append("<button name=\"op\" value=\"work\">")
     ; __append(escapeFn(q.status?'Вернуть в работу':'Взять в работу'))
     ; __append("</button>")
-    ;  } 
+    ;  }
     ; __append("\n </form>")
-    ;  } 
+    ;  }
     ; __append("\n ")
-    ;  if(last){ 
+    ;  if(last){
     ; __append("<details open><summary>Переписка · ")
     ; __append(escapeFn(q.replies.length))
     ; __append("</summary>\n ")
-    ;  for(const r of q.replies){ 
+    ;  for(const r of q.replies){
     ; __append("<p><small>")
     ; __append(escapeFn(date(r.time)))
     ; __append(" · ")
     ; __append(escapeFn(r.actor))
     ; __append(" · ")
-    ; __append(escapeFn(delivery[r.state]))
+    ; __append(escapeFn(r===last&&r.state==='sending'&&q.verifyDelivery?delivery.unknown:delivery[r.state]))
     ; __append("</small></p><p class=\"q-copy\">")
     ; __append(escapeFn(r.body))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n ")
-    ;  if(!locked&&can('replyQuestions')){ 
+    ;  if(!locked&&can('replyQuestions')){
     ; __append("\n <details><summary>Ответить лично</summary>\n ")
-    ;  if(enabled){ 
+    ;  if(enabled){
     ; __append("\n <form method=\"post\" action=\"/admin/questions/")
     ; __append(escapeFn(q.id))
     ; __append("\">")
-    ;  actions() 
+    ;  actions()
     ; __append("\n <label>Письмо для ")
     ; __append(escapeFn(q.email))
     ; __append("<textarea name=\"body\" required maxlength=\"6000\" rows=\"6\">")
     ; __append(escapeFn(last?.state==='failed'?last.body:''))
     ; __append("</textarea></label>\n <button name=\"op\" value=\"reply\">Отправить ответ</button></form>\n ")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>Для отправки письма настройте SMTP на сервере прихода.</p>")
-    ;  } 
+    ;  }
     ; __append("</details>\n ")
-    ;  } 
+    ;  }
     ; __append("\n ")
-    ;  if(q.visibility==='public'&&!locked){ 
+    ;  if(q.visibility==='public'&&!locked){
     ; __append("\n <details ")
     ; __append(escapeFn(d?'open':''))
     ; __append("><summary>Для сайта · ")
     ; __append(escapeFn(d?stages[d.stage]:'Подготовить ответ'))
     ; __append("</summary>\n ")
-    ;  if(d){ 
+    ;  if(d){
     ; __append("<h3>")
     ; __append(escapeFn(d.title))
     ; __append("</h3><p>")
@@ -2936,13 +3187,13 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append("</p><p class=\"q-copy\">")
     ; __append(escapeFn(d.answer))
     ; __append("</p>\n ")
-    ;  if(q.live){ 
+    ;  if(q.live){
     ; __append("<a href=\"/questions.html#answer-")
     ; __append(escapeFn(q.id))
     ; __append("\">Посмотреть на сайте</a>")
-    ;  } 
+    ;  }
     ; __append("\n <details><summary>История согласования</summary>\n ")
-    ;  for(const event of q.decisions){ 
+    ;  for(const event of q.decisions){
     ; __append("<p>")
     ; __append(escapeFn(date(event.time)))
     ; __append(" · ")
@@ -2950,19 +3201,19 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append(" · ")
     ; __append(escapeFn(stages[event.stage]))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("</details>\n ")
-    ;  } 
+    ;  }
     ; __append("\n ")
-    ;  if(can('draftQuestions')&&!q.live){ 
+    ;  if(can('draftQuestions')&&!q.live){
     ; __append("\n <details ")
     ; __append(escapeFn(d?'':'open'))
     ; __append("><summary>Редактировать текст</summary>\n <p>Уберите имена, контакты и обстоятельства, по которым можно узнать человека. После правок нужно повторное согласование.</p>\n <form method=\"post\" action=\"/admin/questions/")
     ; __append(escapeFn(q.id))
     ; __append("\">")
-    ;  actions() 
+    ;  actions()
     ; __append("\n <label>Подборка в библиотеке<select name=\"category\"><option value=\"\">Без подборки</option>")
-    ;  for(const t of questions.topics){ 
+    ;  for(const t of questions.topics){
     ; __append("<option value=\"")
     ; __append(escapeFn(t.key))
     ; __append("\" ")
@@ -2970,37 +3221,37 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append(">")
     ; __append(escapeFn(t.title))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n <label>Вопрос для сайта<input required maxlength=\"300\" name=\"title\" value=\"")
     ; __append(escapeFn(d?.title||''))
     ; __append("\"></label>\n <label>Публичный ответ<textarea required maxlength=\"6000\" rows=\"6\" name=\"answer\">")
     ; __append(escapeFn(d?.answer||''))
     ; __append("</textarea></label>\n <button name=\"op\" value=\"draft\">Сохранить черновик</button></form></details>\n ")
-    ;  } 
+    ;  }
     ; __append("\n ")
-    ;  if(d){ 
+    ;  if(d){
     ; __append("<form method=\"post\" action=\"/admin/questions/")
     ; __append(escapeFn(q.id))
     ; __append("\">")
-    ;  actions() 
+    ;  actions()
     ; __append("\n ")
-    ;  if(d.stage==='draft'&&can('draftQuestions')){ 
+    ;  if(d.stage==='draft'&&can('draftQuestions')){
     ; __append("<button name=\"op\" value=\"submit\">Передать на согласование</button>\n ")
-    ;  }else if(d.stage==='review'&&can('reviewQuestions')){ 
+    ;  }else if(d.stage==='review'&&can('reviewQuestions')){
     ; __append("\n <label><input type=\"checkbox\" name=\"checked\" value=\"yes\" required> Проверил содержание и убедился, что автора нельзя узнать</label>\n <div class=\"q-tools\"><button name=\"op\" value=\"approve\">Согласовать</button><button name=\"op\" value=\"revise\" formnovalidate>Вернуть на доработку</button></div>\n ")
-    ;  }else if(d.stage==='approved'&&can('publishQuestions')){ 
+    ;  }else if(d.stage==='approved'&&can('publishQuestions')){
     ; __append("<button name=\"op\" value=\"publish\">Опубликовать на сайте</button>\n ")
-    ;  }else if(q.live&&can('publishQuestions')){ 
+    ;  }else if(q.live&&can('publishQuestions')){
     ; __append("<button name=\"op\" value=\"withdraw\">Снять с сайта</button>")
-    ;  } 
+    ;  }
     ; __append("\n </form>")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n</details></article>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(questions.more){ 
+    ;  if(questions.more){
     ; __append("<a href=\"?before=")
     ; __append(escapeFn(questions.rows.at(-1).id))
     ; __append("&amp;stamp=")
@@ -3008,7 +3259,7 @@ const delivery={incoming:'Письмо прихожанина',sending:'Отпр
     ; __append("&amp;unread=")
     ; __append(escapeFn(Number(questions.unread)))
     ; __append("\">Ранее полученные вопросы</a>")
-    ;  } 
+    ;  }
     ; __append("\n")
   }
   return __output;
@@ -3038,7 +3289,7 @@ function encode_char(c) {
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
     ; __append("<details class=\"box\"><summary>Приём и доставка записок по видам</summary>\n")
-    ;  for(const [key,r] of Object.entries(delivery)){ 
+    ;  for(const [key,r] of Object.entries(delivery)){
     ; __append("\n<form method=\"post\" action=\"/admin/notes/delivery\">\n<h2>")
     ; __append(escapeFn(r.title))
     ; __append("</h2>\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -3058,7 +3309,7 @@ function encode_char(c) {
     ; __append("> Принимать дистанционно</label>\n<button>Сохранить · ")
     ; __append(escapeFn(r.title))
     ; __append("</button></form>")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
   }
   return __output;
@@ -3087,29 +3338,29 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ;  if(indexing){ 
+    ;  if(indexing){
     ; __append("\n<section class=\"box\"><h2>Индексация портала</h2>\n<p><strong>")
     ; __append(escapeFn(indexing.maintenance?'Обслуживание · индексация закрыта':indexing.configured?'Разрешена':'Закрыта'))
     ; __append("</strong> · ")
     ; __append(escapeFn(indexing.origin))
     ; __append("</p>\n<p>Настройка действует на весь портал. Черновики, поиск и личные страницы остаются закрытыми. Запрет индексации не заменяет пароль для стенда.</p>\n")
-    ;  if(indexing.configured||indexing.https&&!indexing.maintenance){ 
+    ;  if(indexing.configured||indexing.https&&!indexing.maintenance){
     ; __append("\n<form method=\"post\" action=\"/admin/visibility/indexing\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n")
-    ;  if(indexing.configured){ 
+    ;  if(indexing.configured){
     ; __append("<button name=\"mode\" value=\"closed\">Закрыть индексацию</button>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<details><summary>Подготовить открытие для поиска</summary>\n<label>После согласования запуска введите адрес ")
     ; __append(escapeFn(indexing.origin))
     ; __append(" целиком<input name=\"confirm\" required autocomplete=\"off\"></label>\n<button name=\"mode\" value=\"open\">Разрешить индексацию всего портала</button></details>")
-    ;  } 
+    ;  }
     ; __append("\n</form>")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>Открытие доступно на основном HTTPS-домене вне режима обслуживания.</p>")
-    ;  } 
+    ;  }
     ; __append("\n</section>")
-    ;  } 
+    ;  }
     ; __append("\n<section class=\"visibility\">\n")
     ; __append( include("monthly") )
     ; __append("\n")
@@ -3119,13 +3370,13 @@ function encode_char(c) {
     ; __append("<input type=\"hidden\" name=\"web\" value=\"1\">")
     ;  }
     ; __append("\n<label>Дней<select name=\"period\">")
-    ;  for(const n of ['7','28','90']){ 
+    ;  for(const n of ['7','28','90']){
     ; __append("<option ")
     ; __append(escapeFn(n===period?'selected':''))
     ; __append(">")
     ; __append(escapeFn(n))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<label>По дату включительно<input type=\"date\" name=\"end\" value=\"")
     ; __append(escapeFn(end))
     ; __append("\" required></label>\n<button>Показать</button></form>\n<p>С ")
@@ -3142,9 +3393,9 @@ function encode_char(c) {
     ; __append( include('ai-monitor') )
     ; __append("\n")
     ;  const labels={search:'Поиск',ai:'Цитирования в ответах ИИ · ручной импорт',ref:'Переходы по источнику'}
-const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' переходов':(kind==='search'?'Клики / показы ':'Ссылки / проверки ')+v.k+' / '+v.n+(v.n?' · '+(100*v.k/v.n).toFixed(1)+'%':'') 
+const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' переходов':(kind==='search'?'Клики / показы ':'Ссылки / проверки ')+v.k+' / '+v.n+(v.n?' · '+(100*v.k/v.n).toFixed(1)+'%':'')
     ; __append("\n<div class=\"v-cards\">")
-    ;  for(const s of summary){ 
+    ;  for(const s of summary){
     ; __append("<section class=\"box\"><h2>")
     ; __append(escapeFn(labels[s.kind]))
     ; __append("</h2>\n<strong>")
@@ -3152,15 +3403,15 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ; __append("</strong><p>Ранее · ")
     ; __append(escapeFn(describe(s.kind,s.before)))
     ; __append("</p></section>")
-    ;  } 
+    ;  }
     ; __append("</div>\n<p>Переходы — запросы страниц с известным источником. Они могут включать повторы. Браузер может скрыть источник. Отсутствие данных не означает нулевой спрос.</p>\n<p>Учёт переходов ")
     ; __append(escapeFn(metrics.active?'включён вместе со счётчиками':'выключен'))
     ; __append(". Для сравнения используйте периоды с одинаковым покрытием.</p>\n")
-    ;  if(byTopic.length){ 
+    ;  if(byTopic.length){
     ; __append("<details class=\"box\"><summary>По темам и источникам · ")
     ; __append(escapeFn(period))
     ; __append(" дней</summary>\n<p>Группировка по текущей библиотеке. Страницы нескольких тем учитываются один раз. Для статей на общем адресе показатели видны только по всей странице.</p>\n")
-    ;  for(const r of byTopic){ 
+    ;  for(const r of byTopic){
     ; __append("<div class=\"v-line\"><b>")
     ; __append(escapeFn(r.title))
     ; __append(" · ")
@@ -3172,13 +3423,13 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ; __append("</span><span>Ранее · ")
     ; __append(escapeFn(describe(r.kind,r.before)))
     ; __append("</span></div>")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(items.length){ 
+    ;  if(items.length){
     ; __append("<h2>По страницам</h2>\n")
-    ;  for(const r of items){ 
+    ;  for(const r of items){
     ; __append("<div class=\"v-line\"><b>")
     ; __append(escapeFn(r.source))
     ; __append(" · ")
@@ -3190,9 +3441,9 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ; __append(" · дней с данными — ")
     ; __append(escapeFn(r.days))
     ; __append("</span></div>")
-    ;  } } 
+    ;  } }
     ; __append("\n")
-    ;  if(can('importVisibility')){ 
+    ;  if(can('importVisibility')){
     ; __append("\n<details class=\"box\" ")
     ; __append(escapeFn(preview?'open':''))
     ; __append("><summary>Загрузить сводку из таблицы</summary>\n<p>Одна строка на дату, источник и адрес. Разделитель — табуляция или точка с запятой. Вставляйте без заголовков. До 500 строк.</p>\n<p>Для Яндекс или Google укажите дату, источник, путь страницы, показы, клики. Для ChatGPT, Алиса, Perplexity, Gemini или Copilot — дату, источник, путь, число проверенных ответов, число ответов со ссылкой. Считайте каждый ответ один раз на страницу.</p>\n<p>Только числа и путь без параметров. Не добавляйте тексты вопросов и имена. Если день, источник и адрес совпадают, в отчёт попадёт последняя строка из таблицы. Данные API сохранятся отдельно.</p>\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
@@ -3202,7 +3453,7 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ; __append(" placeholder=\"ГГГГ-ММ-ДД;Google;/materials/;показы;клики\">")
     ; __append(escapeFn(raw))
     ; __append("</textarea>\n")
-    ;  if(preview){ 
+    ;  if(preview){
     ; __append("<p>Проверено строк — ")
     ; __append(escapeFn(preview.length))
     ; __append(". Данные ещё не записаны.</p><button name=\"op\" value=\"import\">Подтвердить замену</button> <a href=\"/admin/visibility?period=")
@@ -3211,11 +3462,11 @@ const describe=(kind,v)=>!v?'Нет данных':kind==='ref'?v.n+' перех�
     ; __append(escapeFn(end))
     ; __append(escapeFn(showWeb?'&web=1#web':''))
     ; __append("\">Отменить</a>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<button name=\"op\" value=\"preview\">Проверить строки</button>")
-    ;  } 
+    ;  }
     ; __append("</form></details>")
-    ;  } 
+    ;  }
     ; __append("\n</section>\n")
   }
   return __output;
@@ -3255,7 +3506,7 @@ function encode_char(c) {
     ; __append("\"></label>\n<label>Предыдущий праздник<input type=\"date\" name=\"prior\" value=\"")
     ; __append(escapeFn(monthly.prior||''))
     ; __append("\"></label>\n<button>Показать отчёт</button></form>\n<h3>Поисковый трафик по загруженным отчётам</h3>\n")
-    ;  for(const p of monthly.periods){ 
+    ;  for(const p of monthly.periods){
     ; __append("<p>")
     ; __append(escapeFn(p.start))
     ; __append(" — ")
@@ -3269,9 +3520,9 @@ function encode_char(c) {
     ; __append(", CTR — ")
     ; __append(escapeFn(p.ctr))
     ; __append(".</p>")
-    ;  } 
+    ;  }
     ; __append("\n<p>Данные текущего месяца предварительные. Для сравнения проверяйте полноту отчётов.</p>\n")
-    ;  for(const s of monthly.scopes){ 
+    ;  for(const s of monthly.scopes){
     ; __append("\n<details class=\"box\"><summary>")
     ; __append(escapeFn(s.title))
     ; __append("</summary>\n<p>Вернулись за 28 дней — ")
@@ -3289,7 +3540,7 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
     ; __append(escapeFn(s.rev))
     ; __append("\">\n")
-    ;  for(const [k,label] of Object.entries(monthly.labels)){ 
+    ;  for(const [k,label] of Object.entries(monthly.labels)){
     ; __append("<label>")
     ; __append(escapeFn(label))
     ; __append("\n<input type=\"number\" min=\"0\" max=\"999999999\" name=\"")
@@ -3299,19 +3550,19 @@ function encode_char(c) {
     ; __append("\" placeholder=\"Нет данных\" ")
     ; __append(escapeFn(can('importVisibility')?'':'readonly'))
     ; __append("></label>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('importVisibility')){ 
+    ;  if(can('importVisibility')){
     ; __append("\n<p>Вносите только итоги за месяц. Для возвратов возьмите последние 28 дней периода. Неизвестные значения оставьте пустыми. Данные разных групп могут пересекаться.</p>\n<label><input required type=\"checkbox\" name=\"verified\" value=\"yes\"> Сверил отчёты, исключил тесты и обращения детей. Персональных данных нет.</label>\n<button>Сохранить сводку</button>")
-    ;  } 
+    ;  }
     ; __append("</form></details>")
-    ;  } 
+    ;  }
     ; __append("\n<h3>Пожертвования по серверной сверке</h3>\n<p>По дате начала операции. Тестовые терминалы исключены. Возвраты меняют итог исходного месяца.</p>\n")
-    ;  for(const f of monthly.funding){ 
+    ;  for(const f of monthly.funding){
     ; __append("<p>")
     ; __append(escapeFn(f.goal==='build'?'Строительство':'Содержание'))
     ; __append(" ·\n")
-    ;  if(f.started){ 
+    ;  if(f.started){
     ; __append("подтверждено ")
     ; __append(escapeFn(f.accepted))
     ; __append(" из ")
@@ -3321,11 +3572,11 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn((f.net/100).toLocaleString('ru-RU')))
     ; __append(" ₽")
-    ;  }else{ 
+    ;  }else{
     ; __append("нет рабочих операций")
-    ;  } 
+    ;  }
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n</details>\n")
   }
   return __output;
@@ -3359,11 +3610,11 @@ function encode_char(c) {
     ; __append("><summary>Шесть серий · 28 и 90 дней</summary>\n<p>До ")
     ; __append(escapeFn(end))
     ; __append(" включительно. Сравнение с предыдущим равным периодом. Считаем действия, число людей по этим данным определить нельзя.</p>\n")
-    ;  if(!formats.summary.length){ 
+    ;  if(!formats.summary.length){
     ; __append("<p>Нет загруженных измерений.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const r of formats.summary){ 
+    ;  for(const r of formats.summary){
     ; __append("\n<p><b>")
     ; __append(escapeFn(r.kind))
     ; __append(" · ")
@@ -3379,13 +3630,13 @@ function encode_char(c) {
     ; __append(" (дней с данными — ")
     ; __append(escapeFn(r.before?.days||0))
     ; __append(").</p>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(can('importVisibility')){ 
+    ;  if(can('importVisibility')){
     ; __append("\n<form method=\"post\" action=\"/admin/visibility/formats\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\">\n<p>Код серии берите из номера выпуска. W — лист недели, V — беседа, C — памятка, P — разговор с ребёнком, G — совместное занятие, L — письмо соседям.</p>\n<p>Одна строка на дату, серию и действие. Используйте opens, audio, downloads или contacts. Повторный импорт заменяет число за день.</p>\n<label>Сводка за день или несколько дней<textarea name=\"raw\" rows=\"5\" required placeholder=\"ГГГГ-ММ-ДД;W;downloads;12\"></textarea></label>\n<label><input required type=\"checkbox\" name=\"verified\" value=\"yes\"> Проверил итоги. Данные обезличены, тестовые посещения исключены. По детским занятиям учтены только наблюдения взрослых.</label>\n<button>Загрузить сводку</button>\n</form>")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
   }
   return __output;
@@ -3526,35 +3777,35 @@ function encode_char(c) {
     ; __append(escapeFn(ai.active?'включено систем — '+ai.active:'выключена'))
     ; __append(escapeFn(ai.stalled?' · требуют внимания — '+ai.stalled:''))
     ; __append("</summary>\n<p>По 10 запросов о жизненных ситуациях, действиях и приходе. Для каждой системы один обход в месяц с 09:00 первого числа по Москве. После включения начнётся проверка за текущий месяц. Для обновления результатов перезагрузите страницу.</p>\n<p>Яндекс, OpenAI и Perplexity проверяем через API. Ответы в приложениях могут отличаться. Для Google учитываем только обзор ИИ, полученный через SerpApi. Условия поиска указаны в результатах.</p>\n")
-    ;  if(ai.blocked){ 
+    ;  if(ai.blocked){
     ; __append("<p role=\"status\"><strong>")
     ; __append(escapeFn(ai.blocked))
     ; __append("</strong></p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(ai.changed){ 
+    ;  if(ai.changed){
     ; __append("<p>Адрес сайта или набор вопросов изменился. Для нового запуска подтвердите настройки заново.</p>")
-    ;  } 
+    ;  }
     ; __append("\n<details><summary>Контрольные запросы · ")
     ; __append(escapeFn(ai.controls.length))
     ; __append("</summary>\n")
-    ;  for(const [code,title] of Object.entries(ai.groups)){ 
+    ;  for(const [code,title] of Object.entries(ai.groups)){
     ; __append("<h3>")
     ; __append(escapeFn(title))
     ; __append("</h3>\n")
-    ;  for(const q of ai.controls.filter(q=>q.code.startsWith(code))){ 
+    ;  for(const q of ai.controls.filter(q=>q.code.startsWith(code))){
     ; __append("<p><b>")
     ; __append(escapeFn(q.code))
     ; __append("</b> · ")
     ; __append(escapeFn(q.query))
     ; __append("</p>")
-    ;  }} 
+    ;  }}
     ; __append("</details>\n")
-    ;  if(ownerView){ 
+    ;  if(ownerView){
     ; __append("\n<details class=\"ai-options\"><summary>Подключение и расходы</summary>\n<p>Проверяем ссылки на <strong>")
     ; __append(escapeFn(ai.origin))
     ; __append("</strong> и его зеркало www. Ключи задаются на сервере. Индексация управляется независимо.</p>\n<p>Каждой включённой системе передаются только запросы из списка. Ежемесячно до 30 запросов на систему, у Google до 60 из-за загрузки обзоров. Тарифы и повторные запросы оплачиваются отдельно.</p>\n")
-    ;  for(const r of ai.reports){ 
+    ;  for(const r of ai.reports){
     ; __append("\n<form method=\"post\" action=\"/admin/visibility/ai\" class=\"ai-setting\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"op\" value=\"configure\"><input type=\"hidden\" name=\"provider\" value=\"")
@@ -3564,21 +3815,21 @@ function encode_char(c) {
     ; __append("</b>\n<p>")
     ; __append(escapeFn(r.ready?'Параметры на сервере заданы. Доступ подтверждает первый ответ.':'Нет параметров подключения на сервере.'))
     ; __append("</p>\n")
-    ;  if(r.active){ 
+    ;  if(r.active){
     ; __append("<button name=\"mode\" value=\"off\">Остановить проверки</button>\n")
-    ;  }else if(!ai.blocked&&r.ready){ 
+    ;  }else if(!ai.blocked&&r.ready){
     ; __append("<label><input type=\"checkbox\" name=\"accept\" value=\"yes\" required> Подтверждаю ежемесячные расходы по тарифу сервиса</label><button name=\"mode\" value=\"on\">Включить проверки</button>")
-    ;  } 
+    ;  }
     ; __append("\n</form>\n")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n<h3>Сравнение за ")
     ; __append(escapeFn(period))
     ; __append(" дней</h3>\n<p>Доля цитирования — число ответов со ссылкой на приход среди ответов с доступными источниками. Один ответ учитывается один раз. Прочерк означает, что данных нет.</p>\n")
-    ;  const ratio=m=>m.known?m.share+' ('+m.cited+' из '+m.known+')':'—' 
+    ;  const ratio=m=>m.known?m.share+' ('+m.cited+' из '+m.known+')':'—'
     ; __append("\n")
-    ;  for(const r of ai.reports){ 
+    ;  for(const r of ai.reports){
     ; __append("\n<div class=\"v-line\"><b>")
     ; __append(escapeFn(r.label))
     ; __append("</b><span>Сейчас · ")
@@ -3586,7 +3837,7 @@ function encode_char(c) {
     ; __append("</span><span>Ранее · ")
     ; __append(escapeFn(ratio(r.prior)))
     ; __append("</span></div>\n")
-    ;  } 
+    ;  }
     ; __append("\n<h3>Проверки по запросам</h3>\n<form class=\"filter\" method=\"get\" action=\"/admin/visibility#ai\">\n<input type=\"hidden\" name=\"period\" value=\"")
     ; __append(escapeFn(period))
     ; __append("\"><input type=\"hidden\" name=\"end\" value=\"")
@@ -3596,7 +3847,7 @@ function encode_char(c) {
     ; __append("\" max=\"")
     ; __append(escapeFn(ai.current))
     ; __append("\" required></label>\n<button>Показать результаты</button></form>\n<p>Проверки с ошибкой не входят в доли. При недоступных источниках упоминание отмечаем отдельно. Достоверность сведений оценивает человек.</p>\n")
-    ;  for(const r of ai.reports){ const m=r.month 
+    ;  for(const r of ai.reports){ const m=r.month
     ; __append("\n<details class=\"ai-provider\" ")
     ; __append(escapeFn(r.details.some(d=>d.status==='error')?'open':''))
     ; __append(">\n<summary><b>")
@@ -3606,7 +3857,7 @@ function encode_char(c) {
     ; __append("</summary>\n<p>Сейчас · ")
     ; __append(escapeFn(!r.active?'выключено':!r.ready||ai.blocked?'приостановлено':r.details.some(d=>d.status==='error')&&ai.month===ai.current?'остановлено после сбоя':'включено'))
     ; __append("</p>\n")
-    ;  if(r.details.length){ 
+    ;  if(r.details.length){
     ; __append("\n<p>Доля ответов · ")
     ; __append(escapeFn(m.complete?m.coverage+' ('+m.answers+' из '+m.complete+')':'—'))
     ; __append(". Без ответа · ")
@@ -3620,7 +3871,7 @@ function encode_char(c) {
     ; __append(".</p>\n<p>")
     ; __append(escapeFn(m.checked?'Проверено вручную — '+m.checked+'. Подтверждено — '+m.correct+'. Критических ошибок — '+m.critical+'.':'Ручных оценок пока нет.'))
     ; __append("</p>\n")
-    ;  for(const g of r.groups){ 
+    ;  for(const g of r.groups){
     ; __append("\n<details><summary>")
     ; __append(escapeFn(g.title))
     ; __append(" · завершено ")
@@ -3628,7 +3879,7 @@ function encode_char(c) {
     ; __append(" из 10 · цитирование ")
     ; __append(escapeFn(ratio(g)))
     ; __append("</summary>\n")
-    ;  for(const d of r.details.filter(d=>d.code.startsWith(g.code))){ 
+    ;  for(const d of r.details.filter(d=>d.code.startsWith(g.code))){
     ; __append("\n<div class=\"ai-row\"><b>")
     ; __append(escapeFn(d.code))
     ; __append(" · ")
@@ -3640,27 +3891,27 @@ function encode_char(c) {
     ; __append(escapeFn(d.reason?' · '+d.reason:''))
     ; __append(escapeFn(d.status==='unknown'&&d.mentioned?' · название найдено в тексте':''))
     ; __append("</p>\n")
-    ;  if(d.model){ 
+    ;  if(d.model){
     ; __append("<p>")
     ; __append(escapeFn(d.model))
     ; __append(" · ")
     ; __append(escapeFn(d.region))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(d.page){ 
+    ;  if(d.page){
     ; __append("<p>Ссылка на приход · <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"")
     ; __append(escapeFn(ai.origin+d.page))
     ; __append("\">")
     ; __append(escapeFn(d.page))
     ; __append("</a></p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(d.reviewable){ 
+    ;  if(d.reviewable){
     ; __append("<p>")
     ; __append(escapeFn(ai.facts[d.fact]))
     ; __append("</p>\n")
-    ;  if(can('importVisibility')){ 
+    ;  if(can('importVisibility')){
     ; __append("\n<details><summary>Отметить ручную сверку</summary>\n<p>Текст ответа здесь не сохраняется. Если вы его не видели, оставьте «Не сверено». Ссылка сама по себе не подтверждает факты.</p>\n<form method=\"post\" action=\"/admin/visibility/ai\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"op\" value=\"review\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -3670,7 +3921,7 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"previous\" value=\"")
     ; __append(escapeFn(d.fact))
     ; __append("\">\n<label>Сверьте факты с первоисточником<select name=\"fact\">")
-    ;  for(const [key,label] of Object.entries(ai.facts)){ 
+    ;  for(const [key,label] of Object.entries(ai.facts)){
     ; __append("<option value=\"")
     ; __append(escapeFn(key))
     ; __append("\" ")
@@ -3678,21 +3929,21 @@ function encode_char(c) {
     ; __append(">")
     ; __append(escapeFn(label))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<button>Сохранить оценку</button>\n</form></details>")
-    ;  }} 
+    ;  }}
     ; __append("\n</div>")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const d of r.details.filter(d=>d.status==='error'&&ai.month===ai.current)){ 
+    ;  for(const d of r.details.filter(d=>d.status==='error'&&ai.month===ai.current)){
     ; __append("\n<p role=\"alert\">Проверки приостановлены · ")
     ; __append(escapeFn(d.code))
     ; __append(" · ")
     ; __append(escapeFn(d.reason))
     ; __append(". Уже полученные ответы сохранятся.</p>\n")
-    ;  if(ownerView){ 
+    ;  if(ownerView){
     ; __append("<form method=\"post\" action=\"/admin/visibility/ai\" class=\"actions\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"op\" value=\"recover\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -3700,15 +3951,15 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"attempt\" value=\"")
     ; __append(escapeFn(d.attempt))
     ; __append("\">\n")
-    ;  if(d.attempt===1&&r.active&&r.ready&&!ai.blocked){ 
+    ;  if(d.attempt===1&&r.active&&r.ready&&!ai.blocked){
     ; __append("<button name=\"mode\" value=\"retry\">Повторить один раз по тарифу</button>")
-    ;  } 
+    ;  }
     ; __append("\n<button name=\"mode\" value=\"skip\">Пропустить и продолжить</button>\n</form>")
-    ;  }} 
+    ;  }}
     ; __append("\n")
-    ;  } 
+    ;  }
     ; __append("</details>\n")
-    ;  } 
+    ;  }
     ; __append("\n</details>\n")
   }
   return __output;
@@ -3740,7 +3991,7 @@ function encode_char(c) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Сегодня · КиМ</title><link rel=\"stylesheet\" href=\"/admin/home.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio today\">")
     ; __append(include('rail'))
     ; __append("\n")
-    ; 
+    ;
 const icon=n=>include('icons',{n}),total=counts[0]+counts[1]
 const url=filter=>'?'+new URLSearchParams({day,filter})
 const worship='/admin/notes/worship?day='+day
@@ -3749,19 +4000,19 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\n<main><header>Управление приходом<em><a href=\"/\">Открыть сайт　↗</a></em></header>\n<article><h1>Сегодня</h1><span>")
     ; __append(escapeFn(date[0].toUpperCase()+date.slice(1)))
     ; __append("</span><em>")
-    ;  if(inbox){ 
+    ;  if(inbox){
     ; __append("Новых сообщений · ")
     ; __append(escapeFn(unreadCount))
-    ;  } 
+    ;  }
     ; __append("　")
-    ;  if(printAllowed){ 
+    ;  if(printAllowed){
     ; __append("Имён к печати · ")
     ; __append(escapeFn(total))
-    ;  } 
+    ;  }
     ; __append("</em></article>\n<div class=\"grid ")
     ; __append(escapeFn(!inbox||(!printAllowed&&!names.routes)?'single':''))
     ; __append("\">\n")
-    ;  if(inbox){ 
+    ;  if(inbox){
     ; __append("<div class=\"paper mail\"><section><h2>Входящие</h2><em></em><details class=\"find\" ")
     ; __append(escapeFn(inbox.search?'open':''))
     ; __append("><summary aria-label=\"Поиск по сообщениям\">")
@@ -3775,7 +4026,7 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\"><button>Найти</button><a href=\"?day=")
     ; __append(escapeFn(day))
     ; __append("\">Сбросить</a></form></details></section>\n<div class=\"tabs\">")
-    ;  for(const [key,title] of [['','Все сообщения'],['new','Новые · '+unreadCount],['work','В работе · '+inbox.work]]){ 
+    ;  for(const [key,title] of [['','Все сообщения'],['new','Новые · '+unreadCount],['work','В работе · '+inbox.work]]){
     ; __append("<a href=\"")
     ; __append(escapeFn(url(key)))
     ; __append("\" aria-current=\"")
@@ -3783,9 +4034,29 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\">")
     ; __append(escapeFn(title))
     ; __append("</a>")
-    ;  } 
+    ;  }
     ; __append("</div>\n")
-    ;  for(const q of inbox.rows){ const t=new Date(q.activity),tz={timeZone:'Europe/Moscow'} 
+    ;  if(inbox.delivery){
+    ; __append("<div role=\"alert\"><a class=\"status warn\" href=\"")
+    ; __append(escapeFn(url('delivery')))
+    ; __append("\" aria-current=\"")
+    ; __append(escapeFn(inbox.filter==='delivery'?'page':'false'))
+    ; __append("\">Отправка ответов не подтверждена<em>Проверить · ")
+    ; __append(escapeFn(inbox.delivery))
+    ; __append("</em></a></div>")
+    ;  }
+    ; __append("\n")
+    ;  if(inbox.overdue){
+    ; __append("<a class=\"status warn\" href=\"")
+    ; __append(escapeFn(url('overdue')))
+    ; __append("\" aria-current=\"")
+    ; __append(escapeFn(inbox.filter==='overdue'?'page':'false'))
+    ; __append("\">Без ответа сутки или дольше<em>Открыть · ")
+    ; __append(escapeFn(inbox.overdue))
+    ; __append("</em></a>")
+    ;  }
+    ; __append("\n")
+    ;  for(const q of inbox.rows){ const t=new Date(q.activity),tz={timeZone:'Europe/Moscow'}
     ; __append("\n<a class=\"row ")
     ; __append(escapeFn(q.seen?'read':''))
     ; __append("\" href=\"/admin/questions?open=")
@@ -3801,13 +4072,13 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("</time>")
     ; __append(icon(10))
     ; __append("</a>\n")
-    ;  }if(!inbox.rows.length){ 
+    ;  }if(!inbox.rows.length){
     ; __append("<p>")
     ; __append(escapeFn(inbox.search||inbox.filter?'По этому отбору сообщений нет.':'Здесь появятся вопросы с сайта и ответы по почте.'))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(inbox.page||inbox.total>12){ 
+    ;  if(inbox.page||inbox.total>12){
     ; __append("<form class=\"pages\" method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"term\" value=\"")
@@ -3817,29 +4088,29 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
     ; __append(escapeFn(day))
     ; __append("\">\n")
-    ;  if(inbox.page){ 
+    ;  if(inbox.page){
     ; __append("<button name=\"page\" value=\"")
     ; __append(escapeFn(inbox.page-1))
     ; __append("\">Назад</button>")
-    ;  } 
+    ;  }
     ; __append("\n<span>")
     ; __append(escapeFn(inbox.page+1))
     ; __append(" из ")
     ; __append(escapeFn(Math.ceil(inbox.total/12)))
     ; __append("</span>\n")
-    ;  if((inbox.page+1)*12<inbox.total){ 
+    ;  if((inbox.page+1)*12<inbox.total){
     ; __append("<button name=\"page\" value=\"")
     ; __append(escapeFn(inbox.page+1))
     ; __append("\">Далее</button>")
-    ;  } 
+    ;  }
     ; __append("</form>")
-    ;  } 
+    ;  }
     ; __append("\n<a class=\"link\" href=\"/admin/questions\">Все входящие ")
     ; __append(icon(10))
     ; __append("</a></div>")
-    ;  } 
+    ;  }
     ; __append("\n<div class=\"right\">\n")
-    ;  if(printAllowed){ 
+    ;  if(printAllowed){
     ; __append("<div class=\"paper print\"><section><h2>К богослужению</h2></section>\n<form class=\"date\">")
     ; __append(icon(5))
     ; __append("<label for=\"service-day\">")
@@ -3849,42 +4120,42 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\"><button aria-label=\"Показать списки на дату\">")
     ; __append(icon(10))
     ; __append("</button></form>\n")
-    ;  if(total){ 
+    ;  if(total){
     ; __append("<div class=\"stats\">")
-    ;  counts.forEach((v,n)=>{ 
+    ;  counts.forEach((v,n)=>{
     ; __append("<div><b>")
     ; __append(escapeFn(v))
     ; __append("</b><small>")
     ; __append(escapeFn(n?'Об упокоении':'О здравии'))
     ; __append("</small></div>")
-    ;  }) 
+    ;  })
     ; __append("</div>\n<a class=\"action\" href=\"")
     ; __append(escapeFn(worship))
     ; __append("#lists\">")
     ; __append(icon(3))
     ; __append("Распечатать записки</a>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>На эту дату нет имён, ожидающих поминовения. Выберите другую дату или добавьте записки.</p><a class=\"link\" href=\"")
     ; __append(escapeFn(worship))
     ; __append("#choose\">Выбрать записки →</a><button disabled>")
     ; __append(icon(3))
     ; __append("Распечатать записки</button>")
-    ;  } 
+    ;  }
     ; __append("</div>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(names.routes){ const issue=links.find(l=>!l.ok) 
+    ;  if(names.routes){ const issue=links.find(l=>!l.ok)
     ; __append("\n")
-    ;  if(issue){ 
+    ;  if(issue){
     ; __append("<a class=\"mobile health\" href=\"")
     ; __append(escapeFn(issue.url))
     ; __append("\">")
     ; __append(icon(7))
     ; __append(escapeFn(issue.title))
     ; __append(" · проверить<em>Связь →</em></a>")
-    ;  } 
+    ;  }
     ; __append("\n<div class=\"paper\"><section><h2>Связь</h2></section>\n")
-    ;  for(const l of links){ 
+    ;  for(const l of links){
     ; __append("<a href=\"")
     ; __append(escapeFn(l.url))
     ; __append("\" class=\"status ")
@@ -3894,23 +4165,23 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("<em>")
     ; __append(escapeFn(l.ok?'Настроено':l.warning||'Настроить →'))
     ; __append("</em></a>")
-    ;  } 
+    ;  }
     ; __append("\n<a class=\"link\" href=\"/admin/routes\">Получатели уведомлений ")
     ; __append(icon(10))
     ; __append("</a></div>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!inbox&&!printAllowed&&!names.routes){ 
+    ;  if(!inbox&&!printAllowed&&!names.routes){
     ; __append("<div class=\"paper\"><h2>Ваши разделы</h2>")
-    ;  for(const [key,title] of Object.entries(names)){ 
+    ;  for(const [key,title] of Object.entries(names)){
     ; __append("<a class=\"link\" href=\"/admin/")
     ; __append(escapeFn(key))
     ; __append("\">")
     ; __append(escapeFn(title))
     ; __append("</a>")
-    ;  } 
+    ;  }
     ; __append("</div>")
-    ;  } 
+    ;  }
     ; __append("\n</div></div></main></body></html>\n")
   }
   return __output;
@@ -3942,7 +4213,7 @@ function encode_char(c) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Календарь редакции · КиМ</title><link rel=\"stylesheet\" href=\"/admin/series.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio series-page\">")
     ; __append( include("rail") )
     ; __append("<main><a href=\"/admin/articles\">← Материалы</a>　<a href=\"/admin/articles/series\">Все серии</a>\n")
-    ;  if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles') 
+    ;  if(card){const r=card,edit=can('editArticles'),review=can('reviewArticles')
     ; __append("\n<p>")
     ; __append(escapeFn(r.id))
     ; __append(" · ")
@@ -3978,7 +4249,7 @@ function encode_char(c) {
     ; __append("</a> · ")
     ; __append(escapeFn(r.condition))
     ; __append(". При переносе сверьте даты и доступность вручную.</p>\n")
-    ;  function hidden(){ 
+    ;  function hidden(){
     ; __append("<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
@@ -3986,31 +4257,31 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"rev\" value=\"")
     ; __append(escapeFn(r.rev))
     ; __append("\">")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(r.body.trim()){ 
+    ;  if(r.body.trim()){
     ; __append("<p><a href=\"/admin/articles/series/preview/")
     ; __append(escapeFn(r.id))
     ; __append("\">Прочитать и распечатать для проверки</a></p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(published(r)){ 
+    ;  if(published(r)){
     ; __append("<a href=\"/materials/?edition=")
     ; __append(escapeFn(r.id))
     ; __append("\">Выпуск на сайте</a>\n")
-    ;  if(can('publishArticles')){ 
+    ;  if(can('publishArticles')){
     ; __append("<form method=\"post\">")
     ; hidden()
     ; __append("<button name=\"action\" value=\"withdraw\">Снять с сайта для правок</button></form>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("\n")
-    ;  if(can('publishArticles')&&r.textReady){ 
+    ;  if(can('publishArticles')&&r.textReady){
     ; __append("<details><summary>Выпуск текста</summary>\n<form method=\"post\">")
     ; hidden()
     ; __append("<label><input required type=\"checkbox\" value=\"yes\" name=\"confirm\"> Проверены даты, источники и ссылки. Разрешаю опубликовать текст без аудио.</label>\n<button name=\"action\" value=\"publish\">Опубликовать на сайте</button><p>Доступно с плановой даты по Москве.</p></form></details>")
-    ;  } 
+    ;  }
     ; __append("\n<form method=\"post\">")
     ; hidden()
     ; __append("\n<label>Плановая дата по Москве <input type=\"date\" name=\"date\" required value=\"")
@@ -4073,14 +4344,14 @@ function encode_char(c) {
     ; }
     ; }
     ; __append("\n")
-    ;  } 
+    ;  }
     ; }else{const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!q.f||(q.f==='текст готов'?r.textReady:q.f==='готово'?!r.todo.length:r.todo.includes(q.f))))
     ; __append("\n<h1>Календарь редакции</h1>\n<details><summary>Отзывы взрослых за 28 и 90 дней</summary>\n<p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>\n")
-    ;  if(!feedback.length){ 
+    ;  if(!feedback.length){
     ; __append("<p>Отзывов пока нет.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const f of feedback){ 
+    ;  for(const f of feedback){
     ; __append("<p>")
     ; __append(escapeFn(rows.find(r=>r.id[0]===f.kind)?.series))
     ; __append(" · ")
@@ -4090,7 +4361,7 @@ function encode_char(c) {
     ; __append(" за 28 дней, ")
     ; __append(escapeFn(f.n90))
     ; __append(" за 90</p>")
-    ;  } 
+    ;  }
     ; __append("</details>\n<p>Всего ")
     ; __append(escapeFn(rows.length))
     ; __append(" · с текстом ")
@@ -4172,13 +4443,13 @@ function encode_char(c) {
     ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Подготовка к богослужению · КиМ</title><link rel=\"stylesheet\" href=\"/admin/panel.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"worship studio\">")
     ; __append( include("rail") )
     ; __append("<main>\n")
-    ;  const date=d=>d.split('-').reverse().join('.') 
+    ;  const date=d=>d.split('-').reverse().join('.')
     ; __append("\n<a href=\"/admin/notes\">← Все записки</a>\n<h1>Подготовка к богослужению</h1>\n")
-    ;  if(notice){ 
+    ;  if(notice){
     ; __append("<p role=\"status\">")
     ; __append(escapeFn(notice))
     ; __append("</p>")
-    ;  } 
+    ;  }
     ; __append("\n<form class=\"tools\" method=\"get\">\n<label>Дата службы<input required name=\"day\" type=\"date\" value=\"")
     ; __append(escapeFn(day))
     ; __append("\"></label>\n<label>Записки с<input name=\"from\" type=\"date\" value=\"")
@@ -4190,17 +4461,17 @@ function encode_char(c) {
     ; __append("><summary>Новые записки · ")
     ; __append(escapeFn(inbox.length))
     ; __append("</summary>\n")
-    ;  if(inbox.length){ 
+    ;  if(inbox.length){
     ; __append("\n<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
     ; __append(escapeFn(day))
     ; __append("\">\n<p>Проверьте имена и выберите только записки одного вида требы. Совпадающие имена сохраняются.</p>\n")
-    ;  for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue 
+    ;  for(const kind of ['health','repose']){const batch=inbox.filter(n=>n.kind===kind);if(!batch.length)continue
     ; __append("\n<fieldset><legend>")
     ; __append(escapeFn(batch[0].title))
     ; __append("</legend><label><input type=\"checkbox\" class=\"all\"> Выбрать все доступные</label>\n")
-    ;  for(const n of batch){ 
+    ;  for(const n of batch){
     ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"id\" value=\"")
     ; __append(escapeFn(n.id))
     ; __append("\" ")
@@ -4210,45 +4481,45 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(n.lines.join(', ')))
     ; __append("</label>")
-    ;  } 
+    ;  }
     ; __append("</fieldset>\n")
-    ;  } 
+    ;  }
     ; __append("\n<div class=\"tools\"><label>Вид требы<select name=\"rite\">")
-    ;  for(const [k,v] of Object.entries(rites)){ 
+    ;  for(const [k,v] of Object.entries(rites)){
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\">")
     ; __append(escapeFn(v))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<button name=\"op\" value=\"assign\">Добавить на ")
     ; __append(escapeFn(date(day)))
     ; __append("</button></div></form>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>Нет новых записок за выбранное время. Свободные просьбы остаются во входящих прихода.</p>")
-    ;  } 
+    ;  }
     ; __append("</details>\n<h2 id=\"lists\">Списки на ")
     ; __append(escapeFn(date(day)))
     ; __append("</h2>\n")
-    ;  if(!groups.length){ 
+    ;  if(!groups.length){
     ; __append("<button disabled>Печать / PDF</button> Добавьте записки на эту дату или выберите другой день.")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(groups.length){ 
+    ;  if(groups.length){
     ; __append("\n<div class=\"tools\"><label>Бумага<select id=\"paper\"><option>A4</option><option>A5</option></select></label>\n<label>Размер имён<select id=\"size\">")
-    ;  for(const x of [16,20,24,28]){ 
+    ;  for(const x of [16,20,24,28]){
     ; __append("<option ")
     ; __append(escapeFn(x===20?'selected':''))
     ; __append(">")
     ; __append(escapeFn(x))
     ; __append("</option>")
-    ;  } 
+    ;  }
     ; __append("</select></label>\n<button type=\"button\" id=\"print\">Печать / PDF</button></div>\n<p>Проверьте формат бумаги в диалоге печати. После печати отметьте результат отдельно. Если прочитали часть списка, отметьте только полностью прочитанные записки.</p>\n")
-    ;  }else{ 
+    ;  }else{
     ; __append("<p>На эту дату списков пока нет. Выберите записки выше или измените дату службы.</p>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  for(const g of groups){ 
+    ;  for(const g of groups){
     ; __append("\n<section class=\"box sheet\">\n<label class=\"no\"><input type=\"checkbox\" class=\"pick\" ")
     ; __append(escapeFn(g.done?'':'checked'))
     ; __append("> Включить в печать · ")
@@ -4266,11 +4537,11 @@ function encode_char(c) {
     ; __append(" · Записок — ")
     ; __append(escapeFn(g.items.length))
     ; __append("</p>\n<div class=\"roll\">")
-    ;  for(const name of g.names){ 
+    ;  for(const name of g.names){
     ; __append("<div>")
     ; __append(escapeFn(name))
     ; __append("</div>")
-    ;  } 
+    ;  }
     ; __append("</div>\n<form method=\"post\" class=\"tools\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
@@ -4278,24 +4549,24 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"key\" value=\"")
     ; __append(escapeFn(g.key))
     ; __append("\">\n")
-    ;  if(g.done){ 
+    ;  if(g.done){
     ; __append("<button name=\"op\" value=\"undo\">Отменить подтверждение списка</button>\n")
-    ;  }else{ 
-    ;  if(!g.printed){ 
+    ;  }else{
+    ;  if(!g.printed){
     ; __append("<button name=\"op\" value=\"print\">Распечатано</button>")
-    ;  }else{ 
+    ;  }else{
     ; __append("<button name=\"op\" value=\"unprint\">Снять отметку печати</button>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(day<=now){ 
+    ;  if(day<=now){
     ; __append("<button name=\"op\" value=\"done\">Помянуто · весь список</button>")
-    ;  }else{ 
+    ;  }else{
     ; __append("Подтверждение с ")
     ; __append(escapeFn(date(day)))
-    ;  } 
-    ;  } 
+    ;  }
+    ;  }
     ; __append("</form>\n")
-    ;  if(g.items.length>1&&day<=now){ 
+    ;  if(g.items.length>1&&day<=now){
     ; __append("\n<details class=\"no subset\"><summary>")
     ; __append(escapeFn(g.done?'Отменить отметку у отдельных записок':'Помянули часть списка?'))
     ; __append("</summary>\n<form method=\"post\">\n<input type=\"hidden\" name=\"csrf\" value=\"")
@@ -4305,7 +4576,7 @@ function encode_char(c) {
     ; __append("\">\n<input type=\"hidden\" name=\"key\" value=\"")
     ; __append(escapeFn(g.key))
     ; __append("\"><input type=\"hidden\" name=\"scope\" value=\"selected\">\n<p>Отметка действует на все имена одной записки.</p>\n")
-    ;  for(const n of g.items){ 
+    ;  for(const n of g.items){
     ; __append("<label class=\"entry\"><input type=\"checkbox\" name=\"selected\" value=\"")
     ; __append(escapeFn(n.id))
     ; __append("\"> № ")
@@ -4315,19 +4586,19 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(n.lines.join(', ')))
     ; __append("</label>")
-    ;  } 
+    ;  }
     ; __append("\n<button name=\"op\" value=\"")
     ; __append(escapeFn(g.done?'undo':'done'))
     ; __append("\">")
     ; __append(escapeFn(g.done?'Отменить для выбранных':'Помянуто · только выбранные'))
     ; __append("</button>\n</form></details>")
-    ;  } 
+    ;  }
     ; __append("\n</section>")
-    ;  } 
+    ;  }
     ; __append("\n<details class=\"box\"><summary>Назначенные записки и остаток сорокоустов · ")
     ; __append(escapeFn(assigned.length))
     ; __append("</summary>\n")
-    ;  for(const n of assigned){ 
+    ;  for(const n of assigned){
     ; __append("<div class=\"entry\"><a href=\"?day=")
     ; __append(escapeFn(n.start))
     ; __append("\">")
@@ -4345,19 +4616,19 @@ function encode_char(c) {
     ; __append(" · ")
     ; __append(escapeFn(n.closed?'Завершено':'Осталось '+(n.limit-n.total)))
     ; __append("</b>\n")
-    ;  if(n.history){ 
+    ;  if(n.history){
     ; __append("<details><summary>Даты поминовений</summary>")
-    ;  for(const d of n.history.split(',').sort()){ 
+    ;  for(const d of n.history.split(',').sort()){
     ; __append("<a href=\"?day=")
     ; __append(escapeFn(d))
     ; __append("\">")
     ; __append(escapeFn(date(d)))
     ; __append("</a> ")
-    ;  } 
+    ;  }
     ; __append("</details>")
-    ;  } 
+    ;  }
     ; __append("\n")
-    ;  if(!n.total&&!n.hasPrint){ 
+    ;  if(!n.total&&!n.hasPrint){
     ; __append("<form method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
     ; __append("\"><input type=\"hidden\" name=\"day\" value=\"")
@@ -4365,9 +4636,9 @@ function encode_char(c) {
     ; __append("\"><input type=\"hidden\" name=\"id\" value=\"")
     ; __append(escapeFn(n.id))
     ; __append("\"><button name=\"op\" value=\"remove\">Вернуть во входящие</button></form>")
-    ;  } 
+    ;  }
     ; __append("</div>")
-    ;  } 
+    ;  }
     ; __append("</details>\n</main></body></html>\n")
   }
   return __output;

@@ -1,3 +1,6 @@
+<% if(probe.paused){ %>
+<p role="status">На время обслуживания отправка, приём и проверка писем приостановлены. Настройки почты сохранены.</p>
+<% }else{ %>
 <%- include('mail-test') %>
 <p>Настройте отправку и приём писем для одного ящика. Кнопки «Проверить SMTP» и «Проверить IMAP» не отправляют письма и не меняют отметки о прочтении.</p>
 <% for(const c of connections){const smtp=c.kind==='smtp', prefix=c.kind.toUpperCase() %>
@@ -27,3 +30,4 @@
 <button name="action" value="reset">Вернуть настройки сервера</button></form></details><% } %>
 </section><% } %>
 <script defer src="/admin/mailbox.js"></script>
+<% } %>

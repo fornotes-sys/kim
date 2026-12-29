@@ -9,13 +9,13 @@ import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
 import {pilotPreview,portal} from './portal.mjs'
 import {articles} from './articles.mjs'
 import {releases} from './releases.mjs'
-import {renderPage,docs} from './site.mjs'
+import {renderPage,renderDocument,docs} from './site.mjs'
 import {readings,step} from './readings.mjs'
 
 const origin='https://parish.invalid'
 const row={id:'01',title:'Помощь близким',body:'Текст',author:'Автор',reviewer:'Рецензент',checked:1,due:1000,answer:'Ответ',path:'/molitvy/o-zdravii/'}
 const event={section:'events',id:'notice',title:'Встреча в приходе',body:'Собрание',rev:2,date:'2027-01-03',venue:'Дом',address:'Площадь, 1',published:true,eventConfirmed:true}
-async function fixture(t,{approved=false,maintenance=false}={}){
+async function fixture(t,{approved=false,maintenance=false,render=renderPage}={}){
  const data={seo:approved?{approvedOrigin:origin}:{},rows:[],events:[]}
  const app=express(),policy=indexing({origin,maintenance,get:k=>data[k]})
  // Synthetic host only, all requests go to a random loopback port.
@@ -25,7 +25,7 @@ async function fixture(t,{approved=false,maintenance=false}={}){
  app.use('/admin',admin)
  admin.use(express.urlencoded({extended:false}),(req,res,next)=>{req.user={primary:req.get('test-owner')==='yes',csrf:'local'};next()})
  seoControls({admin,policy,origin,staff:{record(){}},save:(k,v)=>{data[k]=v},check:assert.ok})
- const pageHTML=page=>renderPage(page,data.events,{},{},false,false)
+ const pageHTML=page=>render(page,data.events,{},{},false,false)
  const decorate=portal({app,origin,editorial:{live:()=>data.rows,render:x=>'<p>'+x+'</p>'},pageHTML,indexable:res=>res.locals.canIndex})
  app.get('/fail',()=>{throw Error('SECRET')})
  app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
@@ -133,7 +133,7 @@ test('SEO · первая публикация, отмена до срока, о
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const editor=articles(db,assert.ok),rel=releases(db,assert.ok)
- const add=(rev,checked)=>db.prepare("INSERT INTO article_versions VALUES(?,?,'approved','Тест',?,?,'')").run(row.id,rev,checked,JSON.stringify({...row,seo:row.title,checked}))
+ const add=(rev,checked)=>db.prepare("INSERT INTO article_versions VALUES(?,?,'approved','Тест',?,?,'')").run(row.id,rev,checked,JSON.stringify({...row,seo:row.title,checked,sourceNote:'Издание',sourceBy:'Тест',rightsNote:'Разрешение',rightsBy:'Тест',linksOK:true,responsible:'Редактор',reviewDate:'2027-01-21'}))
  const now=Date.parse('2026-12-20T12:00Z'),published=Date.parse('2026-12-22T12:00Z'),modified=Date.parse('2026-12-25T12:00Z')
  const act=(op,time,fields={})=>rel.update({id:row.id,op,...fields},'Тест',time)
  add(1,now)
@@ -286,5 +286,24 @@ test('Календарь · за границей подготовленных �
   const $=load(await res.text())
   assert.equal($('#gospel a[href="/calendar.html?date='+edge+'#gospel"]').length,1)
   assert.equal($('link[rel=canonical]').attr('href'),origin+'/calendar.html')
+ }
+})
+
+test('E0 · сервер и статическая проверка собирают одинаковые страницы и изолируют результаты поиска',async t=>{
+ const audit=await fixture(t),server=await fixture(t,{render:renderDocument})
+ const paths=readdirSync(docs).filter(f=>/^[a-z]+\.html$/.test(f)&&f!=='index.html').map(f=>'/'+f)
+ const query='/materials/?q='+encodeURIComponent('крещению')
+ const normalize=html=>html.replace(/(<span id="msk">)\d\d:\d\d/,'$1')
+ for(const path of ['/',...paths,query,'/materials/','/questions.html','/molitvy/','/calendar.html?date=2027-01-03']){
+  const [a,b]=await Promise.all([audit.read(path),server.read(path)])
+  assert.equal(a.status,200,path)
+  assert.equal(b.status,200,path)
+  assert.equal(b.headers.get('x-robots-tag'),'noindex',path)
+  const [expected,real]=await Promise.all([a.text(),b.text()])
+  assert.ok(normalize(expected)===normalize(real),path)
+  const $=load(real)
+  if(path===query)assert.ok($('main a[href="/questions.html#baptism"]').length)
+  if(path==='/materials/')assert.equal($('main a[href="/questions.html#baptism"]').length,0)
+  if(path==='/questions.html')assert.equal($('main details#baptism').length,1)
  }
 })

@@ -1,22 +1,23 @@
 import {randomUUID,createHash} from 'node:crypto'
 import {simpleParser} from 'mailparser'
 import {rateLimit} from 'express-rate-limit'
+import {replyFields,replySender} from './question-mail.mjs'
 
 const lifetime=30*60*1000
 const address=/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i
-const fields=['From','In-Reply-To','References','Auto-Submitted','List-ID','Precedence','X-Autoreply','X-Autorespond','Content-Type']
 export async function matchesReply(headers,probe){
  const m=await simpleParser(headers,{skipTextToHtml:true})
- const from=m.from?.value||[]
- if(from.length!==1||from[0].address?.toLowerCase()!==probe.to.toLowerCase())return false
- if(m.headerLines.filter(h=>h.key==='from').length!==1||m.headerLines.some(h=>['list-id','x-autoreply','x-autorespond'].includes(h.key))||
-    !/^no$/i.test(m.headers.get('auto-submitted')||'no')||
-    /bulk|list|junk|auto_reply/i.test(m.headers.get('precedence')||'')||
-    m.headers.get('content-type')?.value==='multipart/report')return false
+ if(replySender(m)!==probe.to.toLowerCase())return false
  const ids=[m.inReplyTo,m.references].flat().join(' ').match(/<[^<>\s]+>/g)||[]
  return ids.includes(probe.id)
 }
 export function mailTest({admin,connections,get,save,encrypt,decrypt,now=Date.now}){
+ if(connections.paused){
+  const unavailable=(req,res)=>res.sendStatus(503)
+  admin.get('/mail-test',unavailable)
+  admin.post('/mail-test',unavailable)
+  return ()=>({ready:false,paused:true})
+ }
  const key='mail-test'
  const config=()=>createHash('sha256').update(JSON.stringify(connections.view())).digest('hex')
  const record=get(key)
@@ -51,7 +52,7 @@ export function mailTest({admin,connections,get,save,encrypt,decrypt,now=Date.no
     const hits=await client.search({or:[{header:{'In-Reply-To':p.id}},{header:{References:p.id}}]},{uid:true})
     if(!Array.isArray(hits))throw Error()
     for(const uid of hits.slice(-25).reverse()){
-     const item=await client.fetchOne(String(uid),{headers:fields},{uid:true})
+     const item=await client.fetchOne(String(uid),{headers:replyFields},{uid:true})
      if(item?.headers&&await matchesReply(item.headers,p)){found=true;break}
     }
    }

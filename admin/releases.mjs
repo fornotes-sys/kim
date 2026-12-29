@@ -1,3 +1,6 @@
+import {editorialIssues,guarded} from './library.mjs'
+import {moscow} from './readings.mjs'
+import {publicPath} from './topics.mjs'
 import {randomUUID} from 'node:crypto'
 export function releases(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_releases(
@@ -17,7 +20,10 @@ export function releases(db,check){
  WHERE r.position=1 AND v.stage='approved' ORDER BY r.due DESC`).all(now,now).map(r=>({...JSON.parse(r.doc),token:r.token,due:r.due,firstPublished:r.firstPublished,rev:r.rev}))
  function live(now=Date.now()){
   const byId=new Map()
-  for(const a of rows(now))if(a.due<=now&&!byId.has(a.id))byId.set(a.id,a)
+  for(const item of rows(now))if(item.due<=now&&!byId.has(item.id)){
+   const {sourceBy,sourceNote,rightsBy,rightsNote,linksOK,reviewDate,responsible,permit,...a}=item
+   byId.set(a.id,a)
+  }
   return [...byId.values()].sort((a,b)=>a.id.localeCompare(b.id))
  }
  function status(id,now=Date.now(),items=rows(now)){
@@ -36,17 +42,22 @@ export function releases(db,check){
    return id
   }
   const v=db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC LIMIT 1').get(id)
+  const doc=v&&JSON.parse(v.doc)
+  if(guarded(id))check(doc?.permit,'Материал остаётся в черновиках до допуска владельца.')
   check(v&&v.stage==='approved'&&String(v.rev)===b.rev,'Опубликовать можно только последнюю проверенную версию')
   check(!scheduled&&online?.rev!==v.rev,'Версия уже открыта или есть запланированный выпуск')
-  const doc=JSON.parse(v.doc)
-  check(doc.author&&doc.reviewer&&doc.answer&&doc.seo,'Укажите автора, краткий ответ, заголовок и имя проверяющего. Повторите проверку.')
-  check(!rows().some(a=>a.id!==id&&a.seo.toLowerCase()===doc.seo.toLowerCase()),'Такой поисковый заголовок уже занят')
+  check(doc.reviewer&&doc.checked,'Нужна богословская проверка с подписью.')
+  const others=rows(now).filter(a=>a.id!==id)
+  check(!others.some(a=>a.seo.toLowerCase()===doc.seo?.toLowerCase()),'Такой поисковый заголовок уже занят')
+  check(doc.path!=='/molitvy/'&&!others.some(a=>publicPath(a)===publicPath(doc)),'Проверьте адрес материала. По нему уже открыта другая страница.')
   let due=now
   if(op==='schedule'){
    check(typeof b.when==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(b.when))
    due=Date.parse(b.when+':00+03:00')
    check(due>now&&new Date(due+10800000).toISOString().slice(0,16)===b.when,'Укажите будущую дату по Москве')
   }else check(op==='publish')
+  const issues=editorialIssues(doc,moscow(new Date(due)))
+  check(!issues.length,'Перед выпуском проверьте карточку. Осталось проверить — '+issues.join(', ')+'.')
   db.prepare('INSERT INTO article_releases VALUES(?,?,?,?,?,NULL)').run(randomUUID(),id,v.rev,due,actor)
   return id
  }
@@ -54,5 +65,8 @@ export function releases(db,check){
   const now=Date.now(),items=rows(now)
   return id=>status(id,now,items)
  }
- return {live,status,update,overview}
+ function revoke(id){
+  db.prepare('UPDATE article_releases SET withdrawn=? WHERE id=? AND withdrawn IS NULL').run(Date.now(),id)
+ }
+ return {live,status,update,overview,revoke}
 }

@@ -37,10 +37,7 @@
   document.head.appendChild(l);
 })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&amp;display=swap">
-<link rel="stylesheet" href="assets/css/styles.css?v=11">
+<link rel="stylesheet" href="assets/css/styles.css?v=72">
 <link rel="stylesheet" href="assets/css/wall-game.css?v=20261228c">
 <link rel="stylesheet" href="assets/css/parish.css?v=20261228q">
 <link rel="stylesheet" href="assets/css/quick.css?v=3">
@@ -371,7 +368,8 @@
     <figure class="questions__art questions__art--photo">
       <img src="assets/img/rector.webp" width="800" height="800" alt="Настоятель храма читает акафист под открытым небом на Пулковских высотах" loading="lazy" decoding="async">
     </figure>
-    <form method="post" action="/api/questions" class="q-form" data-q-form>
+    <form method="dialog" class="q-form" data-q-form data-preview>
+      <p class="text text--light" data-q-info>Это демонстрационная версия. Отправка вопросов здесь закрыта. Можно позвонить настоятелю или почитать ответы.</p>
       <label class="field" for="q-topic">Тема
         <select id="q-topic" name="topic" data-parchment>
           <option>Крещение</option>
@@ -382,17 +380,17 @@
           <option>Другое</option>
         </select>
       </label>
-      <label class="field" for="q-text">Ваш вопрос<textarea required maxlength="4000" id="q-text" name="question" placeholder="Например: как подготовиться к крещению ребёнка?"></textarea></label>
+      <label class="field" for="q-text">Ваш вопрос<textarea disabled data-locked required maxlength="4000" id="q-text" name="question" placeholder="Например: как подготовиться к крещению ребёнка?"></textarea></label>
       <div class="q-form__row">
-        <label class="field" for="q-name">Имя<input maxlength="100" id="q-name" name="name" type="text" autocomplete="given-name" placeholder="Как к вам обращаться"></label>
-        <label class="field" for="q-email">Почта для ответа<input required maxlength="254" id="q-email" name="email" type="email" autocomplete="email" placeholder="you@mail.ru"></label>
+        <label class="field" for="q-name">Имя<input disabled data-locked maxlength="100" id="q-name" name="name" type="text" autocomplete="given-name" placeholder="Как к вам обращаться"></label>
+        <label class="field" for="q-email">Почта для ответа<input disabled data-locked required maxlength="254" id="q-email" name="email" type="email" autocomplete="email" placeholder="you@mail.ru"></label>
       </div>
       <fieldset>
         <legend>Ответ</legend>
-        <label class="radio"><input type="radio" name="q-visibility" value="private" checked> Только для меня</label>
-        <label class="radio"><input type="radio" name="q-visibility" value="public"> Можно опубликовать</label>
+        <label class="radio"><input disabled data-locked type="radio" name="q-visibility" value="private" checked> Только для меня</label>
+        <label class="radio"><input disabled data-locked type="radio" name="q-visibility" value="public"> Можно подготовить обезличенный ответ для сайта</label>
       </fieldset>
-      <button class="btn btn--gold" type="submit">Отправить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <button disabled data-locked class="btn btn--gold" type="submit">Отправить вопрос <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       <p class="q-form__status" data-q-status role="status" hidden></p>
       <a class="link-arrow link-arrow--light" href="tel:+79112758682">Позвонить настоятелю</a>
     </form>
@@ -599,6 +597,6 @@
 <script src="assets/js/nearby.js?v=10" defer></script>
 <script src="assets/js/mobile.js?v=6" defer></script>
 <script defer src="assets/js/parchment-select.js"></script>
-<script defer src="assets/js/question.js"></script>
+<script defer src="assets/js/question.js?v=2"></script>
 </body>
 </html>

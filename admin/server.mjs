@@ -11,7 +11,8 @@ import {visibility,visibilityPath} from './visibility.mjs'
 import {registerMonitor} from './ai-routes.mjs'
 import {registerWebmasters} from './webmasters.mjs'
 import {moscow} from './readings.mjs'
-import {upcoming,visitRoutes} from './visit.mjs'
+import {revision,allowedVisit} from './privacy.mjs'
+import {visitRows,visitRoutes} from './visit.mjs'
 import {portal,pilotPreview} from './portal.mjs'
 import {articles} from './articles.mjs'
 import {worship,today} from './worship.mjs'
@@ -28,7 +29,7 @@ import {resolve,join} from 'node:path'
 import fs from 'node:fs'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
 import {validDay} from './readings.mjs'
-import {docs,seed,names,states,renderPage} from './site.mjs'
+import {docs,seed,names,states,renderDocument} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
@@ -98,9 +99,13 @@ function auto(){
 
 const app=express(),sessions=new Map()
 app.disable('x-powered-by')
+// One local reverse proxy must overwrite X-Forwarded-For with the socket peer.
+if(env.KIM_TRUST_LOCAL_PROXY==='1')app.set('trust proxy',(address,hop)=>hop===0&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address))
 const maintenance=env.KIM_MAINTENANCE==='1'
 const policy=indexing({origin,get,maintenance})
 sitePolicy(app,{policy,origin,maintenance})
+const formsEnabled=!maintenance&&env.KIM_FORMS_REVISION===revision
+if(!formsEnabled)app.post(['/api/questions','/notes','/subscribe','/confirm/:code'],(req,res)=>res.status(503).set('Cache-Control','no-store').send('Приём временно закрыт.'))
 app.set('views',import.meta.dirname)
 app.set('view engine','ejs')
 const upload=multer({limits:{files:1,fileSize:8*1024*1024,fields:18,fieldSize:20000}}).single('photo')
@@ -171,16 +176,17 @@ admin.post('/exit',(req,res)=>{
  sessions.delete(req.sid);res.clearCookie(cookie,opts).redirect(303,'/admin/login')
 })
 db.exec('CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT NULL)')
-const alerts=priestAlerts({app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check})
+const alerts=priestAlerts({maintenance,app,admin,db,mail,origin,staff,get,save,encrypt,decrypt,hash,check})
 const topics=["Крещение","Подготовка к таинствам","Богослужение","Пост","Церковная жизнь","Другое"]
 app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencoded({extended:false,limit:'64kb'}),(req,res)=>{
  if(req.get('origin')!==origin)return res.sendStatus(403)
- const {topic,question,name='',email,'q-visibility':visibility}=req.body||{}
- if(!topics.includes(topic)||!['private','public'].includes(visibility)||
+ if(!mail.enabled)return res.sendStatus(503)
+ const {topic,question,name='',email,'q-visibility':visibility,consent}=req.body||{}
+ if(consent!==revision||!topics.includes(topic)||!['private','public'].includes(visibility)||
     typeof question!=='string'||!question.trim()||question.length>4000||
     typeof name!=='string'||name.length>100||typeof email!=='string'||email.length>254||
     !/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(email))return res.sendStatus(400)
- const payload=encrypt(JSON.stringify({topic,question:question.trim(),name:name.trim(),email,visibility}))
+ const payload=encrypt(JSON.stringify({topic,question:question.trim(),name:name.trim(),email,visibility,consent}))
  const now=Date.now()
  transaction(()=>{
   const id=db.prepare('INSERT INTO questions(created,payload,activity) VALUES(?,?,?)').run(now,payload,now).lastInsertRowid
@@ -188,7 +194,7 @@ app.post('/api/questions',rateLimit({windowMs:900000,limit:15}),express.urlencod
  })
  res.status(201).json({received:true})
 })
-const desk=questionDesk({alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction})
+const desk=questionDesk({maintenance,alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction})
 const services=worship(db,mail,check)
 function shell(user){
  const names=staff.allowed(user)
@@ -206,9 +212,13 @@ function dashboard(req,res){
  const counts=['health','repose'].map(kind=>pending.filter(g=>g.kind===kind).reduce((n,g)=>n+g.names.length,0))
  const links=[]
  if(ctx.primary){
-  for(const item of connections.view())links.push({title:item.kind==='smtp'?'Исходящая почта':'Входящая почта',ok:item.connected&&!(item.kind==='imap'&&desk.mailState().startsWith('Ошибка')),warning:item.connected?'Ошибка проверки':'Настроить →',url:'/admin/mailbox#'+item.kind})
+  for(const item of connections.view())links.push({title:item.kind==='smtp'?'Исходящая почта':'Входящая почта',ok:!maintenance&&item.connected&&!(item.kind==='imap'&&desk.mailState().startsWith('Ошибка')),warning:maintenance?'Приостановлено':item.connected?'Ошибка проверки':'Настроить →',url:'/admin/mailbox#'+item.kind})
   const bot=alerts.view()
-  links.push({title:'MAX',ok:bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.failed,url:'/admin/routes#max',warning:bot.failed?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
+  if(!formsEnabled)links.push({title:'Формы сайта',ok:false,url:'/admin/metrics',warning:'Приём закрыт'})
+  const noteErrors=db.prepare("SELECT count(*) n FROM notes WHERE state='failed' OR (state='pending' AND attempts>0)").get().n
+  if(noteErrors)links.push({title:'Доставка записок',ok:false,url:'/admin/notes',warning:'Проверить · '+noteErrors})
+  if(bot.mailErrors)links.push({title:'Почтовые уведомления',ok:false,url:'/admin/routes',warning:'Проверить · '+bot.mailErrors})
+  links.push({title:'MAX',ok:!maintenance&&bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.maxErrors,url:'/admin/routes#max',warning:maintenance?'Приостановлено':bot.maxErrors?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
  }
  res.render('today',{...ctx,section:'today',day,now:today(),counts,links,
   inbox:ctx.names.questions?desk.overview(input):null})
@@ -228,7 +238,8 @@ admin.post('/notes/worship',(req,res)=>{
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance})
 const editorial=articles(db,check)
-visitRoutes(admin,get,save,check)
+visitRoutes(admin,get,save,check,{app,list,mail,origin,encrypt,decrypt,hash,token,
+ file:join(home,'subscriptions.sqlite'),maintenance,formsEnabled,record:(k,actor)=>staff.record(k,actor)})
 admin.get('/articles/pilot/:id',(req,res)=>{
  if(!staff.view('articles',req.user).can('articles'))return res.sendStatus(403)
  const id=req.params.id
@@ -253,11 +264,13 @@ admin.post('/articles',(req,res)=>{
  const {can}=staff.view('articles',req.user)
  if(!can('articles')||req.body?.csrf!==req.user.csrf)return res.sendStatus(403)
  const review=['approve','return'].includes(req.body.op)
- const publishing=['publish','schedule','cancel','withdraw'].includes(req.body.op)
+ const permit=['allow','revoke'].includes(req.body.op)
+ if(permit&&(!req.user.primary||!can('publishArticles')))return res.sendStatus(403)
+ const publishing=permit||['publish','schedule','cancel','withdraw'].includes(req.body.op)
  if(!can(publishing?'publishArticles':review?'reviewArticles':'editArticles'))return res.sendStatus(403)
  let id
- transaction(()=>{id=editorial.change(req.body,req.user.email||'Администратор',can)})
- req.user.notice=publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
+ transaction(()=>{id=editorial.change(req.body,req.user.email||'Администратор',can,req.user.primary===true)})
+ req.user.notice=permit?(req.body.op==='allow'?'Версия допущена к проверке священником. Публикации нет.':'Допуск отозван. Публикации и отложенные выпуски карточки сняты.'):publishing?'Статус выпуска обновлён.':'Изменения сохранены в редакции. Публикация не изменена.'
  res.redirect(303,'/admin/articles'+(id?'?id='+id:''))
 })
 const stats=visibility(db,check,editorial.live,origin)
@@ -309,7 +322,7 @@ function panel(req,res,preview=null,raw=''){
  const search=section==='visibility'?stats.view(req.query):null
  const backups=files.map((name,i)=>({name,time:new Date(+name.slice(0,13)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),size:fs.statSync(join(copies,name)).size,health:(!i||req.query.verify===name)?verify(name):''}))
  if(backups.some(b=>b.health&&!b.health.startsWith('Исправна')))staff.record('alarm','Сервер')
- res.render('panel',{...shell(req.user),goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?upcoming(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
+ res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?editorial.view(req.query):null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),backups,
  stale:!files.length||Date.now()-Number(files[0].slice(0,13))>65*60000,notice:req.user.notice})
  if(section==='mailbox'){delete req.user.mailNotice;delete req.user.testNotice}
@@ -333,6 +346,7 @@ admin.post('/:section',upload,async(req,res)=>{
   save(s,{ya,ga,active})
  }else if(s==='bank'){
   const prev=get(s)
+  if(maintenance&&b.action==='check')return res.sendStatus(503)
   if(b.action==='clear'){save(s,{});message='Реквизиты удалены из текущей базы'}
   else if(b.action==='check'){
    const PaymentId=field('payment',30),TerminalKey=prev.terminal
@@ -406,11 +420,11 @@ admin.get('/image/:id',(req,res)=>{
  res.type('webp').send(Buffer.from(row.data))
 })
 app.use((req,res,next)=>{
- if(req.headers.referer&&get('metrics').active)stats.record(req,res)
+ if(formsEnabled&&req.headers.referer&&allowedVisit(req)&&get('metrics').active)stats.record(req,res)
  next()
 })
 app.use(publicCache(db))
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery())
+const pageHTML=(page,privateView=false)=>renderDocument(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery(),formsEnabled)
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express.urlencoded({extended:false,limit:'1kb'}),(req,res)=>{
@@ -419,6 +433,7 @@ app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express
 })
 const decorate=portal({app,origin,editorial,editions,answers:desk.published,reports,player:narration.player,pageHTML,indexable:res=>res.locals.canIndex===true})
 app.use('/assets',express.static(join(docs,'assets')))
+app.get('/statistics.js',(req,res)=>res.sendFile(join(import.meta.dirname,'statistics.js')))
 app.get('/notes.js',(req,res)=>res.sendFile(join(import.meta.dirname,'notes.js')))
 app.get(/^\/(?:([a-z]+)\.html)?$/,(req,res)=>{
  const page=req.params[0]||'index'

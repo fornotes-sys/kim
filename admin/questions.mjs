@@ -1,11 +1,22 @@
 import {topics} from './topics.mjs'
 import {questionMail} from './question-mail.mjs'
+const day=86400000
+const sendTimeout=120000
+// Only an accepted SMTP reply ends the wait. Reading or editing does not restart it.
+function deadlines(q){
+ const last=q.replies?.at(-1)
+ const turn=q.replies?.findLast(r=>r.state==='incoming'||r.state==='sent')
+ const waiting=turn?.state==='sent'?null:turn?.time??q.created
+ const checkMail=last?.state==='sending'?last.time+sendTimeout:
+  ['failed','unknown'].includes(last?.state)?last.time:null
+ return {waiting,checkMail}
+}
 const rights={
  read:'questions',unread:'questions',work:'replyQuestions',reply:'replyQuestions',
  draft:'draftQuestions',submit:'draftQuestions',approve:'reviewQuestions',
  revise:'reviewQuestions',publish:'publishQuestions',withdraw:'publishQuestions'
 }
-export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction}){
+export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,decrypt,check,transaction,maintenance=false}){
  const columns=db.prepare('PRAGMA table_info(questions)').all()
  for(const name of ['rev','seen','live','activity']){
   if(!columns.some(c=>c.name===name))db.exec('ALTER TABLE questions ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0')
@@ -26,28 +37,34 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   const settings={IMAP_HOST:config.host,IMAP_PORT:config.port,IMAP_USER:config.user,IMAP_PASS:config.pass,
    IMAP_FOLDER:config.folder,SMTP_FROM:connections.from}
   mailbox=questionMail({onIncoming:(id,turn)=>alerts.queue('letter',id,turn),db,env:settings,transaction,unpack,save,clientFactory:()=>connections.imapClient(config)})
-  mailbox.start()
+  if(maintenance)mailbox.status.state='Приём писем приостановлен на время обслуживания'
+  else mailbox.start()
  }
  connections.onChange(reload)
  reload()
- // Cache only the work flag, never correspondence. A reply increments rev.
+ // Cache only work flags and timestamps. Check deadlines even when rev stays unchanged.
  const progress=new Map()
  const one=db.prepare('SELECT * FROM questions WHERE id=?')
  function overview({filter,term,page}){
   const search=typeof term==='string'?term.trim().slice(0,80).toLowerCase():''
   const offset=Math.max(0,Math.trunc(Number(page)||0))*12
   const rows=[]
-  let work=0,total=0
+  const now=Date.now()
+  let work=0,total=0,overdue=0,delivery=0
   for(const record of db.prepare('SELECT id,rev,seen FROM questions ORDER BY activity DESC,id DESC').iterate()){
    const cached=progress.get(record.id)
    let q
    if(cached?.rev!==record.rev){
     q=unpack(one.get(record.id))
-    progress.set(q.id,{rev:q.rev,active:q.status==='В работе'})
+    progress.set(q.id,{rev:q.rev,active:q.status==='В работе',...deadlines(q)})
    }
-   const active=progress.get(record.id).active
+   const {active,waiting,checkMail}=progress.get(record.id)
+   const late=waiting!==null&&waiting<=now-day
+   const failed=checkMail!==null&&checkMail<=now
    if(active)work++
-   if(filter==='work'&&!active||filter==='new'&&record.seen)continue
+   if(late)overdue++
+   if(failed)delivery++
+   if(filter==='work'&&!active||filter==='new'&&record.seen||filter==='overdue'&&!late||filter==='delivery'&&!failed)continue
    if(!search&&(total<offset||rows.length===12)){total++;continue}
    q??=unpack(one.get(record.id))
    const last=q.replies?.at(-1),letter=last?.state==='incoming'
@@ -55,7 +72,7 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
    if(search&&![q.question,subject,q.topic].join(' ').toLowerCase().includes(search))continue
    if(total++>=offset&&rows.length<12)rows.push({id:q.id,seen:q.seen,subject,letter,activity:q.activity})
   }
-  return {rows,work,total,search,filter,page:offset/12}
+  return {rows,work,total,overdue,delivery,search,filter,page:offset/12}
  }
  function view(query){
   const unread=query.unread==='1'
@@ -67,10 +84,16 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
    const selected=db.prepare('SELECT * FROM questions WHERE id=?').get(query.open)
    if(selected)rows.unshift(selected)
   }
-  return {topics,mailbox:mailbox.status,open:Number(query.open),unread,rows:rows.slice(0,50).map(unpack),more:rows.length>50}
+  const page=rows.slice(0,50).map(row=>{
+   const q=unpack(row),{waiting,checkMail}=deadlines(q)
+   if(waiting!==null&&waiting<=Date.now()-day)q.overdueSince=waiting
+   if(checkMail!==null&&checkMail<=Date.now())q.verifyDelivery=true
+   return q
+  })
+  return {topics,mailbox:mailbox.status,open:Number(query.open),unread,rows:page,more:rows.length>50}
  }
  async function sendReply(q,actor,body){
-   check(mail.enabled,'Почта пока не настроена.')
+   check(!maintenance&&mail.enabled,'Почта пока не настроена.')
    check(/^[^\s,;<>@"\\]+@[^\s,;<>@"\\]+\.[^\s,;<>@"\\]+$/.test(q.email),'Проверьте адрес получателя.')
    const entry={body,time:Date.now(),actor,state:'sending'}
    q.seen=1
@@ -89,7 +112,9 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   if(!row)return 'Вопрос не найден.'
   const q=unpack(row)
   if((q.replies?.length||0)!==draft.turn)return 'Переписка изменилась. Письмо не отправлено. Откройте последнее уведомление в MAX.'
-  if(!mail.enabled)return 'Почта отключена. Ответьте через панель после настройки SMTP.'
+  const last=q.replies?.at(-1)
+  if(last?.state==='sending')return 'Предыдущее письмо ещё не подтверждено. Проверьте отправку в панели.'
+  if(maintenance||!mail.enabled)return 'Почта отключена. Ответьте через панель после настройки SMTP.'
   const entry=await sendReply(q,email+' · MAX',draft.body)
   q.activity=Date.now()
   save(q)
@@ -112,7 +137,7 @@ export function questionDesk({alerts,connections,db,admin,staff,mail,encrypt,dec
   }
   q.seen=op==='unread'?0:1
   const last=q.replies?.at(-1)
-  if(last?.state==='sending'&&Date.now()-last.time<120000)return res.sendStatus(409)
+  if(last?.state==='sending'&&Date.now()-last.time<sendTimeout)return res.sendStatus(409)
   if(last?.state==='sending')last.state='unknown'
   if(op==='work')q.status='В работе'
   else if(op==='reply'){
