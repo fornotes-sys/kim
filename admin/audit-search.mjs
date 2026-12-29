@@ -12,12 +12,12 @@ import {portal} from './portal.mjs'
 import {publicPath} from './topics.mjs'
 import {readings} from './readings.mjs'
 import {suggestions} from './search.mjs'
-import {proposals,privateProposals} from './article-proposals.mjs'
+import {proposals} from './article-proposals.mjs'
+import {privateItems,privateBriefs} from './check-packets.mjs'
 import {join} from 'node:path'
 const briefs=proposals(join(import.meta.dirname,'../project')).notes
 
-const packet=process.env.KIM_DRAFTS_FILE?privateProposals(readFileSync(process.env.KIM_DRAFTS_FILE)):null
-if(packet)for(const [id,note] of packet.notes)briefs.set(id,note)
+for(const [id,note] of privateBriefs)briefs.set(id,note)
 
 const origin='https://parish.invalid'
 const app=express(),policy=indexing({origin,get:()=>({})})
@@ -176,8 +176,8 @@ try{
  assert.equal(policy.open(),false)
  assert.equal(await get('/robots.txt'),'User-agent: *\nDisallow: /\n')
  summary.full=await crawl()
- const extra=[...editor.view({}).additional,...(packet?.items||[])]
- assert.equal(extra.length,packet?60:24)
+ const extra=[...editor.view({}).additional,...privateItems]
+ assert.equal(extra.length,24+privateItems.length)
  live=[...rows,...extra.map(a=>({...a,author:'Тестовый автор',reviewer:'Тестовый редактор',checked:Date.UTC(2026,0,1),due:Date.UTC(2026,0,2)}))]
  for(const key of ['id','title','seo','query'])assert.equal(new Set(live.map(a=>a[key])).size,live.length,'Повтор поля '+key)
  for(const a of extra){

@@ -1,5 +1,5 @@
 // Run from the checkout root: node admin/rehearse-restore.mjs
-// The optional KIM_DRAFTS_FILE supplies articles only to the initial test database.
+// Optional private files are supplied only to the initial test database.
 import fs from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -8,7 +8,8 @@ import {createSet,verifySet,restoreSet} from './recovery-set.mjs'
 import {checkOrigin} from './check-origin.mjs'
 import {revision} from './privacy.mjs'
 import {sourceReview} from './source-review.mjs'
-import {privateProposals} from './article-proposals.mjs'
+import {draftBatches} from './article-proposals.mjs'
+import {packets,privateItems,privateBriefs} from './check-packets.mjs'
 import {once} from 'node:events'
 import {spawn,execFileSync} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
@@ -16,9 +17,7 @@ import {DatabaseSync,backup} from 'node:sqlite'
 import {createServer} from 'node:net'
 import assert from 'node:assert/strict'
 const admin=import.meta.dirname
-const bundleName='KiM-Drafts-125-160.json'
-const bundle=process.env.KIM_DRAFTS_FILE?privateProposals(fs.readFileSync(process.env.KIM_DRAFTS_FILE)):null
-const originals=new Map(bundle?.items.map(doc=>[doc.id,doc]))
+const originals=new Map(privateItems.map(doc=>[doc.id,doc]))
 const key=randomBytes(32).toString('hex'),password=randomBytes(20).toString('hex')
 const contact='sample@example.test',draft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
 const root=fs.mkdtempSync(join(tmpdir(),'kim-rehearsal-'))
@@ -53,21 +52,24 @@ function verifyDrafts(dir){
  try{
   const rows=db.prepare('SELECT id,rev,stage,doc FROM article_versions ORDER BY id,rev').all()
   const plan=rows.filter(row=>row.rev===1&&!originals.has(row.id))
-  const marker=db.prepare("SELECT v FROM settings WHERE k='drafts125to160'").get()
-  if(bundle){
-   assert.equal(originals.size,36)
+  for(const batch of draftBatches){
+   const marker=db.prepare('SELECT v FROM settings WHERE k=?').get(batch.receipt)
+   if(packets.some(packet=>packet.batch===batch)){
+    const mark=JSON.parse(marker.v)
+    assert.ok(mark.done&&mark.added===batch.count)
+   }else assert.equal(marker,undefined)
+  }
+  if(originals.size){
    const extra=rows.filter(row=>originals.has(row.id))
-   assert.equal(extra.length,36)
+   assert.equal(extra.length,originals.size)
    const briefs=new Map(db.prepare('SELECT id,doc FROM article_briefs').all().map(row=>[row.id,row.doc]))
    for(const {id,rev,doc} of extra){
     assert.equal(rev,1)
     // Keep private drafts and editorial notes out of assertion diagnostics.
     assert.ok(doc===JSON.stringify(originals.get(id)),'Проверьте текст материала '+id)
-    assert.ok(briefs.has(id)&&briefs.get(id)===JSON.stringify(bundle.notes.get(id)),'Проверьте пометки к материалу '+id)
+    assert.ok(briefs.has(id)&&briefs.get(id)===JSON.stringify(privateBriefs.get(id)),'Проверьте пометки к материалу '+id)
    }
-   const mark=JSON.parse(marker.v)
-   assert.ok(mark.done&&mark.added===36)
-  }else assert.equal(marker,undefined)
+  }
   assert.equal(plan.length,12)
   for(const [i,row] of plan.entries()){
    assert.equal(row.id,String(i+1).padStart(2,'0'))
@@ -174,7 +176,7 @@ async function stop(c){
  }
 }
 try{
- if(bundle)fs.copyFileSync(process.env.KIM_DRAFTS_FILE,join(source,bundleName))
+ for(const {file,batch} of packets)fs.copyFileSync(file,join(source,batch.name))
  const original=await boot(source)
  const sub=new URLSearchParams({email:contact,source:'merch',adult:'yes',consent:revision,topic:'news'})
  sub.append('topic','family')
@@ -245,7 +247,7 @@ try{
  const restored=await restoreSet(archive,latest,target)
  assert.equal(restored.release,first.release)
  assert.equal(restored.ledgerAt,current.ledgerAt)
- assert.equal(fs.existsSync(join(target,bundleName)),false)
+ for(const batch of draftBatches)assert.equal(fs.existsSync(join(target,batch.name)),false)
  const mirror=await boot(target)
  verifyDrafts(target)
  const article=load(await mirror.get('/admin/articles?id=11'))
@@ -271,7 +273,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12+originals.size,...(bundle?{newDrafts:originals.size}:{}),draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,offlineDrill:drill.keyCheck,olderLedgerRejected:true,verifiedDrafts:12+originals.size,newDrafts:originals.size,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,privateAlbumPhotos:album.photos.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)

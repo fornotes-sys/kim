@@ -5,18 +5,26 @@ import {topicsFor} from './topics.mjs'
 
 // A separate queue keeps the original 100-item research corpus reproducible.
 const sets=[['family',101,108],['care',109,116],['parish',117,124]]
-export const isBatch149=id=>Number(id)>=125&&Number(id)<=160
-export const packetName='KiM-Drafts-125-160.json'
 export const packetLimit=256*1024
 
-// The repository is public. Drafts are supplied separately.
-// Pin the exact editorial batch, without accepting arbitrary article fields.
-export function privateProposals(bytes){
- if(!Buffer.isBuffer(bytes)||bytes.length>packetLimit||
-    createHash('sha256').update(bytes).digest('hex')!=='cc2897558ac6eeca9fcead79a0abdb88ad68c2c6099b988bc52d74abb14a4e29'){
-  throw Error('Выберите исходный файл '+packetName+' без изменений.')
- }
- return prepare(join(import.meta.dirname,'../project'),[[packetName,125,160,JSON.parse(bytes.toString('utf8'))]])
+// The two files stay outside this public checkout. Keep receipts independent:
+// an earlier packet may have been imported before a site upgrade.
+export const draftBatches=[
+ ['batch149',125,160,'cc2897558ac6eeca9fcead79a0abdb88ad68c2c6099b988bc52d74abb14a4e29'],
+ ['batch150',161,200,'7ba20cb7867fc548ab7017e6ae50eb83f568b06a8fe0fa9819bc6c1915044dfb']
+].map(([filter,start,end,digest])=>({
+ filter,start,end,digest,count:end-start+1,label:start+'–'+end,
+ name:'KiM-Drafts-'+start+'-'+end+'.json',receipt:'drafts'+start+'to'+end
+}))
+
+export function privateProposals(bytes,expected){
+ if(!Buffer.isBuffer(bytes)||bytes.length>packetLimit)throw Error('Проверьте размер подборки.')
+ const digest=createHash('sha256').update(bytes).digest('hex')
+ const batch=draftBatches.find(b=>b.digest===digest)
+ if(!batch||(expected&&batch!==expected))throw Error('Выберите исходный файл подборки без изменений.')
+ const {name,start,end}=batch
+ const parsed=prepare(join(import.meta.dirname,'../project'),[[name,start,end,JSON.parse(bytes.toString('utf8'))]])
+ return {batch,...parsed}
 }
 
 export function proposals(folder){
@@ -38,7 +46,7 @@ function prepare(folder,groups){
   for(const entry of entries){
    const {id,title,answer,body,seo,path,next,query,topic,basis,question,ws='—'}=entry
    if(![id,title,answer,body,seo,path,next,query,topic,basis,question,ws].every(s=>typeof s==='string'&&s.trim())
-      ||!/^1\d\d$/.test(id)||+id<start||+id>end||notes.has(id)||!/^\/materials\/[a-z0-9-]+\/$/.test(path)
+      ||!/^\d{3}$/.test(id)||+id<start||+id>end||notes.has(id)||!/^\/materials\/[a-z0-9-]+\/$/.test(path)
       ||items.some(a=>a.path===path||a.seo===seo||a.title===title||a.query===query)||!topicsFor(id).some(t=>t.key===topic)
       ||next===id||!entries.some(other=>other.id===next)
       ||(ws!=='—'&&(!/^\d{1,3}$/.test(ws)||phrases.size&&!phrases.has(ws)))

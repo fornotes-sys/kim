@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {articles} from './articles.mjs'
+import {draftBatches} from './article-proposals.mjs'
 
 const editor='Редактор',priest='Священник',reader='Читатель'
 const rights=(...grants)=>key=>key==='articles'||grants.includes(key)
@@ -30,13 +31,13 @@ function fixture(t,initial='new'){
  return {db,store,change,request,queue}
 }
 
-function samplePacket(){
- const items=Array.from({length:36},(_,i)=>{
-  const id=String(i+125)
+function samplePacket(batch=draftBatches[0]){
+ const items=Array.from({length:batch.count},(_,i)=>{
+  const id=String(i+batch.start)
   return {id,title:'Учебный текст '+id,answer:'Справка '+id,body:'Учебный материал',path:'/materials/test-'+id+'/',seo:'Справка '+id,author:''}
  })
  const notes=new Map(items.map(a=>[a.id,{basis:'Пример',question:'Проверить №'+a.id+'?'}]))
- return {items,notes}
+ return {items,notes,batch}
 }
 
 test('Статьи · повтор общего импорта не затирает правки, сроки и отметки',t=>{
@@ -71,17 +72,20 @@ test('Статьи · повтор общего импорта не затира
 
 test('Статьи · страницы, поиск, темы и порядок сохраняются при переходах',t=>{
  const {queue,change,store}=fixture(t,'all')
- assert.equal(store.importBatch149(samplePacket()),36)
+ assert.equal(store.importBatch(samplePacket()),36)
+ assert.equal(store.importBatch(samplePacket(draftBatches[1])),40)
+ assert.equal(queue({filter:'batch150'}).total,40)
+ assert.deepEqual(ids(queue({filter:'batch150',page:'2'}).items),Array.from({length:15},(_,i)=>String(186+i)))
  const q=queue()
- assert.equal(q.pages,7)
+ assert.equal(q.pages,8)
  assert.equal(queue({filter:'batch149'}).total,36)
  assert.deepEqual(ids(queue({filter:'batch149',page:'2'}).items),Array.from({length:11},(_,i)=>String(150+i)))
  assert.equal(queue({filter:'extra'}).total,24)
  assert.equal(queue({filter:'extra',topic:'family'}).total,7)
  const pages=Array.from({length:q.pages},(_,i)=>queue({page:String(i+1)}).items)
- assert.deepEqual(pages.map(rows=>rows.length),[25,25,25,25,25,25,10])
- assert.deepEqual(ids(pages.flat()),Array.from({length:160},(_,i)=>String(i+1).padStart(2,'0')))
- assert.equal(queue({page:'9999'}).page,7)
+ assert.deepEqual(pages.map(rows=>rows.length),Array(8).fill(25))
+ assert.deepEqual(ids(pages.flat()),Array.from({length:200},(_,i)=>String(i+1).padStart(2,'0')))
+ assert.equal(queue({page:'9999'}).page,8)
  assert.equal(queue({page:'-1'}).page,1)
  const byTopic=queue({sort:'topic'}).rows.map(a=>a.categories[0].title)
  assert.deepEqual(byTopic,[...byTopic].sort((a,b)=>a.localeCompare(b,'ru')))
@@ -282,9 +286,9 @@ test('Статьи · загрузка 125–160 сохраняет прежни
  const before=saved()
  t.mock.timers.tick(1000)
  db.exec('BEGIN IMMEDIATE')
- assert.equal(store.importBatch149(packet),33)
+ assert.equal(store.importBatch(packet),33)
  db.exec('COMMIT')
- assert.equal(store.importBatch149(packet),0)
+ assert.equal(store.importBatch(packet),0)
  assert.deepEqual(store.view({id:'128'}).brief,packet.notes.get('128'))
  assert.equal(store.view({id:'125'}).brief,null)
  assert.deepEqual(saved(),before)
@@ -298,4 +302,21 @@ test('Статьи · загрузка 125–160 сохраняет прежни
   assert.ok(!row.author&&!row.reviewer&&!row.checked&&!row.permit&&!row.verified&&!row.rightsOK&&!row.linksOK)
   assert.ok(!row.publishBy&&!row.updateBy)
  }
+})
+
+test('Статьи · №200 входит во вторую подборку, пересечение и неполный набор отклоняются',t=>{
+ const {store,queue}=fixture(t,null)
+ const first=samplePacket(),second=samplePacket(draftBatches[1])
+ assert.throws(()=>store.importBatch({...second,items:second.items.slice(1)}))
+ assert.throws(()=>store.importBatch({...second,items:[...second.items.slice(1),second.items[1]]}))
+ assert.throws(()=>store.importBatch({...second,items:[...second.items.slice(1),first.items[0]],notes:new Map([...first.notes,...second.notes])}))
+ assert.equal(queue().total,0)
+ assert.equal(store.importBatch(second),40)
+ assert.equal(store.importBatch(first),36)
+ assert.equal(store.importBatch(second),0)
+ assert.deepEqual(store.view({id:'200'}).brief,second.notes.get('200'))
+ assert.equal(queue({filter:'batch150',topic:'help'}).total,10)
+ assert.equal(queue().counts.unread,76)
+ assert.equal(queue().counts.pending,76)
+ assert.deepEqual(store.live(),[])
 })

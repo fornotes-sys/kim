@@ -961,11 +961,11 @@ const sample={
 function articleQueue(items,query,actor,day,topicsFor){
  const {q='',status='',topic='',sort='draft',filter=''}=query
  const labels={draft:'Новые черновики сверху',topic:'По тематике',title:'По названию',edited:'Недавно дополнены',plan:'Ближайшая публикация',published:'Недавно опубликованы',update:'Срок дополнения'}
- const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124',batch149:'Статьи 125–160'}
+ const filters={pending:'Не согласованы',approved:'Согласованы',online:'На сайте',scheduled:'Запланированы',unread:'Я не читал',read:'Я прочитал',late:'Срок прошёл',empty:'Без отметок',extra:'Статьи 101–124',batch149:'Статьи 125–160',batch150:'Статьи 161–200'}
  const normal=s=>s.toLowerCase().replaceAll('ё','е')
  const needle=normal(q.trim())
  const themes=new Map()
- const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0,batch149:0}
+ const counts={pending:0,approved:0,online:0,scheduled:0,unread:0,read:0,late:0,empty:0,extra:0,batch149:0,batch150:0}
  const rows=[]
  for(const item of items){
   const groups=topicsFor(item.id)
@@ -978,7 +978,7 @@ function articleQueue(items,query,actor,day,topicsFor){
   const update=item.updateBy||item.reviewDate||''
   const publishLate=!!(active&&planned&&planned<Date.now()),updateLate=!!(active&&update&&update<day)
   const late=publishLate||updateLate
-  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124,batch149:+item.id>=125&&+item.id<=160}
+  const flags={pending:active&&!approved,approved,online:!!item.online,scheduled:!!item.scheduled,unread:!read&&active,read,late,empty:!readers.length&&active,extra:+item.id>100&&+item.id<=124,batch149:+item.id>=125&&+item.id<=160,batch150:+item.id>=161&&+item.id<=200}
   for(const key of Object.keys(flags))if(flags[key])counts[key]++
   if((status&&status!==item.stage)||(topic&&!categories.some(t=>t.key===topic))||(filter&&!flags[filter]))continue
   if(needle&&!normal([item.id,item.title,item.seo,item.query,item.answer,item.body,...readers.map(r=>r.actor)].join(' ')).includes(needle))continue
@@ -2408,7 +2408,7 @@ function encode_char(c) {
   with (locals || {}) {
     ;  const f=queue,selected=(left,right)=>left===right?'selected':'',allDrafts=[...missing.filter(a=>Number(a.id)>0),...additional]
     ; __append("\n<div class=\"ar-options\">\n")
-    ;  if(can('editArticles')&&typeof uploadDrafts!=='undefined'&&uploadDrafts){
+    ;  if(can('editArticles')&&typeof uploadDrafts!=='undefined'&&uploadDrafts.length){
     ; __append("\n")
     ;  }
     ; __append("\n")
@@ -2495,7 +2495,7 @@ function encode_char(c) {
     ; __append("</p>")
     ;  }else{
     ; __append("\n<nav class=\"ar-tabs\" aria-label=\"Состояние статей\">\n")
-    ;  for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124'],['batch149','№ 125–160']]){if(['extra','batch149'].includes(key)&&!f.counts[key])continue;
+    ;  for(const [key,label] of [['','Все'],['pending','Не согласованы'],['approved','Согласованы'],['unread','Я не читал'],['online','На сайте'],['extra','№ 101–124'],['batch149','№ 125–160'],['batch150','№ 161–200']]){if(['extra','batch149','batch150'].includes(key)&&!f.counts[key])continue;
     ; __append("\n<a href=\"")
     ; __append(escapeFn(f.link({filter:key,status:'',page:1})))
     ; __append("\" ")
@@ -2527,7 +2527,7 @@ function encode_char(c) {
     ; __append("</option>")
     ;  }
     ; __append("</select></label>\n<label>Показать<select name=\"filter\"><option value=\"\">Все статьи</option>")
-    ;  for(const [k,v] of Object.entries(f.filters)){if(['extra','batch149'].includes(k)&&!f.counts[k])continue;
+    ;  for(const [k,v] of Object.entries(f.filters)){if(['extra','batch149','batch150'].includes(k)&&!f.counts[k])continue;
     ; __append("<option value=\"")
     ; __append(escapeFn(k))
     ; __append("\" ")
