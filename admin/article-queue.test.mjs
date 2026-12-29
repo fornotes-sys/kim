@@ -30,6 +30,15 @@ function fixture(t,initial='new'){
  return {db,store,change,request,queue}
 }
 
+function samplePacket(){
+ const items=Array.from({length:36},(_,i)=>{
+  const id=String(i+125)
+  return {id,title:'Учебный текст '+id,answer:'Справка '+id,body:'Учебный материал',path:'/materials/test-'+id+'/',seo:'Справка '+id,author:''}
+ })
+ const notes=new Map(items.map(a=>[a.id,{basis:'Пример',question:'Проверить №'+a.id+'?'}]))
+ return {items,notes}
+}
+
 test('Статьи · повтор общего импорта не затирает правки, сроки и отметки',t=>{
  const {store,change,request,queue}=fixture(t,null)
  const all=request('all'),fresh=request('new')
@@ -61,15 +70,18 @@ test('Статьи · повтор общего импорта не затира
 })
 
 test('Статьи · страницы, поиск, темы и порядок сохраняются при переходах',t=>{
- const {queue,change}=fixture(t,'all')
+ const {queue,change,store}=fixture(t,'all')
+ assert.equal(store.importBatch149(samplePacket()),36)
  const q=queue()
- assert.equal(q.pages,5)
+ assert.equal(q.pages,7)
+ assert.equal(queue({filter:'batch149'}).total,36)
+ assert.deepEqual(ids(queue({filter:'batch149',page:'2'}).items),Array.from({length:11},(_,i)=>String(150+i)))
  assert.equal(queue({filter:'extra'}).total,24)
  assert.equal(queue({filter:'extra',topic:'family'}).total,7)
  const pages=Array.from({length:q.pages},(_,i)=>queue({page:String(i+1)}).items)
- assert.deepEqual(pages.map(rows=>rows.length),[25,25,25,25,24])
- assert.deepEqual(ids(pages.flat()),Array.from({length:124},(_,i)=>String(i+1).padStart(2,'0')))
- assert.equal(queue({page:'9999'}).page,5)
+ assert.deepEqual(pages.map(rows=>rows.length),[25,25,25,25,25,25,10])
+ assert.deepEqual(ids(pages.flat()),Array.from({length:160},(_,i)=>String(i+1).padStart(2,'0')))
+ assert.equal(queue({page:'9999'}).page,7)
  assert.equal(queue({page:'-1'}).page,1)
  const byTopic=queue({sort:'topic'}).rows.map(a=>a.categories[0].title)
  assert.deepEqual(byTopic,[...byTopic].sort((a,b)=>a.localeCompare(b,'ru')))
@@ -251,5 +263,39 @@ test('Статьи · для №51–100 согласие владельца о�
   assert.ok(!store.view({id}).doc.permit)
   assert.throws(()=>change({...quick,online,rev:'5',answer:'Изменённый ответ'},priest,sign),/допуск/)
   assert.equal(store.live().find(a=>a.id===id).answer,quick.answer)
+ }
+})
+
+test('Статьи · загрузка 125–160 сохраняет прежние версии, чтение, планы, выпуск и архив',t=>{
+ const {db,store,change,queue}=fixture(t,null)
+ const packet=samplePacket()
+ for(const doc of packet.items.slice(0,3)){
+  db.prepare("INSERT INTO article_versions VALUES(?,1,'draft',?,?,?,'')").run(doc.id,editor,now,JSON.stringify(doc))
+ }
+ change({...card('125'),op:'save'})
+ change({id:'125',op:'read',rev:'2'},reader,see)
+ change({id:'125',op:'plan',rev:'2',planRev:'0',updateBy:'2027-01-15'})
+ change({...card('126'),op:'approvePublish'},priest,sign)
+ change({id:'127',rev:'1',op:'archive'})
+ const saved=()=>['article_versions','article_plans','article_reads','article_edits','article_releases'].map(table=>
+  db.prepare("SELECT * FROM "+table+" WHERE id IN ('125','126','127') ORDER BY rowid").all())
+ const before=saved()
+ t.mock.timers.tick(1000)
+ db.exec('BEGIN IMMEDIATE')
+ assert.equal(store.importBatch149(packet),33)
+ db.exec('COMMIT')
+ assert.equal(store.importBatch149(packet),0)
+ assert.deepEqual(store.view({id:'128'}).brief,packet.notes.get('128'))
+ assert.equal(store.view({id:'125'}).brief,null)
+ assert.deepEqual(saved(),before)
+ assert.deepEqual(ids(store.live()),['126'])
+ assert.equal(store.view({id:'127'}).current.stage,'archive')
+ assert.equal(queue().total,36)
+ const added=queue().rows.filter(a=>+a.id>=128)
+ assert.equal(added.length,33)
+ for(const row of added){
+  assert.ok(row.rev===1&&row.stage==='draft'&&!row.online&&!row.scheduled&&!row.readers.length)
+  assert.ok(!row.author&&!row.reviewer&&!row.checked&&!row.permit&&!row.verified&&!row.rightsOK&&!row.linksOK)
+  assert.ok(!row.publishBy&&!row.updateBy)
  }
 })

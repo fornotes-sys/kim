@@ -1,6 +1,6 @@
 import {articleTasks} from './article-tasks.mjs'
 import {articleQueue} from './article-queue.mjs'
-import {proposals} from './article-proposals.mjs'
+import {proposals,isBatch149} from './article-proposals.mjs'
 import {sourceReview} from './source-review.mjs'
 import {suggestions} from './search.mjs'
 import {readFileSync,existsSync} from 'node:fs'
@@ -70,9 +70,11 @@ export function articles(db,check){
  db.exec(`CREATE TABLE IF NOT EXISTS article_versions(
  id TEXT,rev INTEGER,stage TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL,
  doc TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(id,rev))`)
+ db.exec('CREATE TABLE IF NOT EXISTS article_briefs(id TEXT PRIMARY KEY,doc TEXT NOT NULL)')
  const shelf=library(db)
  const release=releases(db,check)
  const tasks=articleTasks(db,check),extra=proposals(folder)
+ const brief=id=>extra.notes.get(id)||JSON.parse(db.prepare('SELECT doc FROM article_briefs WHERE id=?').get(id)?.doc||'null')
  const cyclesFile=join(folder,'pilot','cycles.json')
  const cycles=existsSync(cyclesFile)?JSON.parse(readFileSync(cyclesFile,'utf8')):[]
  const sources=[...pilot(),...prayerbook(),...drafts()]
@@ -80,6 +82,18 @@ export function articles(db,check){
  const history=id=>db.prepare('SELECT * FROM article_versions WHERE id=? ORDER BY rev DESC').all(id).map(v=>({...v,doc:readDoc(v.doc)}))
  function add(doc,rev,stage,actor,comment=''){
   db.prepare('INSERT INTO article_versions VALUES(?,?,?,?,?,?,?)').run(doc.id,rev,stage,actor,Date.now(),JSON.stringify(doc),comment)
+ }
+ // Called within the same transaction as the import receipt.
+ function importBatch149({items,notes},actor='Редакционный план'){
+  check(items.length===36&&new Set(items.map(a=>a.id)).size===36&&items.every(a=>isBatch149(a.id)&&notes.has(a.id)))
+  const known=new Set(db.prepare('SELECT DISTINCT id FROM article_versions').all().map(row=>row.id))
+  const pending=items.filter(a=>!known.has(a.id))
+  const insert=db.prepare('INSERT INTO article_briefs(id,doc) VALUES(?,?)')
+  for(const doc of pending){
+   add(doc,1,'draft',actor,'Подборка 125–160')
+   insert.run(doc.id,JSON.stringify(notes.get(doc.id)))
+  }
+  return pending.length
  }
  function view(query,actor=''){
   const {id,version,q='',status=''}=query
@@ -104,7 +118,7 @@ export function articles(db,check){
    links:hint.links.map(key=>list.find(x=>x.id===key)||sources.find(x=>x.id===key)).filter(Boolean)}:null
   const task=planned.find(a=>a.id===id)
   const acknowledgements=tasks.readers(id,shown.rev)
-  return {...result,task,acknowledgements,brief:extra.notes.get(id),issues:editorialIssues(shown.doc,day),suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
+  return {...result,task,acknowledgements,brief:brief(id),issues:editorialIssues(shown.doc,day),suggestion,evidence:sourceReview(shown.doc,source),cycles:cycles.filter(([, ,ids])=>ids.includes(Number(id))).map(([title,hint,ids])=>({title,hint,steps:ids.map(n=>{const key=String(n).padStart(2,"0");return {id:key,title:list.find(x=>x.id===key)?.title||sources.find(x=>x.id===key)?.title||key,ready:list.some(x=>x.id===key)}})})),...release.status(id),current,shown,versions,doc:shown.doc,...preview(shown.doc,list),next:list.find(x=>x.id===shown.doc.next)}
  }
  function change(b,actor,can,primary=false){
   const op=b.op
@@ -233,5 +247,5 @@ export function articles(db,check){
   }
   return doc.id
  }
- return {requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
+ return {importBatch149,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

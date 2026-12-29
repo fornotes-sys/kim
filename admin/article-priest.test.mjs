@@ -1,24 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {once} from 'node:events'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {copyFileSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {createServer} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {load} from 'cheerio'
 
-async function local(t){
+const privateFile=process.env.KIM_DRAFTS_FILE
+const packetName='KiM-Drafts-125-160.json'
+const privateIds=Array.from({length:36},(_,i)=>String(125+i))
+
+async function local(t,maintenance=false,seed=true){
  const socket=createServer().listen(0,'127.0.0.1')
  await once(socket,'listening')
  const port=String(socket.address().port)
  await new Promise(done=>socket.close(done))
  const origin='http://127.0.0.1:'+port,dir=mkdtempSync(join(tmpdir(),'kim-articles-'))
  const password=randomUUID()
+ if(privateFile&&seed)copyFileSync(privateFile,join(dir,packetName))
  const child=spawn(process.execPath,['--import','./mock-mail.mjs','server.mjs'],{
   cwd:import.meta.dirname,stdio:['ignore','pipe','inherit'],
-  env:{KIM_DATA:dir,KIM_KEY:randomBytes(32).toString('hex'),KIM_PASSWORD:password,KIM_ORIGIN:origin,PORT:port}
+  env:{KIM_MAINTENANCE:maintenance?'1':'0',KIM_DATA:dir,KIM_KEY:randomBytes(32).toString('hex'),KIM_PASSWORD:password,KIM_ORIGIN:origin,PORT:port}
  })
  t.after(async()=>{
   if(child.exitCode===null&&child.signalCode===null){
@@ -30,7 +36,7 @@ async function local(t){
  })
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Сервер не запустился')})])
  const call=(path,body,cookie)=>fetch(origin+path,{
-  method:body?'POST':'GET',headers:cookie?{origin,cookie}:{origin},body:body&&new URLSearchParams(body),
+  method:body?'POST':'GET',headers:cookie?{origin,cookie}:{origin},body:body instanceof FormData?body:body&&new URLSearchParams(body),
   redirect:'manual',signal:AbortSignal.timeout(15000)
  })
  async function login(email='',pw=password){
@@ -49,16 +55,54 @@ async function local(t){
    const res=await call('/admin/'+section,{csrf,...fields},cookie)
    assert.equal(res.status,expected,section+' '+(fields.op||fields.action||'')+' '+(await res.text()).slice(0,200))
   }
-  return {list,get,post}
+  async function upload(data,expected,token=csrf){
+   const form=new FormData()
+   form.set('csrf',token)
+   form.set('packet',new Blob([data],{type:'application/json'}),packetName)
+   const res=await call('/admin/articles/drafts',form,cookie)
+   assert.equal(res.status,expected)
+   await res.body?.cancel()
+  }
+  return {list,get,post,upload}
  }
- return {origin,call,login}
+ return {origin,call,login,dir}
+}
+
+function checkBatch(dir,loaded){
+ const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
+ try{
+  const rows=db.prepare('SELECT id,rev,stage FROM article_versions ORDER BY id').all()
+  assert.deepEqual(rows.map(r=>r.id),loaded?privateIds:[])
+  assert.ok(rows.every(r=>r.rev===1&&r.stage==='draft'))
+  const marker=db.prepare("SELECT v FROM settings WHERE k='drafts125to160'").get()
+  if(loaded)assert.equal(JSON.parse(marker.v).done,true)
+  else assert.equal(marker,undefined)
+  assert.equal(db.prepare('SELECT count(*) n FROM article_releases').get().n,0)
+ }finally{db.close()}
+}
+
+async function checkCards(user){
+ const fresh=await user.get('articles?filter=batch149')
+ assert.equal(fresh('.ar-summary strong').text(),'36')
+ assert.equal(fresh('.ar-row').length,25)
+ assert.equal((await user.get('articles?filter=batch149&page=2'))('.ar-row').length,11)
+ for(const id of ['125','137','149','160']){
+  const card=await user.get('articles?id='+id)
+  assert.ok(card('.reading h2').text().trim())
+  assert.equal(card('button[value=approvePublish]').length,1)
+  assert.equal(card('.ar-options .ar-ok').length,0)
+ }
 }
 
 test('Статьи · священник правит и публикует за один шаг, снимает только администратор',async t=>{
- const {origin,call,login}=await local(t)
+ const {origin,call,login,dir}=await local(t)
  const source=JSON.parse(readFileSync(new URL('../project/next/family.json',import.meta.url),'utf8')).find(a=>a.id==='101')
  const {id,path,topic}=source,card='articles?id='+id
  const owner=await login()
+ checkBatch(dir,!!privateFile)
+ assert.equal(owner.list('.ar-ok').length,0)
+ if(privateFile)await checkCards(owner)
+ else assert.equal(owner.list('.ar-row').length,0)
  const ids=owner.list('form.ar-all [name=ids]').val()
  assert.deepEqual(ids.split(',').map(Number).sort((a,b)=>a-b),Array.from({length:124},(_,i)=>i+1))
  const batch={op:'import',batch:'all',ids}
@@ -71,7 +115,7 @@ test('Статьи · священник правит и публикует за
   return login(email,password)
  }
  const priest=await staff(email,'priestArticles'),publisher=await staff('release@example.test','publishArticles')
- assert.equal(priest.list('.ar-summary strong').text(),'124')
+ assert.equal(priest.list('.ar-summary strong').text(),privateFile?'160':'124')
  assert.equal(priest.list('.ar-import').length,0)
  await priest.post(batch,403)
  const before=await priest.get(card)
@@ -151,4 +195,51 @@ test('Статьи · священник правит и публикует за
  assert.ok((await publicPage(issue))('body').text().includes('Учебный выпуск'))
  await owner.post(withdraw,303,series)
  assert.equal((await call(issue)).status,404)
+})
+
+test('Статьи · загрузка подборки через форму проверяет доступ, CSRF, состав и повтор',async t=>{
+ const {login,dir,call}=await local(t,false,false)
+ const owner=await login()
+ const employee=async rights=>{
+  const email=rights+'@example.test',password=randomUUID()
+  await owner.post({email,role:'staff',password,rights},303,'users')
+  return login(email,password)
+ }
+ const editor=await employee('editArticles'),priest=await employee('priestArticles')
+ const form='form[action="/admin/articles/drafts"]'
+ assert.equal(editor.list(form+' [name=packet][type=file]').length,1)
+ assert.equal(priest.list(form).length,0)
+ const packet=privateFile?readFileSync(privateFile):'[]'
+ await priest.upload(packet,403)
+ await editor.upload(packet,403,'wrong')
+ await editor.upload('{',400)
+ await editor.upload('[]',400)
+ checkBatch(dir,false)
+ if(privateFile){
+  await editor.upload(packet,303)
+  checkBatch(dir,true)
+  await checkCards(priest)
+  await editor.upload(packet,400)
+  checkBatch(dir,true)
+  assert.equal((await call('/'+packetName)).status,404)
+ }
+})
+
+test('Статьи · запуск для обслуживания не пополняет восстановленную базу',async t=>{
+ const {dir}=await local(t,true)
+ checkBatch(dir,false)
+})
+
+test('Статьи · рабочие тексты, вопросы и загрузка подборки отсутствуют в статическом демо',()=>{
+ const demo=['views.js','index.html','demo.js'].map(file=>readFileSync(new URL('../docs/admin/'+file,import.meta.url),'utf8')).join('\n')
+ assert.ok(!demo.includes('/admin/articles/drafts'))
+ const cards=['family','care','parish'].flatMap(name=>JSON.parse(readFileSync(new URL('../project/next/'+name+'.json',import.meta.url),'utf8')))
+ if(privateFile){
+  const extra=JSON.parse(readFileSync(privateFile,'utf8'))
+  assert.deepEqual(extra.map(a=>a.id).sort(),privateIds)
+  cards.push(...extra)
+ }
+ for(const a of cards){
+  for(const text of [a.title,a.path,a.answer,a.body.slice(0,60),a.basis,a.question])assert.ok(!demo.includes(text),a.id)
+ }
 })

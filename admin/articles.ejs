@@ -128,7 +128,11 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 <%- include('release',{latest}) %>
 <% for(const cycle of cycles){ %><details class="box"><summary>Цикл · <%=cycle.title%></summary><p><%=cycle.hint%></p><ol><% for(const step of cycle.steps){ %><li><% if(step.ready&&step.id!==doc.id){ %><a href="?id=<%=step.id%>"><%=step.title%></a><% }else{ %><%=step.title%><%=step.ready?'':' (до импорта)'%><% } %></li><% } %></ol></details><% } %>
 <p><%=topicsFor(doc.id).map(t=>t.title).join(' · ')%></p>
-<p><%=doc.ws&&doc.ws!=='—'?'Вордстат № '+doc.ws:'Поисковый запрос'%> · <%=doc.query%></p>
+<% if(brief){ %>
+<% if(brief.phrase===doc.query){ %><p>Поиск по сайту и Вордстат № <%=doc.ws%> · <%=doc.query%></p>
+<% }else{ %><p>Поиск по сайту · <%=doc.query%></p>
+<% if(brief.phrase){ %><p>Близкий запрос Вордстата № <%=doc.ws%> · <%=brief.phrase%></p><% } %><% } %>
+<% }else{ %><p><%=doc.ws&&doc.ws!=='—'?'Вордстат № '+doc.ws:'Поисковый запрос'%> · <%=doc.query%></p><% } %>
 <form method="post" class="workflow">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="id" value="<%=doc.id%>"><input type="hidden" name="rev" value="<%=current.rev%>">
 <% if(!latest&&can('editArticles')){ %>
