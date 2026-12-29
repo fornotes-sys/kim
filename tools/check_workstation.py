@@ -120,6 +120,8 @@ def browser(home, browser, step):
         w.wait_for_load_state("networkidle")
         assert w.locator("article").count() == 1
         w.click('article a[href="?id=V05"]')
+        w.wait_for_url("**/admin/articles/series?id=V05")
+        w.wait_for_load_state("networkidle")
         widths()
         field = w.locator(".series-editor textarea")
         note = "Правка перед проверкой выпуска."
