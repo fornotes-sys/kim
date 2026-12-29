@@ -3,6 +3,14 @@ import {moscow,step,validDay} from './readings.mjs'
 const sources={'Яндекс':'search','Google':'search','ChatGPT':'ai','Алиса':'ai','Perplexity':'ai','Gemini':'ai','Copilot':'ai'}
 const domains={'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','perplexity.ai':'Perplexity','www.perplexity.ai':'Perplexity','gemini.google.com':'Gemini','copilot.microsoft.com':'Copilot','alice.yandex.ru':'Алиса','www.google.com':'Google','www.google.ru':'Google','yandex.ru':'Яндекс','ya.ru':'Яндекс'}
 const pagePattern=/^\/(?:materials\/topic\/[a-z-]+\/|[a-z]+\.html|(?:materials|kalendar|treby|molitvy|pominovenie|prosveshchenie|vera)\/(?:[a-z0-9-]+\/)?)?$/
+const canonical=page=>page==='/index.html'?'/':page==='/kalendar/evangelie/'?'/calendar.html':page
+export function visibilityPath({period,end,web}){
+ const q=new URLSearchParams()
+ if(['7','28','90'].includes(period))q.set('period',period)
+ if(validDay(end)&&end<=moscow())q.set('end',end)
+ if(web==='1')q.set('web','1')
+ return '/admin/visibility'+(q.size?'?'+q:'')+(web==='1'?'#web':'')
+}
 function compareTopics(rows,live){
  const map=new Map(topics.map(t=>['/materials/topic/'+t.key+'/',new Set([t.title])]))
  for(const a of live){
@@ -26,12 +34,19 @@ function compareTopics(rows,live){
 }
 // Keep the imported rows intact. One source/day/page contributes only once
 // to every report, including totals by topic and the monthly report.
+// Old imports may use both calendar paths. INSERT OR REPLACE gives the
+// latest correction the higher rowid. Leave the original data intact.
 export const reportRows=`(
- SELECT day,source,page,kind,n,k,1 AS manual FROM visibility WHERE origin=?
+ SELECT day,source,CASE page WHEN '/kalendar/evangelie/' THEN '/calendar.html' ELSE page END AS page,kind,n,k,1 AS manual
+ FROM visibility m WHERE origin=? AND (page NOT IN ('/calendar.html','/kalendar/evangelie/') OR NOT EXISTS (
+  SELECT 1 FROM visibility newer WHERE newer.origin=m.origin AND newer.day=m.day AND newer.source=m.source
+   AND newer.kind=m.kind AND newer.page IN ('/calendar.html','/kalendar/evangelie/') AND newer.rowid>m.rowid
+ ))
  UNION ALL
  SELECT p.day,p.source,p.page,'search',p.n,p.k,0 FROM webmaster_pages p
  WHERE p.origin=? AND NOT EXISTS (
-  SELECT 1 FROM visibility m WHERE m.origin=p.origin AND m.day=p.day AND m.source=p.source AND m.page=p.page AND m.kind='search'
+  SELECT 1 FROM visibility m WHERE m.origin=p.origin AND m.day=p.day AND m.source=p.source AND m.kind='search'
+   AND m.page IN (p.page, CASE WHEN p.page='/calendar.html' THEN '/kalendar/evangelie/' END)
  ))`
 export function visibility(db,check,live=()=>[],origin=''){
  const schema=`CREATE TABLE IF NOT EXISTS visibility(
@@ -46,7 +61,7 @@ export function visibility(db,check,live=()=>[],origin=''){
    if(!db.prepare('PRAGMA table_info(visibility)').all().some(column=>column.name==='origin')){
     db.exec('ALTER TABLE visibility RENAME TO visibility_legacy')
     db.exec(schema)
-    db.prepare('INSERT INTO visibility SELECT ?,day,source,page,kind,n,k FROM visibility_legacy').run(origin)
+    db.prepare('INSERT INTO visibility SELECT ?,day,source,page,kind,n,k FROM visibility_legacy ORDER BY rowid').run(origin)
     db.exec('DROP TABLE visibility_legacy')
    }
    db.exec('COMMIT')
@@ -60,7 +75,7 @@ export function visibility(db,check,live=()=>[],origin=''){
   let host
   try{host=new URL(req.headers.referer).hostname}catch{return}
   if(!Object.hasOwn(domains,host))return
-  const page=req.path==='/index.html'?'/':req.path
+  const page=canonical(req.path)
   res.once('finish',()=>{
    if(res.statusCode!==200||!res.getHeader('content-type')?.startsWith('text/html'))return
    try{
@@ -76,7 +91,7 @@ export function visibility(db,check,live=()=>[],origin=''){
    const msg='Проверьте строку '+(i+1)+' и формат данных'
    check(validDay(day)&&day<=moscow()&&Object.hasOwn(sources,source)&&pagePattern.test(page)&&page.length<180&&!extra.length,msg)
    check(/^\d{1,9}$/.test(v)&&/^\d{1,9}$/.test(w)&&Number(w)<=Number(v),msg)
-   const kind=sources[source],path=page==='/index.html'?'/':page
+   const kind=sources[source],path=canonical(page)
    const id=day+source+path
    check(!seen.has(id),'Дублируется строка '+(i+1))
    seen.add(id)

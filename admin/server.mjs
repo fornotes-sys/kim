@@ -7,7 +7,7 @@ import {mailTest} from './mail-test.mjs'
 import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {audioLibrary} from './narration.mjs'
-import {visibility} from './visibility.mjs'
+import {visibility,visibilityPath} from './visibility.mjs'
 import {registerMonitor} from './ai-routes.mjs'
 import {registerWebmasters} from './webmasters.mjs'
 import {moscow} from './readings.mjs'
@@ -293,7 +293,7 @@ admin.post('/visibility',(req,res)=>{
  transaction(()=>stats.apply(rows))
  delete req.user.reportHash
  req.user.notice='Загружено строк — '+rows.length
- res.redirect(303,'/admin/visibility')
+ res.redirect(303,visibilityPath(req.query))
 })
 admin.get('/:section',(req,res)=>panel(req,res))
 function panel(req,res,preview=null,raw=''){

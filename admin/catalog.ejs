@@ -16,7 +16,8 @@
 <input id="search" name="q"  value="<%=q%>" maxlength="120" type="search" autocomplete="off" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
 <button class="btn btn--gold">Найти</button></form>
 <div class="km-tools" data-count>
-<span>Найдено материалов — <%=rows.length+faq.length+replies.length+editions.length%></span>
+<% const materials=rows.length+faq.length+replies.length+editions.length %>
+<span><% if(q){ %>Найдено — <%=materials+guides.length%><% }else{ %>Материалов — <%=materials%><% if(guides.length){ %> · Разделов — <%=guides.length%><% } } %></span>
 <% if(q){ %><a href="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>">Сбросить поиск</a><% } %>
 <% if(topic&&q){ %><a href="/materials/?q=<%=encodeURIComponent(q)%>">Искать во всех темах</a><% } %>
 </div>
@@ -24,12 +25,12 @@
 <p data-empty hidden>Пока здесь ничего нет. Нажмите «В избранное» рядом с нужным материалом.</p></div>
 <div data-other-results>
 <% if(thanks){ %><p id="requested" role="status">Спасибо. Редакция увидит, какая тема нужна.</p><% } %>
-<% if(!rows.length&&!faq.length&&!replies.length&&!editions.length){ %>
+<% if(!materials&&!guides.length){ %>
 <% if(q){ %><p>В статьях и ответах совпадений нет. Попробуйте другое слово или выберите тему для редакции.</p>
 <form action="/materials/request-topic" method="post"><label>Чего вам не хватило?
 <select required name="topic"><option value="">Выберите тему</option><% for(const t of topics){ %><option value="<%=t.key%>"><%=t.title%></option><% } %></select></label>
 <button class="btn btn--gold">Предложить тему</button><p>Передадим только выбранную тему без текста запроса.</p></form>
-<% }else if(!guides.length){ %><p>Подборка готовится.</p><% } %><% } %>
+<% }else{ %><p>Подборка готовится.</p><% } %><% } %>
 <p><a href="/#questions">Задать вопрос священнику лично</a><% if(!guides.some(x=>x.href==="/questions.html")){ %> · <a href="/questions.html">Все ответы</a><% } %></p>
 <% if(editions.length){ %><h2>Для чтения дома</h2>
 <% for(const name of new Set(editions.map(r=>r.series))){ %><details class="km-edition" <%=q?'open':''%>><summary><%=name%></summary>

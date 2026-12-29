@@ -1,7 +1,8 @@
 import {suggestions} from './search.mjs'
 import {support} from './reports.mjs'
 import {registerMaps,statusPage} from './seo.mjs'
-import {directory} from './navigation.mjs'
+import {terms} from './search-terms.mjs'
+import {searchDirectory} from './navigation.mjs'
 import {renderDay,readings,validDay,moscow} from './readings.mjs'
 import {load} from 'cheerio'
 import {join} from 'node:path'
@@ -16,6 +17,7 @@ import {publicPath,topics,topicsFor} from './topics.mjs'
 const byNumber=(a,b)=>Number(a.id)-Number(b.id)
 const basePath=a=>publicPath(a).split('#')[0]
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'})
+const credit=a=>a.reviewer&&Number.isFinite(a.checked)?'Проверка — '+a.reviewer+', '+date(a.checked):''
 function body(a,render){
  const $=load(render(a.body),null,false),toc=[]
  $('h1,h2,h3,h4,h5,h6').each((i,h)=>{
@@ -39,7 +41,8 @@ function fixedAnswers(html){
 }
 function destination(id){
  const n=Number(id)
- if([14,15,27,32,33,48,49].includes(n))return ['/contacts.html#rector','Связаться с приходом']
+ if(n===15)return ['/#questions','Задать вопрос священнику']
+ if([14,27,32,33,48,49].includes(n))return ['/contacts.html#rector','Связаться с приходом']
  if([13,21,22,45].includes(n))return ['/calendar.html#schedule','Уточнить расписание']
  if(n===18)return ['/build.html#reports','Смета и отчёты']
  if(n===16||n===17)return ['/help.html?goal='+(n===16?'build':'parish')+'#giving','Как помочь']
@@ -75,10 +78,10 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   if(eligible&&enabled(res))res.removeHeader('X-Robots-Tag')
   else res.set('X-Robots-Tag','noindex')
  }
- registerMaps(app,origin,editorial,enabled)
+ registerMaps(app,origin,editorial,enabled,answers)
  app.get(['/prayerbook.js','/prayerbook.css','/portal.css','/portal.js','/reader.js','/reader.css'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
  function story(a,list,primary=false){
-  return article({a,groups:topicsFor(a.id),action:destination(a.id),primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
+  return article({a,groups:topicsFor(a.id),action:destination(a.id),primary,date,creditText:credit(a),audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
  }
  function style($){
   if(!$('script[src="/reader.js"]').length)$('head').append('<link rel="stylesheet" href="/reader.css"><script src="/reader.js" defer></script>')
@@ -94,9 +97,14 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   robots(res,!keys.length||(dated&&keys.length===1))
   if(calendar)original=renderDay(original,requested,editorial,origin,new Date(),player)
   const $=load(original)
-  if(dated)$('#kc-title').text('Православный календарь · '+$('#gospel time').text())
+  if(dated){
+   const label=$('#gospel time').first().text()
+   $('#kc-title').text('Православный календарь · '+label)
+   const current=$('.crumbs [aria-current="page"]').first()
+   current.before($('<a href="/calendar.html">').text(current.text().trim())).text(label)
+  }
   const list=page==='index'?[]:editorial.live().filter(a=>!a.id.startsWith('day-'))
-  const blocks=dated?[]:list.filter(a=>basePath(a)===path).sort(byNumber)
+  const blocks=calendar&&validDay(requested)?[]:list.filter(a=>basePath(a)===path).sort(byNumber)
   if(!list.length&&page==='prayer')integrate($,page,req)
   if(list.length||page==='help'){
    style($)
@@ -135,7 +143,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const topic=choices.find(t=>path===home+'topic/'+t.key+'/')
   const legacy=choices.find(t=>t.key===req.query.topic)
   if(path===home&&legacy){
-   const params=new URLSearchParams(req.originalUrl.split('?')[1])
+   const params=new URLSearchParams(req.originalUrl.slice(req.path.length))
    params.delete('topic')
    return res.redirect(301,home+'topic/'+legacy.key+'/'+(params.size?'?'+params:''))
   }
@@ -155,10 +163,10 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   crumbs.append($('<span aria-current="page">').text(title))
   $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,faq:q&&!topic?search(fixedAnswers(source),q):[],topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
    replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
-   groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
+   groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(searchDirectory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(pageItems.length>1)$('main article.km-story').first().find('.km-by').before(questionLinks(pageItems))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
-  metadata($,origin,path,a?.seo||title,a?.answer||topic?.hint||'Молитвы, ответы на вопросы и памятки прихода Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
+  metadata($,origin,path,a?.seo||title,a?.answer||topic?.hint||'Молитвы, ответы на вопросы и памятки прихода святых равноапостольных Кирилла и Мефодия на Пулковских высотах.',pageItems,true)
   robots(res,!filtered)
   res.set('Cache-Control',filtered?'no-store':'no-cache').send($.html())
  })
@@ -186,14 +194,19 @@ function metadata($,origin,path,title,desc,items,standalone){
  $('meta[property="og:description"]').attr('content',desc||title)
  $('meta[property="og:image"]').attr('content',origin+'/assets/img/hero.webp')
  const org={'@id':origin+'/#parish'},site={'@id':origin+'/#site'}
- const crumbs=[['Главная','/']]
- if(standalone&&(items.length||path.startsWith('/materials/topic/')))crumbs.push(['Материалы прихода',home])
- if(path!=='/')crumbs.push([standalone&&items.length?items[0].title:title,path])
  const graph=[
   {...org,'@type':'Organization',name:parish,url:origin+'/'},
-  {...site,'@type':'WebSite',url:origin+'/',name:parish,publisher:org,inLanguage:'ru'},
-  {'@type':'BreadcrumbList',itemListElement:crumbs.map(([name,link],i)=>({'@type':'ListItem',position:i+1,name,item:origin+link}))}
+  {...site,'@type':'WebSite',url:origin+'/',name:parish,publisher:org,inLanguage:'ru'}
  ]
+ // Only ancestors precede the current label. Prayer articles also have a reader link after it.
+ const current=$('main .crumbs [aria-current="page"],main .pb-path [aria-current="page"]').first()
+ const parents=current.prevAll('a[href]').get().reverse()
+ if(path!=='/'&&parents.length){
+  const itemListElement=[...parents,current[0]].map((el,i)=>({
+   '@type':'ListItem',position:i+1,name:$(el).text().trim(),item:el===current[0]?url:new URL($(el).attr('href'),origin).href
+  }))
+  graph.push({'@type':'BreadcrumbList',itemListElement})
+ }
  for(const a of items){
   const href=origin+publicPath(a)
   const sources=new Set()
@@ -204,8 +217,8 @@ function metadata($,origin,path,title,desc,items,standalone){
    sources.add(href)
   })
   graph.push({'@type':'Article','@id':href,url:href,headline:a.title,description:a.answer,isPartOf:site,publisher:org,
-   author:{'@type':'Person',name:a.author},creditText:'Проверка — '+a.reviewer,
-   datePublished:new Date(a.due).toISOString(),dateModified:new Date(a.due).toISOString(),...(sources.size?{citation:[...sources]}:{}),mainEntityOfPage:url,articleSection:topicsFor(a.id).map(t=>t.title),inLanguage:'ru'})
+   author:{'@type':'Person',name:a.author},creditText:credit(a)||undefined,
+   datePublished:new Date(a.firstPublished??a.due).toISOString(),dateModified:new Date(a.due).toISOString(),...(sources.size?{citation:[...sources]}:{}),mainEntityOfPage:url,articleSection:topicsFor(a.id).map(t=>t.title),inLanguage:'ru'})
  }
  if(path==='/events.html'){
   $('.ev-story[data-event-date]').each((_,node)=>{
@@ -221,21 +234,6 @@ function metadata($,origin,path,title,desc,items,standalone){
  $('head').append('<script type="application/ld+json">'+json+'</script>')
 }
 
-const families=['крещен','венчан','исповед','причаст','священник','строительств','пожертвован','отпеван','годовщин','радониц','записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
-function terms(s=""){
- return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что','перед','мне','ли','можно','где','подать','заказать','написать','й'].includes(x)).map(x=>{
-  if(/^(помол|молюсь|молиться)/.test(x))return 'молитва'
-  if(/^(упок|поко|усопш|умерш|покойн)/.test(x))return 'упокой'
-  if(/^(здоров|здрав)/.test(x))return 'здравие'
-  if(/^(дет|ребен|сын|доч)/.test(x))return 'дети'
-  if(/^мол(ит|ят|юсь|иться)/.test(x))return 'молитва'
-  if(/^(боле|боля|больн|забол)/.test(x))return 'болезнь'
-  if(/^(учеб|учен|учит)/.test(x))return 'учеба'
-  if(/^(сороков|40$)/.test(x))return '40'
-  if(/^(девят|9$)/.test(x))return '9'
-  return families.find(k=>x.startsWith(k))||x
- })||[]
-}
 const phrase=s=>(s||'').toLowerCase().replaceAll('ё','е').replaceAll('́','').replace(/[^а-яa-z0-9]+/g,' ').trim()
 export function search(list,q){
  if(!q)return list

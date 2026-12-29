@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1] / 'docs'
 pages = {}
 errors = []
-home_routes = set()
+routes = {}
 count = 0
 
 
@@ -16,12 +16,15 @@ class Page(HTMLParser):
         super().__init__()
         self.ids = set()
         self.refs = []
+        self.robots = []
         self.path = path
         self.feed(path.read_text(encoding='utf-8'))
         self.close()
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag == 'meta' and values.get('name') == 'robots':
+            self.robots.append({v.strip().lower() for v in values.get('content', '').split(',')})
         ident = values.get('id')
         if ident:
             if ident in self.ids:
@@ -40,27 +43,40 @@ def check(source, tag, value):
     if parsed.scheme or parsed.netloc:
         return
     target = (source.parent / unquote(parsed.path)).resolve() if parsed.path else source
+    if target.is_dir():
+        target = target / 'index.html'
     if not target.is_file() or ROOT not in target.parents:
         errors.append(f'{source.name}: missing {value}')
     elif parsed.fragment and target in pages and unquote(parsed.fragment) not in pages[target].ids:
         errors.append(f'{source.name}: missing target {value}')
     if tag == 'a':
         count += 1
-        if source.name == 'index.html':
-            home_routes.add(target)
+        if target in pages:
+            routes[source].add(target)
 
 
 if __name__ == '__main__':
-    pages = {f: Page(f) for f in ROOT.glob('*.html')}
+    pages = {f: Page(f) for f in ROOT.rglob('*.html')}
     for file, page in pages.items():
+        routes[file] = set()
+        if len(page.robots) != 1 or not {'noindex', 'nofollow'} <= page.robots[0]:
+            errors.append(f'{file.relative_to(ROOT)}: expected noindex,nofollow')
         for tag, ref in page.refs:
             check(file, tag, ref)
-    for css in (ROOT / 'assets/css').glob('*.css'):
+    for css in ROOT.rglob('*.css'):
         for ref in re.findall(r'''url\(["']?([^)"']+)''', css.read_text(encoding='utf-8')):
             if not ref.startswith('#'):
                 check(css, 'css', ref)
-    for page in set(pages) - home_routes - {ROOT / 'index.html'}:
-        errors.append(f'{page.name}: unreachable from home')
+    # The demo is shared separately, never linked from the public menu.
+    seen = set()
+    queue = [ROOT / 'index.html']
+    while queue:
+        page = queue.pop()
+        if page not in seen:
+            seen.add(page)
+            queue.extend(routes[page] - seen)
+    for page in set(pages) - seen - {ROOT / 'admin/index.html'}:
+        errors.append(f'{page.relative_to(ROOT)}: unreachable from home')
     if errors:
         raise SystemExit('\n'.join(errors))
     print(f'{len(pages)} pages, {count} internal links, all static assets and targets resolved.')

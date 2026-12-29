@@ -1,7 +1,7 @@
 // Preparation and display windows are editorial dates, never parish service times.
 export const seasons=[
  {title:'Радоница · 11 мая',start:'2027-03-16',from:'2027-03-30',until:'2027-05-11',peak:'апрель',count:3820,annual:3838,ws:128,ids:['22','23','21','06']},
- {title:'Кирилл и Мефодий · 24 мая',start:'2027-03-01',from:'2027-04-24',until:'2027-05-24',peak:'май',count:2184,annual:7881,ws:463,ids:['11','34','35','36','38']},
+ {title:'Свв. равноапп. Кирилл и Мефодий · 24 мая',start:'2027-03-01',from:'2027-04-24',until:'2027-05-24',peak:'май',count:2184,annual:7881,ws:463,ids:['11','34','35','36','38']},
  {title:'Экзамены и защита диплома',start:'2027-03-01',from:'2027-05-01',until:'2027-06-30',peak:'июнь',count:96027,annual:228373,ws:454,ids:['04','43','44']},
  {title:'Перед учебным годом',start:'2027-06-01',from:'2027-08-01',until:'2027-09-01',peak:'август',count:4457,annual:5018,ws:19,ids:['45','46','11']}
 ]

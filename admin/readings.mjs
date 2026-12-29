@@ -18,6 +18,11 @@ for(const {day,ref,title,note} of data){
   bible:'https://azbyka.ru/biblia/?'+code+'.'+verses,
   commentary:slug?'https://azbyka.ru/otechnik/Feofilakt_Bolgarskij/tolkovanie-na-evangelie-ot-'+slug+'/'+verses.split(':')[0]:null})
 }
+// Обычные ссылки на подготовленные дни доступны и без сценария выбора даты.
+const months=Object.groupBy([...readings.keys()],day=>day.slice(0,7))
+const archive=Object.values(months).map(days=>({
+ label:new Date(days[0]).toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}),days
+}))
 export function dayDraft(r){
  const label=r.commentary?'Евангелие дня':'Чтение дня'
  return {id:'day-'+r.day,title:label+' · '+r.day+' · '+r.ref,path:'calendar.html?date='+r.day,
@@ -72,6 +77,9 @@ export function renderDay(original,requested,editorial,origin,now=new Date(),pla
  $('#kc-picker').attr('value',day)
  $('#kc-link').attr('href','https://azbyka.ru/days/'+day)
  $('.kc-calendar').attr('data-server-day',day)
- $('#schedule').before(card({seasonal:selections(live,day),publicPath,day,label,clock,r,published,prev:step(day,-1),next:step(day,1)}))
+ const edge=r?null:[...readings.keys()].sort((a,b)=>Math.abs(Date.parse(a)-Date.parse(day))-Math.abs(Date.parse(b)-Date.parse(day)))[0]
+ const nearest=edge?{day:edge,label:new Date(edge).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'UTC'})}:null
+ $('#schedule').before(card({nearest,seasonal:selections(live,day),publicPath,day,label,clock,r,published,
+  archive:validDay(requested)?[]:archive,prev:step(day,-1),next:step(day,1),readings}))
  return $.html()
 }
