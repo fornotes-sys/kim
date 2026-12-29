@@ -29,7 +29,7 @@ import {resolve,join} from 'node:path'
 import fs from 'node:fs'
 import {indexing,sitePolicy,seoControls,statusPage} from './seo.mjs'
 import {validDay} from './readings.mjs'
-import {docs,seed,names,states,renderPage} from './site.mjs'
+import {docs,seed,names,states,renderDocument} from './site.mjs'
 
 const env=process.env, port=Number(env.PORT||3010)
 const origin=env.KIM_ORIGIN||'http://127.0.0.1:'+port
@@ -424,7 +424,7 @@ app.use((req,res,next)=>{
  next()
 })
 app.use(publicCache(db))
-const pageHTML=(page,privateView=false)=>renderPage(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery(),formsEnabled)
+const pageHTML=(page,privateView=false)=>renderDocument(page,list(),privateView?{}:get('metrics'),get('fund'),mail.ready,mail.enabled,page==='questions'?desk.published():[],['contacts','calendar','index'].includes(page)?get('visit').rows||[]:[],mail.delivery(),formsEnabled)
 const narration=audioLibrary(join(home,'narration'),editorial.live)
 app.get('/narration/:name',narration.serve)
 app.post('/materials/request-topic',rateLimit({windowMs:900000,limit:8}),express.urlencoded({extended:false,limit:'1kb'}),(req,res)=>{

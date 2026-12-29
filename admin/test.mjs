@@ -543,12 +543,20 @@ test('Панель, публикация и проверка копии',async t
  const sub=new URLSearchParams({email:subscriber,source:'merch'})
  await call('/subscribe',sub)
  assert.ok(!letters().some(m=>m.to===subscriber))
- sub.set('consent','yes')
+ const agreement=load(await read('/'))('form[action="/subscribe"] [name=consent]').val()
+ assert.equal(agreement,revision)
+ sub.set('consent',agreement)
  await call('/subscribe',sub)
  assert.ok(!letters().some(m=>m.to===subscriber))
  sub.set('adult','yes')
  sub.set('topic','news')
  sub.append('topic','family')
+ for(const prior of ['yes','2025-01-01']){
+  sub.set('consent',prior)
+  assert.equal((await call('/subscribe',sub)).status,400)
+  assert.ok(!letters().some(m=>m.to===subscriber))
+ }
+ sub.set('consent',agreement)
  await call('/subscribe',sub)
  assert.ok(!(await read('/admin/contacts.csv')).includes(subscriber))
  const confirm=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
@@ -577,7 +585,7 @@ test('Панель, публикация и проверка копии',async t
  await issue('preview',newsDraft)
  assert.equal((await issue('send',{confirm:'yes',nonce:await nonce()})).status,403)
  const opener='opening@example.test'
- const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:'yes'})
+ const notify=new URLSearchParams({email:opener,source:'index',adult:'yes',topic:'opening',consent:revision})
  await call('/subscribe',notify)
  const link=new URL(letters().at(-1).text.split('\n').at(-1)).pathname
  assert.match(await read(link),/Одно письмо/)

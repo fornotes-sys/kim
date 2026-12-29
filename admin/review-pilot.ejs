@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'">
-<title>КиМ · Двенадцать материалов для настоятеля</title>
+<title>КиМ · <%=set.name%> · Для настоятеля</title>
 <style>
 /* <%-license%> */
 <% for(const [name,weight,style] of [['Regular',400,'normal'],['Bold',700,'normal'],['Italic',400,'italic']]){ %>
@@ -14,7 +14,7 @@
 <% } %>
 *{box-sizing:border-box}
 :root{--ink:#1d343c;--cinnabar:#8b402d;--rule:#ded5c5;--light:#f5f2ea;--gold:#ab8751;--book:OldStandard,Georgia,serif}
-body{margin:0;background:#f8f6f0;color:var(--ink);font:16px/1.53 Arial,sans-serif}
+body{overflow-wrap:anywhere;margin:0;background:#f8f6f0;color:var(--ink);font:16px/1.53 Arial,sans-serif}
 a{color:#265568;text-underline-offset:3px;overflow-wrap:anywhere}
 button,select,textarea{font:inherit;color:inherit;max-width:100%}
 button,select{cursor:pointer;border:1px solid #c9c4b8;border-radius:6px;padding:.54em .82em;background:#fff}
@@ -51,6 +51,14 @@ progress{width:100%;height:7px;accent-color:#52765c}
 .toc{list-style:none;padding:0;margin:20px 0}
 .toc a{display:grid;grid-template-columns:32px 1fr;gap:6px;text-decoration:none;color:inherit;padding:10px 0;border-top:1px solid var(--rule);line-height:1.3}
 .toc span{color:var(--cinnabar)}
+.chapters{margin-top:16px;font-size:15px}
+.chapters summary{cursor:pointer;color:#265568}
+.chapters ol{padding-left:24px}
+.chapters li{margin:6px 0}
+.chapters + .jump{margin:10px 0 0;font-size:15px}
+.copy h3{scroll-margin-top:15px}
+.copy strong{break-after:avoid}
+.response{overflow-wrap:anywhere}
 .toc a:hover{color:var(--cinnabar)}
 .topic{padding:16px 20px;margin-top:20px;background:#f6f0e5;border-left:3px solid var(--gold);line-height:1.48}
 .topic p{margin:6px 0 0}
@@ -91,6 +99,12 @@ h1,h2,h3,.legend{break-after:avoid}
 .toc{margin:6mm 0}
 .toc a{font-size:11.5pt;padding:2.7mm 0;break-inside:avoid}
 .tag,.legend{font-size:8pt}
+.pilot .toc a{font-size:10.5pt;padding:1.55mm 0}
+.toc li{break-inside:avoid}
+.prayerbook .copy{font-size:11pt;line-height:1.32}
+#mrule-short .copy h3:has(+ol){break-before:page}
+.prayerbook .source{break-after:avoid}
+.prayerbook .copy p:has(>strong:only-child){break-after:avoid}
 .topic{margin:2mm 0 3mm;padding:2.5mm 4mm;font-size:10pt;line-height:1.26}
 .topic p,.topic .muted{margin:1mm 0 0}.topic .muted{font-size:9pt}
 .copy{font-size:10.7pt;line-height:1.24}
@@ -105,47 +119,54 @@ h1,h2,h3,.legend{break-after:avoid}
 }
 </style>
 </head>
-<body>
+<body class="<%=mode%>" data-file="<%=set.file%>">
 <div class="wrap">
 <header><img alt="" src="data:image/webp;base64,<%-embed('img/emblem-small.webp')%>"><div><strong>Святые равноапостольные Кирилл и Мефодий</strong><span>Приход на Пулковских высотах</span></div><div class="tag">Для настоятеля</div></header>
 <div class="layout">
 <aside>
-<div id="progress">Отмечено 0 из 12</div><progress value="0" max="12"></progress>
+<div id="progress">Отмечено 0 из <%=cards.length%></div><progress value="0" max="<%=cards.length%>"></progress>
 <div class="tools"><button id="export" class="primary">Сохранить ответы</button><button id="import">Открыть ответы</button><button id="print">Печать</button><input id="file" type="file" accept=".json" hidden></div>
 <div role="status" id="message"></div>
 <nav aria-label="Материалы"><a href="#start">Содержание</a>
-<% for(const c of cards){ %><a href="#m<%=c.id%>"><span><%=c.id%></span><%=c.short%></a><% } %></nav>
+<% for(const c of cards){ %><a href="#m<%=c.id%>"><span><%=c.label%></span><%=c.short%></a><% } %></nav>
 </aside>
 <main>
 <section id="start">
-<div class="legend">Первые двенадцать материалов</div>
+<div class="legend"><%=set.name%></div>
 <h1>На рассмотрение настоятелю</h1>
-<p>Просим прочитать тексты и отметить, что стоит уточнить или изменить. В первую очередь нужны решения о приёме записок, поминовении усопших и месте встреч у креста.</p>
+<p><%=set.intro%></p>
 <p class="web">У каждого текста есть вопрос и поле для замечаний. Перед закрытием нажмите «Сохранить ответы». Чтобы продолжить, откройте этот HTML и выберите сохранённый файл JSON. Для бумажной копии нажмите «Печать».</p>
 <p class="print">После каждого текста есть место для замечаний. Если вопрос нужно обсудить отдельно, укажите, с кем его лучше согласовать.</p>
 <p class="muted">Черновики · <%=version%><br>Не записывайте здесь личные обращения и сведения об исповеди. Пометки остаются у читателя. Подпись и разрешение на публикацию оформляются отдельно.</p>
-<ol class="toc"><% for(const c of cards){ %><li><a href="#m<%=c.id%>"><span><%=c.id%></span><%=c.title%></a></li><% } %></ol>
+<ol class="toc"><% for(const c of cards){ %><li><a href="#m<%=c.id%>"><span><%=c.label%></span><%=c.title%></a></li><% } %></ol>
 </section>
 <% for(const [i,c] of cards.entries()){ %>
 <article id="m<%=c.id%>" data-key="<%=c.digest%>">
-<div class="legend">Черновик <%=c.id%> / 12</div>
+<div class="legend">Черновик №<%=c.label%> · <%=i+1%> из <%=cards.length%></div>
 <h2><%=c.title%></h2>
 <div class="topic"><div class="legend">Вопрос настоятелю</div><p><%=c.question%></p><% if(c.note){ %><p class="muted"><%=c.note%></p><% } %></div>
+<% if(c.sections.length){ %>
+<details class="chapters web"><summary>В этой главе · <%=c.sections.length%></summary>
+<ol><% for(const part of c.sections){ %><li><a href="#<%=part.anchor%>"><%=part.title%></a></li><% } %></ol>
+</details><p class="jump web"><a href="#n<%=c.id%>">К замечаниям по главе</a></p>
+<% } %>
 <div class="copy"><p class="answer"><%=c.answer%></p><%-c.body%></div>
 <div class="source"><div class="legend">Основание для сверки</div><p><%=c.record.basis%></p><p><%=c.record.question%></p></div>
 <label for="s<%=c.id%>">Результат чтения</label>
 <select id="s<%=c.id%>"><option>Не рассмотрено</option><option>Без замечаний</option><option>Нужна правка</option><option>Обсудить лично</option></select>
-<label for="n<%=c.id%>">Замечания к тексту №<%=c.id%></label>
-<textarea autocomplete="off" maxlength="4000" id="n<%=c.id%>" placeholder="Какие слова заменить или что уточнить в приходе?"></textarea>
-<div class="print legend">Замечания к тексту №<%=c.id%></div>
+<label for="n<%=c.id%>">Замечания к тексту №<%=c.label%></label>
+<textarea autocomplete="off" maxlength="4000" id="n<%=c.id%>" placeholder="<%=book?'Издание, страница, первые слова и замечание':'Какие слова заменить или что уточнить в приходе?'%>"></textarea>
+<div class="print legend">Замечания к тексту №<%=c.label%></div>
 <div class="response print"></div>
-<div class="next"><a href="#start">К содержанию</a><button type="button" class="save">Сохранить ответы</button><% if(cards[i+1]){ %><a href="#m<%=cards[i+1].id%>">Далее · <%=cards[i+1].id%> →</a><% } %></div>
+<div class="next"><a href="#start">К содержанию</a><button type="button" class="save">Сохранить ответы</button><% if(cards[i+1]){ %><a href="#m<%=cards[i+1].id%>">Далее · <%=cards[i+1].label%> →</a><% } %></div>
 </article>
 <% } %>
 </main></div></div>
 <script>
 const find=s=>document.querySelector(s)
 const cards=Array.from(document.querySelectorAll('article'))
+const fileBase=document.body.dataset.file
+const format=fileBase+'/v1'
 const notice=text=>find('#message').textContent=text
 let dirty=false
 function refresh(){
@@ -159,7 +180,7 @@ function refresh(){
   link.classList.toggle('revise',select.selectedIndex>1)
   el.querySelector('.response').textContent=[done?select.value:'',note].filter(Boolean).join('\n')
  }
- find('#progress').textContent='Отмечено '+count+' из 12'
+ find('#progress').textContent='Отмечено '+count+' из '+cards.length
  find('progress').value=count
 }
 function mark(){dirty=true;notice('Изменения пока в этой вкладке.');refresh()}
@@ -168,13 +189,13 @@ function collect(){
 }
 function save(){
  const a=document.createElement('a')
- const blob=new Blob([JSON.stringify({format:'KiM-12/v1',items:collect()},null,2)],{type:'application/json'})
+ const blob=new Blob([JSON.stringify({format,items:collect()},null,2)],{type:'application/json'})
  a.href=URL.createObjectURL(blob)
- a.download='KiM-12-answers.json'
+ a.download=fileBase+'-answers.json'
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  dirty=false
- notice('Сохраните файл KiM-12-answers.json на устройстве.')
+ notice('Сохраните файл '+a.download+' на устройстве.')
 }
 find('#export').onclick=save
 for(const button of document.querySelectorAll('.save'))button.onclick=save
@@ -186,7 +207,7 @@ find('#file').onchange=async e=>{
  try{
   if(file.size>400000)throw Error()
   const data=JSON.parse(await file.text())
-  if(data.format!=='KiM-12/v1'||data.items?.length!==cards.length)throw Error()
+  if(data.format!==format||!Array.isArray(data.items)||data.items.length!==cards.length)throw Error()
   const current=collect()
   for(const [i,row] of data.items.entries()){
    const options=cards[i].querySelector('select').options
@@ -200,8 +221,8 @@ find('#file').onchange=async e=>{
   })
   dirty=false
   refresh()
-  notice('Открыты пометки ко всем 12 текстам.')
- }catch{notice('Файл не подходит к этой редакции. Текущие пометки сохранены во вкладке.')}
+  notice('Открыты пометки ко всем '+cards.length+' текстам.')
+ }catch{notice('Проверьте набор и редакцию текстов. Ваши пометки остались во вкладке.')}
  finally{e.target.value=''}
 }
 document.addEventListener('input',e=>{if(e.target.matches('select,textarea'))mark()})

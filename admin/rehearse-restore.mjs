@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {load} from 'cheerio'
+import {createSet,verifySet,restoreSet} from './recovery-set.mjs'
 import {checkOrigin} from './check-origin.mjs'
 import {revision} from './privacy.mjs'
 import {sourceReview} from './source-review.mjs'
@@ -18,7 +19,7 @@ const key=randomBytes(32).toString('hex'),password=randomBytes(20).toString('hex
 const contact='sample@example.test',draft={topic:'family',subject:'Пробный выпуск',body:'Только для проверки'}
 const root=fs.mkdtempSync(join(tmpdir(),'kim-rehearsal-'))
 const mkdir=path=>{fs.mkdirSync(path,{recursive:true});return path}
-const source=mkdir(join(root,'original')),archive=mkdir(join(root,'archive')),target=mkdir(join(root,'empty'))
+const source=mkdir(join(root,'original')),archive=join(root,'archive'),latest=join(root,'latest'),target=join(root,'empty')
 const guard=join(root,'local.mjs')
 fs.writeFileSync(guard,`import net from 'node:net'
 function deny(){throw Error('No external network in the rehearsal')}
@@ -109,7 +110,7 @@ async function stop(c){
 }
 try{
  const original=await boot(source)
- const sub=new URLSearchParams({email:contact,source:'merch',adult:'yes',consent:'yes',topic:'news'})
+ const sub=new URLSearchParams({email:contact,source:'merch',adult:'yes',consent:revision,topic:'news'})
  sub.append('topic','family')
  assert.equal((await original.call('/subscribe',sub)).status,200)
  const confirm=new URL(letters(source).at(-1).text.split('\n').at(-1)).pathname
@@ -131,7 +132,7 @@ try{
  assert.equal(img.status,200)
  const bytes=Buffer.from(await img.arrayBuffer())
  assert.ok(bytes.length>100)
- const narration='narration/test.bin'
+ const narration='narration/01-text-'+'a'.repeat(64)+'.mp3'
  mkdir(join(source,'narration'));fs.writeFileSync(join(source,narration),randomBytes(1024))
  // The temporary database contains one extra, unapproved revision. Check it
  // separately from the verified source texts so restoration cannot mask edits.
@@ -145,18 +146,18 @@ try{
  const expected=fs.readFileSync(file+'.sha256','utf8').trim()
  verify(file,expected)
  assert.match(await original.get('/admin/backups'),/Исправна/)
- fs.copyFileSync(file,join(archive,'kim.sqlite'))
+ const first=await createSet(source,archive,'a'.repeat(40))
+ assert.deepEqual(state(join(archive,'subscriptions.sqlite')),[1,1,0,0])
  // The unsubscribe and accepted delivery occur AFTER the main recovery point.
  assert.equal((await original.call(csv.match(/\/unsubscribe\/[a-f0-9]+/)[0],new URLSearchParams())).status,200)
  await original.issue(303)
  assert.equal(letters(source).length,2)
- const ledger=join(archive,'subscriptions.sqlite')
- await registry(source,ledger)
+ await createSet(source,latest,'b'.repeat(40))
+ const ledger=join(latest,'subscriptions.sqlite')
  assert.deepEqual(state(ledger),[0,1,1,1])
- mkdir(join(archive,'narration'))
- fs.copyFileSync(join(source,narration),join(archive,narration))
- const manifest={'kim.sqlite':expected,'subscriptions.sqlite':sha(ledger),[narration]:sha(join(source,narration))}
- for(const [name,digest] of Object.entries(manifest))verify(join(archive,name),digest)
+ const current=await verifySet(latest)
+ assert.ok(current.ledgerAt>first.ledgerAt)
+ await assert.rejects(restoreSet(latest,archive,target),/older/)
  const ageMs=Date.now()-Number(snapshotNames(source).at(-1).split('.')[0])
  // Corrupt only disposable source snapshots, never the recovery set.
  fs.appendFileSync(file,'!')
@@ -165,28 +166,25 @@ try{
  const damaged=join(root,'broken.sqlite')
  fs.copyFileSync(ledger,damaged)
  fs.truncateSync(damaged,128)
- assert.throws(()=>verify(damaged,manifest['subscriptions.sqlite']),/Bad file digest/)
+ assert.throws(()=>verify(damaged,current.files['subscriptions.sqlite'].sha256),/Bad file digest/)
  assert.throws(()=>verify(damaged,sha(damaged)))
  await stop(original.child)
  const start=performance.now()
- assert.deepEqual(fs.readdirSync(target),[])
- for(const [name,digest] of Object.entries(manifest)){
-  if(name===narration)mkdir(join(target,'narration'))
-  fs.copyFileSync(join(archive,name),join(target,name))
-  verify(join(target,name),digest)
- }
+ const restored=await restoreSet(archive,latest,target)
+ assert.equal(restored.release,first.release)
+ assert.equal(restored.ledgerAt,current.ledgerAt)
  const mirror=await boot(target)
  verifyDrafts(target)
- const latest=load(await mirror.get('/admin/articles?id=11'))
- assert.equal(latest('textarea[name=body]').val(),exerciseText)
- assert.equal(latest('[data-source-review] [role=alert]').length,1)
- assert.equal(latest('[value=publish],[value=schedule]').length,0)
+ const article=load(await mirror.get('/admin/articles?id=11'))
+ assert.equal(article('textarea[name=body]').val(),exerciseText)
+ assert.equal(article('[data-source-review] [role=alert]').length,1)
+ assert.equal(article('[value=publish],[value=schedule]').length,0)
  assert.ok(!(await mirror.get('/materials/')).includes(exerciseText))
  assert.match(await mirror.get('/'),/50%/)
  const photo=await mirror.call(image)
  assert.equal(photo.status,200)
  assert.ok(bytes.equals(Buffer.from(await photo.arrayBuffer())))
- assert.equal(sha(join(target,narration)),manifest[narration])
+ assert.equal(sha(join(target,narration)),first.files[narration].sha256)
  assert.ok(!(await mirror.get('/admin/contacts.csv')).includes(contact))
  assert.ok((await mirror.get('/admin/contacts.csv?topic=family')).includes(contact))
  assert.equal(letters(target).length,0)
@@ -199,7 +197,7 @@ try{
  assert.equal(front.headers.get('x-robots-tag'),'noindex')
  assert.equal((await mirror.call('/sitemap.xml')).status,404)
  console.log(JSON.stringify({ok:true,originChecks:probe.results.length,snapshotAgeMs:ageMs,restoreAndCheckMs:Math.round(performance.now()-start),
-  sqliteFiles:2,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
+  sqliteFiles:2,olderLedgerRejected:true,verifiedDrafts:12,draftUpdates:1,articleReleases:0,photoBytes:bytes.length,narrationSampleBytes:1024,unsubscribed:1,active:1,priorDelivery:1,
   restoredOutbox:0,repeatStatus:403,damagedFilesRejected:2,indexing:false}))
 }finally{
  for(const child of children)await stop(child)

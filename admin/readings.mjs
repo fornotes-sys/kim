@@ -6,7 +6,8 @@ import {compile} from 'ejs'
 import {readFileSync} from 'node:fs'
 const card=compile(readFileSync(new URL('./reading.ejs',import.meta.url),'utf8'))
 const books={'Зах':['Zah'],'Ис':['Is'],'Иоил':['Joel'],'Быт':['Gen'],'Мк':['Mk','marka'],'Мф':['Mt','matfeja'],'Лк':['Lk','luki'],'Ин':['Jn','ioanna']}
-export const moscow=(now=new Date())=>now.toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
+const formatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'})
+export const moscow=(now=new Date())=>formatter.format(now)
 export const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&s>='1901-01-01'&&s<='2099-12-31'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 export const step=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
 export const readings=new Map()
@@ -53,8 +54,13 @@ export function preparation(overview,day=moscow()){
  }
  return {fortnight,reserve:supply(ready,day)}
 }
-export function renderDay(original,requested,editorial,origin,now=new Date(),player=()=>'' ){
- const $=load(original),day=validDay(requested)?requested:moscow(now),r=readings.get(day)
+export function renderDay(original,...args){
+ const $=load(original)
+ applyDay($,...args)
+ return $.html()
+}
+export function applyDay($,requested,editorial,origin,now=new Date(),player=()=>'' ){
+ const day=validDay(requested)?requested:moscow(now),r=readings.get(day)
  $('[data-preview-only]').remove()
  const live=editorial.live(),current=live.find(a=>a.id==='day-'+day)
  const published=r&&current?{audio:player(current),html:editorial.render(current.body),author:current.author,reviewer:current.reviewer}:null
@@ -81,5 +87,4 @@ export function renderDay(original,requested,editorial,origin,now=new Date(),pla
  const nearest=edge?{day:edge,label:new Date(edge).toLocaleDateString('ru-RU',{dateStyle:'long',timeZone:'UTC'})}:null
  $('#schedule').before(card({nearest,seasonal:selections(live,day),publicPath,day,label,clock,r,published,
   archive:validDay(requested)?[]:archive,prev:step(day,-1),next:step(day,1),readings}))
- return $.html()
 }

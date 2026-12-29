@@ -63,3 +63,34 @@
 @media(max-width:360px){.vis-strip .first span{font-size:12px}}
 
 .vis-strip strong, .vis-strip > a { letter-spacing: -.015em; }
+
+/* With large zoom the menu must still fit beside its close button. */
+@media (max-width: 390px) {
+  .mobile-menu__top .brand { min-width: 0; flex-shrink: 1; gap: 8px; }
+  .mobile-menu__top .brand__name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .mobile-menu__top .burger { flex-shrink: 0; }
+}
+@media (max-width: 279px) {
+  .site-header .brand__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mobile-menu { padding-inline: 10px; }
+  .mobile-menu__top { align-items: flex-start; }
+  .mobile-menu__top .brand { flex-direction: column; align-items: flex-start; }
+  .mobile-menu__list a, .mobile-menu .btn { overflow-wrap: anywhere; white-space: normal; }
+  .hero__inner, .hero__copy, .prayer__grid > *, .note-form, .note-line input { min-width: 0; }
+  .hero__inner { width: 100%; }
+  .hero__title { font-size: min(2rem, 15vw); }
+  .place__copy { min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }
+  .place__actions .link-arrow { white-space: normal; }
+  .timeline li { grid-template-columns: minmax(0, 1fr); }
+  .help-toc li { grid-template-columns: 26px minmax(0, 1fr) 0; overflow-wrap: anywhere; }
+  .help-toc i { display: none; }
+  .colophon__orn { max-width: 100%; }
+  .vis-strip { grid-template-columns: minmax(0, 1fr); }
+  .vis-strip > a, .vis-strip > a.cal { flex-direction: row; align-items: center; justify-content: center; }
+  .vis-strip > a + a { border-left: none; }
+  .vis-strip > a span { max-width: none; }
+  .note-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .note-switch button, .note-form { overflow-wrap: anywhere; }
+  .note-form__paper { padding-inline: 8px; }
+  .btn { max-width: 100%; white-space: normal; padding-inline: 8px; overflow-wrap: anywhere; }
+}
