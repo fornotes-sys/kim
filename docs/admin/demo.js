@@ -425,7 +425,8 @@ function draw(preview=null){
   else if(h.startsWith('/'))a.href='..'+h
  }
  for(const input of document.querySelectorAll('input[type=password]')){input.disabled=true;input.placeholder='В демо пароль или токен не нужен'}
- document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="demo-bar"><span><b>Демо</b> · Только вымышленные данные. Отправка и платежи отключены.</span><button type="button" data-reset>Сбросить</button></div>')
+ const demoHint=section==='articles'&&view!=='series'?'Здесь только учебные примеры. Чтобы работать со статьями, войдите в закрытую панель прихода. Правки из демо на сайт не попадут.':'Только вымышленные данные. Отправка и платежи отключены.'
+ document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="demo-bar"><span><b>Демо</b> · '+demoHint+'</span><button type="button" data-reset>Сбросить</button></div>')
  if(section==='routes'){
   const pair=document.querySelector('button[value=pair]')
   if(pair){
