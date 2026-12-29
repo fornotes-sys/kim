@@ -18,8 +18,8 @@
 .km-end,.km-next,.km-result{display:block;margin:32px 0 16px;border-top:1px solid #b5986459;padding:24px 0}
 .km-end summary{cursor:pointer;margin:1.2em 0;color:var(--gold-ink)}
 .km-result{text-decoration:none;margin:0}
-.km-result h2{font-size:32px;line-height:1.15}
-.km-result:hover h2{color:var(--gold-ink)}
+.km-result h2,.km-entry .km-result h3{font-size:32px;line-height:1.15}
+.km-result:hover h2,.km-entry .km-result:hover h3{color:var(--gold-ink)}
 .km-result p{margin-top:14px;max-width:760px;line-height:1.6}
 .km-find{margin:28px 0;display:flex;gap:12px}
 .km-story input{font:inherit;background:#ffffff80;border:1px solid #b5986488;padding:12px 18px;border-radius:32px;min-width:0;max-width:100%;flex:1}
@@ -44,3 +44,17 @@
 #giving .btn{white-space:normal;height:auto;padding-block:12px;text-align:center}
 @media(max-width:960px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.km-story .km-topics[aria-label="Разделы портала"]{grid-template-columns:minmax(0,1fr)}}
+
+.km-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;margin:16px 0;font:16px/1.5 var(--font-body)}
+.km-tools a,.km-links a,.km-story #saved a{color:var(--gold-ink);text-underline-offset:4px;text-decoration:underline}
+.km-tools a{padding:10px 0}
+.km-story [hidden]{display:none!important}
+.km-entry{position:relative}
+.km-entry .km-result{padding-right:164px}
+.km-story [data-save]{background:transparent;color:var(--gold-ink);border:1px solid #aa874980;border-radius:28px;min-height:44px;padding:8px 16px;font:16px/1.4 var(--font-body);cursor:pointer}
+.km-entry [data-save]{position:absolute;right:0;top:24px}
+.km-story [data-save][aria-pressed=true]{color:white;background:#75521e}
+.km-story :focus-visible{outline:2px solid #75521e;outline-offset:3px}
+.km-story :is(#saved,h3),.km-entry{scroll-margin-top:115px}
+@media(max-width:680px){.km-entry .km-result{padding:22px 0 12px}.km-entry [data-save]{position:static;margin-bottom:20px}.km-entry .km-result h3{font-size:26px}.km-topics a{padding:9px 12px}.km-tools{gap:0 16px}.km-find input{width:100%}}
+@media print{.km-tools,.km-story [data-save]{display:none!important}}

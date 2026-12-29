@@ -11,7 +11,7 @@ const article=template('story'),catalog=template('catalog')
 import {prayerRows,prayerView} from './prayerbook.mjs'
 const prayerTemplate=template('prayerbook')
 const home='/materials/'
-import {publicPath,topics} from './topics.mjs'
+import {publicPath,topics,topicsFor} from './topics.mjs'
 const basePath=a=>publicPath(a).split('#')[0]
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'})
 function body(a,render){
@@ -23,8 +23,30 @@ function body(a,render){
  })
  return {html:$.html(),toc}
 }
+function fixedAnswers(html){
+ const $=load(html)
+ return $('main details[id]:not([id^="answer-"]):has(summary)').map((_,el)=>({
+  title:$(el).children('summary').text(),answer:$(el).children('p').text(),body:'',
+  href:'/questions.html#'+encodeURIComponent(el.attribs.id)
+ })).get()
+}
+function destination(id){
+ const n=Number(id)
+ if([14,15,27,32,33,48,49].includes(n))return ['/contacts.html#rector','Связаться с приходом']
+ if([13,21,22,45].includes(n))return ['/calendar.html#schedule','Уточнить расписание']
+ if(n===18)return ['/build.html#reports','Смета и отчёты']
+ if(n===16||n===17)return ['/help.html?goal='+(n===16?'build':'parish')+'#giving','Как помочь']
+ if(n===19||n===20)return ['/build.html','Ход строительства']
+ if(n>=34&&n<=42)return ['/materials/topic/letters/','О святых братьях и письменности']
+ if(n===9||n===10||[58,60,63,65,94,95,96,100].includes(n))return ['/contacts.html#rector','Уточнить в приходе']
+ if(n===12)return ['/contacts.html#route','Как добраться']
+ if(n>=81&&n<=90)return ['/calendar.html#gospel','Открыть чтения дня']
+ if(n>=51&&n<=93)return ['/#questions','Задать вопрос священнику']
+ const repose=[6,7,8,23,24,25,26,28,29,30,31,99].includes(n)
+ return ['/prayer.html?kind='+(repose?'repose':'health')+'#note','Подготовить записку']
+}
 export function pilotPreview(a,render){
- const markup=article({a,primary:true,preview:true,date,audio:'',publicPath,...body(a,render),related:[]})
+ const markup=article({a,action:destination(a.id),primary:true,preview:true,date,audio:'',publicPath,...body(a,render),related:[]})
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Просмотр · '+a.id+'</title><link rel="stylesheet" href="/assets/css/styles.css"><link rel="stylesheet" href="/portal.css"><script defer src="/portal.js"></script></head><body><main><nav class="km-links"><a href="/admin/articles">← Редакция</a> · Предпросмотр '+a.id+' из 100</nav>'+markup+'</main></body></html>'
 }
 function shell(original){
@@ -48,7 +70,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
  registerMaps(app,origin,editorial,enabled)
  app.get(['/prayerbook.js','/prayerbook.css','/portal.css','/portal.js','/reader.js','/reader.css'],(req,res)=>res.sendFile(join(import.meta.dirname,req.path.slice(1))))
  function story(a,list,primary=false){
-  return article({a,primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
+  return article({a,groups:topicsFor(a.id),action:destination(a.id),primary,date,audio:player(a),publicPath,...body(a,editorial.render),related:related(a,list)})
  }
  function style($){
   if(!$('script[src="/reader.js"]').length)$('head').append('<link rel="stylesheet" href="/reader.css"><script src="/reader.js" defer></script>')
@@ -70,6 +92,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   if(!list.length&&page==='prayer')integrate($,page,req)
   if(list.length||page==='help'){
    style($)
+   if(page==='questions')$('.faq-head').after('<div class="km-links"><a href="/materials/#search">Поиск по молитвам, статьям и ответам →</a></div>')
    const insert=markup=>$('.path-next').length?$('.path-next').first().before(markup):$('main').append(markup)
    for(const a of blocks)insert(story(a,list))
    insert('<nav class="km-links"><a href="/materials/">Все материалы и поиск →</a></nav>')
@@ -112,7 +135,8 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,120):''
   const filtered=Object.keys(req.query).length>0
   if(filtered)res.set('Referrer-Policy','no-referrer')
-  const $=shell(pageHTML('questions',filtered||a?.id==='08'))
+  const source=pageHTML('questions',filtered||a?.id==='08')
+  const $=shell(source)
   style($)
   support($,null,{},null)
   if(!a)$('.nav__list a[href="/materials/"]').attr('aria-current','page')
@@ -120,7 +144,7 @@ export function portal({app,origin,editorial,editions=()=>[],answers=()=>[],repo
   const crumbs=$('<nav class="crumbs" aria-label="Путь по сайту"><a href="/">Главная</a></nav>')
   if(a||topic)crumbs.append('<a href="/materials/">Материалы прихода</a>')
   crumbs.append($('<span aria-current="page">').text(title))
-  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
+  $('main').append(crumbs).append(a?pageItems.map((item,i)=>story(item,list,i===0)).join(''):catalog({q,faq:q&&!topic?search(fixedAnswers(source),q):[],topic,choices,topics,editions:topic?[]:search(editions(),q),thanks:req.query.thanks==='1',
    replies:search(publishedAnswers.filter(x=>!topic||x.category===topic.key),q),
    groups:q?[]:editorial.groups?.(topic?list.filter(x=>topic.ids.includes(+x.id)):list)||[],guides:topic?[]:search(directory,q),rows:search(topic?list.filter(x=>topic.ids.includes(+x.id)):list,q),publicPath}))
   if(a?.path.startsWith('/molitvy/'))crumbs.append($('<a>').attr('href','/molitvy/read/'+a.id+'/').text('Открыть в молитвослове'))
@@ -180,14 +204,15 @@ function metadata($,origin,path,title,desc,items,standalone){
  $('head').append('<script type="application/ld+json">'+json+'</script>')
 }
 
-const families=['записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
+const families=['крещен','венчан','исповед','причаст','священник','строительств','пожертвован','отпеван','годовщин','радониц','записк','молитв','молит','молят','сорокоуст','экзамен','операци','болезн','здрав','молеб','панихид','шушар','учеб','помин','усопш','пулковск','смерт','близк','родител']
 function terms(s=""){
- return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что'].includes(x)).map(x=>{
-  if(/^(упок|поко|усопш)/.test(x))return 'упокой'
+ return s.toLowerCase().replaceAll('́','').replaceAll('ё','е').match(/[а-яa-z0-9]+/g)?.filter(x=>!['и','о','об','на','за','в','к','как','для','по','с','у','что','перед','мне','ли','можно','где','подать','заказать','написать','й'].includes(x)).map(x=>{
+  if(/^(помол|молюсь|молиться)/.test(x))return 'молитва'
+  if(/^(упок|поко|усопш|умерш|покойн)/.test(x))return 'упокой'
   if(/^(здоров|здрав)/.test(x))return 'здравие'
   if(/^(дет|ребен|сын|доч)/.test(x))return 'дети'
   if(/^мол(ит|ят|юсь|иться)/.test(x))return 'молитва'
-  if(/^(боле|боля|больн)/.test(x))return 'болезнь'
+  if(/^(боле|боля|больн|забол)/.test(x))return 'болезнь'
   if(/^(учеб|учен|учит)/.test(x))return 'учеба'
   if(/^(сороков|40$)/.test(x))return '40'
   if(/^(девят|9$)/.test(x))return '9'
@@ -197,7 +222,7 @@ function terms(s=""){
 function search(list,q){
  if(!q)return list
  const keys=[...new Set(terms(q))]
- if(!keys.length)return []
+ if(!keys.length)return list.filter(a=>a.title.toLowerCase().includes(q.toLowerCase()))
  return list.map(a=>{
   const head=terms(a.title),answer=terms(a.answer),body=terms(a.body)
   const scores=keys.map(k=>head.includes(k)?6:answer.includes(k)?3:body.includes(k)?1:0)
@@ -205,7 +230,10 @@ function search(list,q){
  }).filter(x=>x.score).sort((a,b)=>b.score-a.score).map(x=>x.a)
 }
 function related(a,list){
- const ids=new Set([a.next,...list.filter(b=>b.next===a.id).map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
+ const groups=topicsFor(a.id)
+ const overlap=b=>groups.filter(t=>t.ids.includes(+b.id)).length
+ const peers=list.filter(overlap).sort((a,b)=>overlap(b)-overlap(a))
+ const ids=new Set([a.next,...list.filter(b=>b.next===a.id).map(b=>b.id),...peers.map(b=>b.id),...list.filter(b=>b.path.split('/')[1]===a.path.split('/')[1]).map(b=>b.id)])
  return [...ids].map(id=>list.find(x=>x.id===id)).filter(x=>x&&x.id!==a.id).slice(0,3)
 }
 function integrate($,page,req){

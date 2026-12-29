@@ -1,16 +1,30 @@
 <section class="km-story"><div class="km-kicker">Молитвы и ответы на вопросы</div>
 <h1><%=topic?.title||'Материалы прихода'%></h1>
-<nav class="km-topics" aria-label="Подборки"><a href="/materials/">Все темы</a>
-<% for(const t of choices){ %><a href="/materials/topic/<%=t.key%>/" <% if(t===topic){ %>aria-current="true"<% } %>><%=t.title%></a><% } %></nav>
+<nav class="km-tools" aria-label="Быстрые переходы">
+<a href="/prayer.html#note">Подготовить записку</a>
+<a href="/calendar.html#schedule">Расписание</a>
+<a href="/contacts.html#rector">Связаться с приходом</a>
+<a href="/materials/#saved" data-saved-link hidden>Избранное</a>
+</nav>
+<% const query=q?'?q='+encodeURIComponent(q):'' %>
+<nav class="km-topics" aria-label="Подборки"><a href="/materials/<%=query%>" <% if(!topic){ %>aria-current="true"<% } %>>Все темы</a>
+<% for(const t of choices){ %><a href="/materials/topic/<%=t.key%>/<%=query%>" <% if(t===topic){ %>aria-current="true"<% } %>><%=t.title%></a><% } %></nav>
 <% if(topic){ %><p><%=topic.hint%></p>
 <% if(['talk','home','local'].includes(topic.key)){ %><p><a href="tel:+79112758682">Позвонить в приход · +7 911 275-86-82</a></p><% } } %>
-<form class="km-find"  action="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>" method="get">
+<form class="km-find"  action="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>" method="get" role="search">
 
-<input id="search" name="q"  value="<%=q%>" maxlength="120" type="search" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
+<input id="search" name="q"  value="<%=q%>" maxlength="120" type="search" autocomplete="off" aria-label="Поиск по материалам" placeholder="Например, записка о здравии">
 <button class="btn btn--gold">Найти</button></form>
+<div class="km-tools" data-count>
+<span>Найдено материалов — <%=rows.length+faq.length+replies.length+editions.length%></span>
 <% if(q){ %><a href="<%=topic?'/materials/topic/'+topic.key+'/':'/materials/'%>">Сбросить поиск</a><% } %>
+<% if(topic&&q){ %><a href="/materials/?q=<%=encodeURIComponent(q)%>">Искать во всех темах</a><% } %>
+</div>
+<div id="saved" hidden><h2>Избранное</h2><p>Список хранится только в этом браузере. <a href="/materials/">Все материалы</a></p>
+<p data-empty hidden>Пока здесь ничего нет. Нажмите «В избранное» рядом с нужным материалом.</p></div>
+<div data-other-results>
 <% if(thanks){ %><p id="requested" role="status">Спасибо. Редакция увидит, какая тема нужна.</p><% } %>
-<% if(!rows.length&&!replies.length&&!editions.length){ %>
+<% if(!rows.length&&!faq.length&&!replies.length&&!editions.length){ %>
 <% if(q){ %><p>В статьях и ответах совпадений нет. Попробуйте другое слово или выберите тему для редакции.</p>
 <form action="/materials/request-topic" method="post"><label>Чего вам не хватило?
 <select required name="topic"><option value="">Выберите тему</option><% for(const t of topics){ %><option value="<%=t.key%>"><%=t.title%></option><% } %></select></label>
@@ -24,10 +38,16 @@
 <% for(const g of groups){ %><details><summary><%=g.title%></summary><ol><% for(const x of g.items){ %><li><a href="<%=publicPath(x)%>"><%=x.title%></a></li><% } %></ol></details><% }} %>
 <% if(replies.length){ %><h2>Ответы священника</h2>
 <% for(const r of replies.slice(0,q?replies.length:6)){ %><a class="km-result" href="/questions.html#answer-<%=r.id%>"><h3><%=r.title%></h3><p><%=r.answer.slice(0,200)%><%=r.answer.length>200?'…':''%></p></a><% }} %>
-<% if(rows.length){ %><h2>Материалы</h2><% } %>
-<% for(const a of rows){ %><a class="km-result" href="<%=publicPath(a)%>"><h2><%=a.title%></h2><p><%=a.answer%></p></a><% } %>
+<% for(const item of faq){ %><a class="km-result" href="<%=item.href%>"><h2><%=item.title%></h2><p><%=item.answer%></p></a><% } %>
+</div>
+<% if(rows.length){ %><h2 data-other-results>Материалы</h2><% } %>
+<% for(const a of rows){ %>
+<div class="km-entry">
+<a class="km-result" href="<%=publicPath(a)%>"><h3><%=a.title%></h3><p><%=a.answer%></p></a>
+<button type="button" hidden data-save="<%=a.id%>" aria-label="В избранное · <%=a.title%>">В избранное</button>
+</div><% } %>
 <% if(guides.length){ %>
-<h2>Разделы портала</h2><nav class="km-topics" aria-label="Разделы портала">
+<div data-other-results><h2>Разделы портала</h2><nav class="km-topics" aria-label="Разделы портала">
 <% for(const guide of guides){ %><a href="<%=guide.href%>"><%=guide.title%></a><% } %>
-</nav><% } %>
+</nav></div><% } %>
 </section>

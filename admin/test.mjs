@@ -1315,3 +1315,35 @@ test('E6 · шесть серий, отчёт без персональных д
  assert.equal(b.current.n,15)
  assert.equal(b.before,undefined)
 })
+
+test('Навигация по живым публикациям, темам и вопросам прихода',async t=>{
+ const app=express(),origin='https://parish.example.test'
+ const rows=[]
+ const source='<html><head><title>Тест</title></head><body><ul class="mobile-menu__list"></ul><main><details id="baptism"><summary>Подготовка к крещению</summary><p>Беседа</p></details></main></body></html>'
+ const decorate=portal({app,origin,indexable:false,editorial:{live:()=>rows,render:x=>x},pageHTML:()=>source})
+
+ const add=(id,path,title)=>rows.push({id,path,title,body:title,answer:'Ответ',author:'Автор',reviewer:'Редактор',checked:1,due:2})
+ add('04','/molitvy/pered-ekzamenom/','Перед экзаменом')
+ add('43','/molitvy/pered-ekzamenom/','Защита диплома')
+ add('40','/prosveshchenie/azbuki/','Кириллица')
+ const home=load(decorate('index',source,{query:{}},{set(){}}))
+
+ assert.equal(home('main').html(),load(source)('main').html())
+ const server=app.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const read=async path=>load(await (await fetch('http://127.0.0.1:'+server.address().port+path)).text())
+ const all=await read('/materials/')
+ assert.equal(all('.km-entry').length,3)
+ assert.equal(all('[data-save]').length,3)
+ assert.equal(all('.km-topics a[href*="loss"]').length,0)
+ const filtered=await read('/materials/topic/family/?q=диплома')
+ assert.equal(filtered('.km-result').attr('href'),'/molitvy/pered-ekzamenom/#material-43')
+ assert.equal(filtered('[data-count] a').first().attr('href'),'/materials/topic/family/')
+ assert.equal(filtered('.km-topics a[href*="letters"]').attr('href'),'/materials/topic/letters/?q='+encodeURIComponent('диплома'))
+ const faq=await read('/materials/?q=крещение')
+ assert.equal(faq('.km-result').attr('href'),'/questions.html#baptism')
+ const story=await read('/prosveshchenie/azbuki/')
+ assert.equal(story('.km-action').attr('href'),'/materials/topic/letters/')
+ assert.equal(story('.km-next a').length,0)
+})
