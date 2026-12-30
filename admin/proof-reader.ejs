@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>На вычитку · КиМ</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1d332e;--green:#164b3c;--soft:#576760;--paper:#fffefa;--line:#d8dacd;--gold:#80591f;--size:20px}
+body{margin:0;color:var(--ink);background:#f4f2e9;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+h1,.brand{font:normal clamp(28px,3vw,42px)/1.13 Georgia,serif;text-wrap:balance;margin:16px 0}
+p{margin:.5em 0}
+small,.small{font-size:14px;color:var(--soft)}
+button,select,input,textarea,.file{font:inherit;color:inherit;min-width:0;max-width:100%;border-radius:7px;border:1px solid #bec7bb;background:var(--paper);padding:9px 12px}
+button,.file,summary,select{cursor:pointer}
+button:hover:not(:disabled),.file:hover,summary:hover{color:var(--green);background:#ebf1e8}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid #ad7a29;outline-offset:2px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.spread{max-width:1350px;margin:auto;padding:0 clamp(12px,3vw,42px)}
+header{background:var(--green);color:white;padding:18px 0}
+.brand{font-size:28px;margin:0}
+.brand strong{font:600 19px system-ui;letter-spacing:.08em;border-right:1px solid #94b5a2;margin-right:14px;padding-right:14px}
+header .small{color:#dce7dc}
+header button,.file{font-size:15px;color:var(--green);position:relative}
+#save{background:#f8e9be;font-weight:600}
+#save:disabled{opacity:.8}
+.file{overflow:hidden}
+.file input{position:absolute;inset:0;width:1px;height:1px;padding:0;opacity:0}
+#status{padding-top:8px;font-size:14px}
+#status:empty{display:none}
+#status.warn{color:#ffdc95;font-weight:600}
+main.spread{display:grid;grid-template-columns:clamp(280px,26vw,360px) minmax(0,1fr);align-items:start;gap:clamp(22px,4vw,70px);margin-top:24px;margin-bottom:48px}
+aside{min-width:0;position:sticky;top:14px}
+#menu{display:none}
+#drawer{display:flex;flex-direction:column;max-height:calc(100vh - 34px);gap:10px}
+#search,select,textarea{width:100%}
+.filters{display:grid;grid-template-columns:1fr 1.15fr;gap:8px}
+.filters select{padding-inline:7px}
+.check{display:flex;align-items:center;gap:8px}
+.check input{accent-color:var(--green);height:18px;width:18px;margin:0}
+#list{overflow:auto;overscroll-behavior:contain;min-height:110px;padding:3px}
+#list button{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 10px;line-height:1.35}
+#list button:hover{background:#fffaf0}
+#list [aria-current=true]{background:#e2eadf;box-shadow:inset 3px 0 var(--green);font-weight:600}
+#list small{display:block;color:var(--gold);margin-bottom:4px}
+#sheet{min-width:0}
+nav button,.tools button{padding:7px 12px}
+article{margin:15px 0;padding:clamp(18px,4.6vw,72px);background:var(--paper);border:1px solid var(--line);border-radius:10px}
+#tag{font-weight:600;color:var(--gold)}
+#text,#body{font:var(--size)/1.65 Georgia,serif;color:#202b27;white-space:pre-wrap}
+#text{margin-top:1.3em}
+#text h2{font-size:1.25em;line-height:1.25;margin:1.5em 0 .6em;break-after:avoid}
+#text p{margin:0 0 .9em}
+#text blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #c9b57a;color:#295344}
+#lead{font:italic 1.1em/1.55 Georgia,serif;color:#3b5a51;white-space:pre-wrap}
+#references{margin-top:1.5em;color:var(--soft)}
+#refs{white-space:pre-wrap}
+#feedback{margin-top:32px;padding-top:22px;border-top:1px solid var(--line)}
+#note,#body{margin:8px 0;resize:vertical;display:block}
+#body{min-height:55vh}
+#amend{margin:14px 0}
+summary{font-weight:600;color:var(--green);padding-block:6px}
+#message{font-weight:600;color:#914223}
+#empty{padding:24px;background:var(--paper)}
+[hidden]{display:none!important}
+@media(max-height:500px){aside{position:static}#drawer{max-height:550px}}
+@media(max-width:850px){
+ main.spread{display:block;margin-top:12px}
+ aside{position:static;margin-bottom:14px}
+ #menu{display:block;width:100%;text-align:left}
+ #drawer{max-height:none;padding-top:10px}
+ #menu[aria-expanded=false]+#drawer{display:none}
+ #list{max-height:46vh}
+ header{padding:14px 0}
+ .brand{font-size:24px}
+ #save,.file{flex:1 1 auto;padding:10px 8px;text-align:center}
+}
+@media print{
+ body,article{background:white}
+ header,aside,nav,.tools,#feedback,#empty,.privacy{display:none!important}
+ main.spread{display:block;margin:0;padding:0}
+ article{padding:0;margin:0;border:0}
+ #text{font-size:12pt}
+ h1{font-size:20pt}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="spread">
+  <div class="bar between">
+   <div><div class="brand"><strong>КиМ</strong>На вычитку</div><div class="small" id="counts"></div></div>
+   <div class="bar">
+    <label class="file">Открыть замечания<input id="resume" type="file" accept=".json,application/json"></label>
+    <button id="save" disabled>Скачать замечания</button>
+   </div>
+  </div>
+  <div id="status" role="status"></div>
+ </div>
+</header>
+<noscript>Откройте файл в браузере с включённым JavaScript.</noscript>
+<main class="spread">
+ <aside>
+  <button id="menu" aria-controls="drawer" aria-expanded="false">Список и поиск</button>
+  <div id="drawer">
+   <input type="search" id="search" placeholder="Поиск по тексту или номеру" aria-label="Поиск по тексту или номеру" autocomplete="off">
+   <div class="filters">
+    <select id="kind" aria-label="Вид материала"><option value="">Все виды</option><option value="article">Статьи</option><option value="series">Выпуски</option></select>
+    <select id="group" aria-label="Тема или серия"><option value="">Все темы</option></select>
+   </div>
+   <div class="bar between">
+    <label class="check"><input type="checkbox" id="only">С замечаниями</label>
+    <small id="found" aria-live="polite"></small>
+   </div>
+   <div id="list" aria-label="Материалы"></div>
+  </div>
+ </aside>
+ <section id="empty" hidden><p>Таких материалов нет.</p><button id="clear">Сбросить фильтры</button></section>
+ <div id="sheet">
+  <nav class="bar between" aria-label="Переход между текстами">
+   <button id="prev">← Назад</button><span class="small" id="position"></span><button id="next">Дальше →</button>
+  </nav>
+  <article>
+   <div class="tools bar between">
+    <div class="bar">
+     <button id="less" aria-label="Уменьшить шрифт">А−</button>
+     <button id="more" aria-label="Увеличить шрифт">А+</button>
+     <button id="print">Печать</button>
+    </div>
+    <button id="comment">К замечанию ↓</button>
+   </div>
+   <p class="small" id="tag"></p>
+   <h1 id="title" tabindex="-1"></h1>
+   <div id="lead"></div>
+   <div id="text"></div>
+   <details id="references" hidden><summary>Для сверки</summary><div id="refs"></div></details>
+   <section id="feedback">
+    <div class="bar between"><label for="note"><strong>Замечание для редактора</strong></label><small id="length"></small></div>
+    <textarea id="note" rows="4" autocomplete="off" spellcheck="false" placeholder="Что стоит уточнить или исправить?"></textarea>
+    <details id="amend">
+     <summary>Предложить свою редакцию</summary>
+     <small>Здесь можно изменить основной текст. Пожелания к заголовку или вступлению оставьте в замечании.</small>
+     <textarea id="body" aria-label="Предлагаемый основной текст" autocomplete="off" spellcheck="false"></textarea>
+     <button id="reset">Вернуть исходный текст</button>
+    </details>
+    <p id="message" role="alert"></p>
+    <p class="small">Замечания остаются в этой вкладке. Перед закрытием скачайте файл JSON. Его можно открыть здесь снова или передать редактору. Согласование и публикация проходят отдельно в админке.</p>
+    <div class="bar between"><button id="download" disabled>Скачать замечания</button><button id="forward">Дальше →</button></div>
+   </section>
+  </article>
+  <p class="privacy small">Только для вычитки. Храните оба файла в закрытом месте. Страница работает без интернета и ничего не отправляет.</p>
+ </div>
+</main>
+<script type="application/json" id="packet"><%- payload %></script>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const {items,generated}=JSON.parse(el('packet').textContent)
+const label=r=>(r.kind==='article'?'Статья ':'Выпуск ')+r.id
+const normal=s=>s.toLowerCase().replaceAll('ё','е')
+const clean=s=>s.replace(/\r\n?/g,'\n').trim()
+const sources=new Map(items.map(r=>[r,normal([r.id,r.group,r.title,r.answer,r.reading,...(r.sources||[]),r.body].join(' '))]))
+const feedback=new Map()
+let rows=[],current,dirty=false,size=20
+const totalArticles=items.filter(r=>r.kind==='article').length
+el('counts').textContent='Статьи · '+totalArticles+'   /   Выпуски · '+(items.length-totalArticles)+'   /   '+generated.split('-').reverse().join('.')
+const statusText=(message,warn=false)=>{
+ el('status').textContent=message
+ el('status').classList.toggle('warn',warn)
+}
+const resetMenu=()=>el('menu').setAttribute('aria-expanded','false')
+el('menu').onclick=()=>el('menu').setAttribute('aria-expanded',String(el('menu').getAttribute('aria-expanded')!=='true'))
+function groupOptions(){
+ const groups=items.filter(r=>!el('kind').value||el('kind').value===r.kind).map(r=>r.group).filter(Boolean)
+ el('group').replaceChildren(new Option('Все темы',''))
+ for(const g of [...new Set(groups)].sort((a,b)=>a.localeCompare(b,'ru')))el('group').add(new Option(g,g))
+}
+function selected(){
+ const terms=normal(el('search').value.trim()).split(/\s+/)
+ return items.filter(r=>(!el('kind').value||r.kind===el('kind').value)&&(!el('group').value||r.group===el('group').value)
+  &&(!el('only').checked||feedback.has(r))&&terms.every(word=>sources.get(r).includes(word)))
+}
+const caption=r=>label(r)+(feedback.has(r)?' · Есть замечание':'')
+// Keep the editable source intact. The reading view has no live links or HTML.
+const labels=s=>s.replace(/\[([^\[\]\n]+)\]\((?:https?:\/\/|mailto:|tel:|\/|#)[^\s)]+\)/gi,'$1')
+function readingText(r){
+ const target=el('text')
+ if(r.kind!=='article'){target.textContent=r.body;return}
+ target.replaceChildren()
+ for(const block of labels(r.body).split(/\r?\n\r?\n/)){
+  const heading=/^#{2,4} +/.test(block),quote=/^> /.test(block)
+  const node=document.createElement(heading?'h2':quote?'blockquote':'p')
+  const text=heading?block.replace(/^#{2,4} +/,''):quote?block.replace(/^> ?/gm,''):block
+  for(const part of text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/)){
+   if(/^\*{1,2}[^*\n]+\*{1,2}$/.test(part)){
+    const style=document.createElement(part.startsWith('**')?'strong':'em')
+    style.textContent=part.replace(/^\*+|\*+$/g,'')
+    node.append(style)
+   }else node.append(part)
+  }
+  target.append(node)
+ }
+}
+function display(r){
+ current=r
+ const index=rows.indexOf(r)
+ el('sheet').hidden=!r
+ el('empty').hidden=!!r
+ el('found').textContent='Найдено '+rows.length
+ el('list').replaceChildren(...rows.map(item=>{
+  const link=document.createElement('button')
+  link.dataset.id=item.id
+  link.setAttribute('aria-current',String(r===item))
+  const tag=document.createElement('small')
+  tag.textContent=caption(item)
+  link.append(tag,item.title)
+  link.onclick=()=>openItem(item)
+  return link
+ }))
+ if(!r)return
+ el('position').textContent=(index+1)+' из '+rows.length
+ el('prev').disabled=index===0
+ el('next').disabled=el('forward').disabled=index===rows.length-1
+ el('tag').textContent=[label(r),r.group,'Версия '+r.version].filter(Boolean).join(' · ')
+ el('title').textContent=r.title
+ el('lead').textContent=labels(r.answer||'')
+ const refs=[...new Set([r.reading,...(r.sources||[])].filter(Boolean))]
+ el('references').hidden=!refs.length
+ el('references').open=false
+ el('refs').textContent=refs.join('\n\n')
+ readingText(r)
+ const edits=feedback.get(r)
+ el('note').value=edits?.note||''
+ el('body').value=edits?.body??r.body
+ el('amend').open=edits?.body!=null
+ refresh()
+}
+function filter(){
+ rows=selected()
+ display(rows[0])
+ el('list').scrollTop=0
+}
+function openItem(r){
+ rows=selected()
+ resetMenu()
+ display(rows.includes(r)?r:rows[0])
+ if(!current)return
+ const active=el('list').querySelector('[aria-current=true]')
+ if(active)active.scrollIntoView({block:'nearest'})
+ el('title').focus({preventScroll:true})
+ el('sheet').scrollIntoView()
+}
+function refresh(){
+ el('length').textContent=el('note').value.length+' / 2000'
+ const edits=feedback.get(current)
+ el('reset').disabled=edits?.body==null
+ el('message').textContent=problem(edits)
+ const invalid=Array.from(feedback.keys()).find(r=>problem(feedback.get(r)))
+ el('save').disabled=el('download').disabled=!feedback.size||invalid
+ el('save').textContent='Скачать замечания'+(feedback.size?' · '+feedback.size:'')
+ if(invalid)statusText(label(invalid)+'. '+problem(feedback.get(invalid)),true)
+ else if(dirty)statusText('Перед закрытием скачайте замечания.',true)
+ else statusText('')
+}
+function change(){
+ const note=el('note').value,body=el('body').value
+ const edits={}
+ if(clean(note))edits.note=note
+ if(clean(body)!==clean(current.body))edits.body=body
+ if(edits.note||edits.body!=null)feedback.set(current,edits)
+ else feedback.delete(current)
+ dirty=feedback.size>0
+ el('list').querySelector('[aria-current=true] small').textContent=caption(current)
+ refresh()
+}
+function clear(){
+ el('kind').value=el('search').value=''
+ el('only').checked=false
+ groupOptions()
+ filter()
+}
+el('clear').onclick=clear
+el('kind').onchange=()=>{groupOptions();filter()}
+el('group').onchange=el('only').onchange=el('search').oninput=filter
+el('next').onclick=el('forward').onclick=()=>openItem(rows[rows.indexOf(current)+1])
+el('prev').onclick=()=>openItem(rows[rows.indexOf(current)-1])
+function resize(delta){
+ size=Math.min(32,Math.max(16,size+delta))
+ document.documentElement.style.setProperty('--size',size+'px')
+ el('less').disabled=size===16
+ el('more').disabled=size===32
+}
+el('less').onclick=()=>resize(-2)
+el('more').onclick=()=>resize(2)
+el('print').onclick=()=>window.print()
+el('comment').onclick=()=>el('note').focus()
+el('note').oninput=el('body').oninput=change
+el('reset').onclick=()=>{
+ if(!confirm('Убрать предложенные правки к этому тексту? Замечание останется.'))return
+ el('body').value=current.body
+ change()
+}
+window.addEventListener('beforeunload',event=>{
+ if(dirty){event.preventDefault();event.returnValue=true}
+})
+const maxBytes=24*1024*1024
+const validString=s=>typeof s==='string'&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(s)
+function problem(edits={}){
+ if(edits.note?.length>2000)return 'Сократите замечание до 2000 знаков.'
+ if(edits.body?.length>30000)return 'Сократите текст до 30 000 знаков.'
+ if(!validString(edits.note??'')||!validString(edits.body??''))return 'Вставленный текст содержит недопустимые знаки. Проверьте его.'
+ if(edits.body!=null&&!clean(edits.body))return 'Впишите текст или верните исходный вариант.'
+ return ''
+}
+function save(){
+ const entries=Array.from(feedback,([r,v])=>({kind:r.kind,id:r.id,version:r.version,token:r.token,note:clean(v.note||''),body:clean(v.body||'')}))
+ const file=new Blob([JSON.stringify({format:'kim-feedback-1',items:entries})],{type:'application/json'})
+ if(file.size>maxBytes||entries.length>252){
+  statusText('Файл слишком большой. Сократите правки до 252 материалов и 24 МБ.',true)
+  return
+ }
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(file)
+ a.download='KiM-Feedback-'+generated+'.json'
+ document.body.append(a)
+ dirty=false
+ a.click()
+ a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ statusText('Перед закрытием убедитесь, что файл с замечаниями сохранился в загрузках.')
+}
+el('save').onclick=el('download').onclick=save
+function requireValue(value,message='Не удалось открыть файл. Выберите JSON с замечаниями.'){
+ if(!value)throw new Error(message)
+}
+async function resume(){
+ const file=el('resume').files[0]
+ if(!file)return
+ el('resume').value=''
+ try{
+  requireValue(file.size<=maxBytes,'Этот файл больше 24 МБ.')
+  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()))
+  requireValue(data?.format==='kim-feedback-1'&&Object.keys(data).length===2&&Array.isArray(data.items)&&data.items.length&&data.items.length<=252)
+  // Validate the entire file before changing any in-memory work.
+  const incoming=new Map()
+  for(const entry of data.items){
+   requireValue(entry&&Object.keys(entry).length===6&&validString(entry.note)&&validString(entry.body))
+   const r=items.find(r=>r.id===entry.id&&r.kind===entry.kind)
+   requireValue(r&&r.version===entry.version&&r.token===entry.token,'Список или версия текста не совпадает. Откройте замечания в той подборке, где вы их оставили.')
+   const note=clean(entry.note),body=clean(entry.body)===clean(r.body)?'':clean(entry.body)
+   requireValue(!incoming.has(r)&&entry.note.length<=2000&&entry.body.length<=30000&&(note||body))
+   const here=feedback.get(r)
+   requireValue(!here||(clean(here.note||'')===note&&clean(here.body||'')===body),'В этой вкладке уже есть другие правки. Скачайте их и откройте второй файл в новой вкладке.')
+   incoming.set(r,{note,body:body||undefined})
+  }
+  for(const [r,v] of incoming)feedback.set(r,v)
+  el('kind').value=el('search').value=''
+  el('only').checked=true
+  groupOptions()
+  filter()
+  resetMenu()
+  statusText('Замечания открыты. Материалов в файле — '+incoming.size+'.'+(dirty?' Перед закрытием скачайте общий файл.':''))
+ }catch(error){
+  statusText((error.constructor===Error?error.message:'Не удалось прочитать файл с замечаниями.')+' Текущие правки сохранены во вкладке.',true)
+ }
+}
+el('resume').onchange=resume
+clear()
+</script>
+</body></html>

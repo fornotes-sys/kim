@@ -168,5 +168,16 @@ export function series({shell,app,admin,staff,db,mail,origin,maintenance,worksta
  })
  const editions=()=>live().map(({id,series,title,body,format})=>({id,title,body,format,series,answer:series+' '+format}))
  editions.queue=queue
+ editions.applyProof=(id,version,body,actor)=>{
+  const p=plan.find(p=>p.id===id)
+  if(!db.isTransaction||!p||typeof actor!=='string'||!actor.trim()||
+   typeof body!=='string'||body.length>30000||!body.isWellFormed()||body.includes('\0'))throw Error('Проверьте правку выпуска.')
+  const r=item(p),clean=s=>s.replace(/\r\n?/g,'\n').trim()
+  const text=clean(body)
+  if(r.version!==version||!r.body.trim()||!text||text===clean(r.body))throw Error('Проверьте текст и версию выпуска.')
+  // Use the ordinary save action, never an action, date or approval from the file.
+  if(change(r,{action:'save',rev:String(r.rev),date:r.date,body:text},actor)!==303)throw Error('Правка выпуска не сохранена.')
+  return id
+ }
  return editions
 }
