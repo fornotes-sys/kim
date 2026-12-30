@@ -11,6 +11,7 @@ const signed=shown.stage==='approved'&&doc.reviewer&&doc.checked
 const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==shown.rev&&(!guarded(doc.id)||doc.permit)
 %>
 <div class="ar-options"><a href="<%=queue.link()%>">← К списку статей</a>
+<% if(locals.deskEnabled){ %><a href="/admin/articles/desk">Что проверить</a><% } %>
 <b class="ar-state <%=signed?'ar-ok':''%>"><%=signed?'Согласована':'Не согласована'%> · v<%=shown.rev%></b>
 <% if(online){ %><a href="<%=publicPath(online)%>" target="_blank" rel="noopener">На сайте · версия <%=online.rev%> ↗</a><% } %></div>
 <% if(signed){ %><p><%=doc.reviewer%> · <%=stamp(doc.checked)%> мск</p><% } %>

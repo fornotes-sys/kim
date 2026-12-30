@@ -6,6 +6,7 @@ import {priestAlerts} from './priest-alerts.mjs'
 import {mailTest} from './mail-test.mjs'
 import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
+import {reviewDesk} from './review-desk.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility,visibilityPath} from './visibility.mjs'
 import {registerMonitor} from './ai-routes.mjs'
@@ -232,7 +233,7 @@ const services=worship(db,mail,check)
 function shell(user){
  const names=staff.allowed(user)
  if(user.primary)names.mailbox='Почта'
- return {names,primary:user.primary,account:user.email,csrf:user.csrf,
+ return {names,deskEnabled:!!names.articles&&!viewingOnly,primary:user.primary,account:user.email,csrf:user.csrf,
   printAllowed:staff.writable(user,'notes','worship'),unreadCount:names.questions?desk.count():0}
 }
 admin.get('/today',dashboard)
@@ -253,7 +254,7 @@ function dashboard(req,res){
   if(bot.mailErrors)links.push({title:'Почтовые уведомления',ok:false,url:'/admin/routes',warning:'Проверить · '+bot.mailErrors})
   links.push({title:'MAX',ok:!offline&&bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.maxErrors,url:'/admin/routes#max',warning:offline?'Приостановлено':bot.maxErrors?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
  }
- res.render('today',{...ctx,section:'today',day,now:today(),counts,links,backupWarning:ctx.primary?local.warning():'',
+ res.render('today',{...ctx,review:ctx.deskEnabled?queueFor(req.user):null,section:'today',day,now:today(),counts,links,backupWarning:ctx.primary?local.warning():'',
   inbox:ctx.names.questions?desk.overview(input):null})
 }
 admin.get('/notes/worship',(req,res)=>{
@@ -271,6 +272,14 @@ admin.post('/notes/worship',(req,res)=>{
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance:offline,workstation,transaction})
 const editorial=articles(db,check)
+function queueFor(user,query){
+ return reviewDesk(editorial.progress(user.email),editions.queue(user.email),query)
+}
+admin.get('/articles/desk',(req,res)=>{
+ const ctx=shell(req.user)
+ if(!ctx.deskEnabled)return res.sendStatus(403)
+ res.render('review-desk',{...ctx,section:'articles',desk:queueFor(req.user,req.query)})
+})
 // Keep the private packet outside both the public checkout and the web root.
 const canImportDrafts=batch=>!maintenance&&!get(batch.receipt).done
 function loadDrafts(bytes,actor,expected){

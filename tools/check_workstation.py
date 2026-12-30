@@ -108,6 +108,18 @@ def browser(home, browser, step):
         w.wait_for_url("**/admin/today")
         widths()
         assert w.locator(".preview-links a").count() == 2
+        assert "Статьи · 200" in w.locator(".review-summary").inner_text()
+        assert "Выпуски · 52" in w.locator(".review-summary").inner_text()
+        w.click('.review-caption a')
+        w.wait_for_load_state("networkidle")
+        widths()
+        assert w.locator("article.review-item").count() == 25
+        w.click('.review-kinds a[href$="type=series"]')
+        w.click('.review-filters a[href$="filter=unread"]')
+        w.wait_for_load_state("networkidle")
+        assert w.locator('.review-kinds a[aria-current=page] b').inner_text() == "52"
+        assert not w.locator('article[data-kind=articles]').count()
+        goto("/admin/today")
         w.click('.preview-links a[href="/admin/articles"]')
         assert w.locator(".ar-tabs a b").first.text_content() == "200"
         widths()
@@ -119,8 +131,8 @@ def browser(home, browser, step):
         w.click("form.series-filters button")
         w.wait_for_load_state("networkidle")
         assert w.locator("article").count() == 1
-        w.click('article a[href="?id=V05"]')
-        w.wait_for_url("**/admin/articles/series?id=V05")
+        w.click('article a[href^="?id=V05"]')
+        w.wait_for_url("**/admin/articles/series?id=V05*")
         w.wait_for_load_state("networkidle")
         widths()
         field = w.locator(".series-editor textarea")
@@ -128,11 +140,20 @@ def browser(home, browser, step):
         if step == 0:
             assert len(field.input_value().split()) > 240
             assert w.request.get(url + "/materials/?edition=V05").status == 404
+            w.click('.series-tools a[href*="/preview/V05"]')
+            w.wait_for_load_state("networkidle")
+            w.click("form [value=read]")
+            w.wait_for_load_state("networkidle")
+            assert "Вы прочитали" in w.locator(".series-readers").inner_text()
             field.fill(field.input_value() + "\n\n" + note)
+            assert w.locator(".series-unsaved").is_visible()
+            assert w.locator("button[value=check]").is_disabled()
             w.fill(".series-editor [name=date]", "2020-01-02")
             w.click(".series-editor [value=save]")
             w.wait_for_load_state("networkidle")
         if step == 1:
+            assert "Вы ещё не читали" in w.locator(".series-readers").inner_text()
+            assert "Администратор" in w.locator(".series-history").text_content()
             w.check(".series-editor [name=confirm]")
             w.click(".series-editor [value=approvePublish]")
             w.wait_for_load_state("networkidle")
@@ -143,7 +164,21 @@ def browser(home, browser, step):
             assert note in field.input_value()
         else:
             assert "ждут согласования" in field.input_value()
+            assert "Вы ещё не читали" in w.locator(".series-readers").inner_text()
+            assert w.locator(".series-history > details").count() == 2
+            assert "Администратор" in w.locator(".series-history").text_content()
+            if step == 3:
+                w.click(".series-history > summary")
+                previous = w.locator(".series-history > details").last
+                previous.locator("summary").click()
+                previous.locator('[name=confirm]').check()
+                previous.locator("button[value=restore]").click()
+                w.wait_for_load_state("networkidle")
+                assert len(field.input_value().split()) > 240 and note not in field.input_value()
+                assert "Версия 4" in w.locator(".series-readers").inner_text()
+                assert w.locator(".series-history > details").count() == 3
             goto("/materials/?edition=V05")
+            assert w.locator(".series-history, [name=csrf]").count() == 0
             assert note in w.locator("article").inner_text()
             assert "ждут согласования" not in w.locator("article").inner_text()
         goto("/admin/articles?id=101")

@@ -1,0 +1,35 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Что проверить · КиМ</title>
+<link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"></head>
+<body class="studio series-page"><%- include("rail") %>
+<%const {totals,filter,filters,types,type,rows,link,today,end,page,pages}=desk
+const date=d=>d.split('-').reverse().join('.')
+const count=t=>totals[t][filter]
+const active=(current,v)=>current===v?'page':'false'%>
+<main class="review-desk">
+<nav class="series-tools"><a href="/admin/today">← Сегодня</a><a href="/admin/articles">Статьи</a><a href="/admin/articles/series">Календарь выпусков</a></nav>
+<h1>Что проверить</h1>
+<p>Сроки по Москве · <%=date(today)%>. Отметка о прочтении относится к одной версии текста.</p>
+<nav class="review-kinds" aria-label="Список материалов">
+<%for(const [id,title] of Object.entries(types)){%><a href="<%=link(filter,id)%>" aria-current="<%=active(type,id)%>"><%=title%><%if(id!=='all'){%> <b><%=count(id)%></b><%}%></a><%}%>
+</nav>
+<nav class="review-filters" aria-label="Отбор материалов">
+<% for(const [id,title] of Object.entries(filters)){%><a href="<%=link(id)%>" aria-current="<%=active(filter,id)%>"><%=title%></a><% } %>
+</nav>
+<% if(filter==='week'){ %><p>С <%=date(today)%> по <%=date(end)%> включительно.</p><% } %>
+<% if(filter==='all'){ %><p>Сначала материалы с прошедшим сроком, затем на сегодня, правки после выпуска и задания на неделю.</p><% } %>
+<% if(filter==='update'){ %><p>Статьи со сроком дополнения или датой следующей проверки.</p><% } %>
+<% if(!rows.length){%><p class="series-local">По этому отбору материалов нет. <a href="/admin/articles/desk">Показать оба списка</a></p><%}%>
+<div class="review-rows">
+<% for(const r of rows){%>
+<article class="review-item" data-kind="<%=r.type%>">
+<div><small><%=r.type==='articles'?'Статья':'Выпуск'%> · <%=r.id%></small><a href="<%=r.url%>"><%=r.title%></a></div>
+<div><b><%=r.summary%></b><%if(r.flags.changes){%><small>На сайте прежняя версия</small><%}%><small><%=r.read?'Вы прочитали':'Вы ещё не читали'%></small></div>
+<div><%for(const d of r.dates){%><small class="<%=d.late?'review-late':''%>"><%=d.label%> · <time datetime="<%=d.date%>"><%=date(d.date)%><%=d.time?' '+d.time:''%></time><%=d.late?' · срок прошёл':''%></small><%}%>
+<%if(!r.dates.length){%><small>Без срока</small><%}%></div>
+</article><%}%>
+</div>
+<% if(pages>1){%><nav class="series-tools review-pages" aria-label="Страницы">
+<% if(page>1){%><a href="<%=link(filter,type,page-1)%>">← Назад</a><%}%><span>Страница <%=page%> из <%=pages%></span>
+<% if(page<pages){%><a href="<%=link(filter,type,page+1)%>">Дальше →</a><%}%></nav><%}%>
+</main></body></html>

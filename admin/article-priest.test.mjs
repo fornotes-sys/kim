@@ -84,7 +84,22 @@ test('Вход из материалов ведёт в разрешённый р
  const owner=await login(),email='events@example.test'
  const secret=randomUUID()
  await owner.post({email,role:'staff',password:secret,rights:'events'},303,'users')
- assert.equal(await next({section:'articles',email,password:secret}),'/admin/events')
+ const restricted=await call('/admin/login',{section:'articles',email,password:secret})
+ assert.equal(restricted.headers.get('location'),'/admin/events')
+ const cookie=restricted.headers.get('set-cookie').split(';')[0]
+ const events=await call('/admin/events',null,cookie)
+ const csrf=load(await events.text())('[name=csrf]').first().val()
+ assert.ok(csrf)
+ const route='/admin/articles/series'
+ for(const path of ['/admin/articles/desk',route,route+'?id=V01',route+'/preview/V01']){
+  assert.equal((await call(path,null,cookie)).status,403)
+ }
+ const today=await call('/admin/today',null,cookie)
+ assert.equal(today.status,200)
+ assert.equal(load(await today.text())('.review-summary, a[href^="/admin/articles/desk"]').length,0)
+ for(const action of ['read','restore']){
+  assert.equal((await call(route,{id:'V01',action,rev:0,version:1,confirm:'yes',csrf},cookie)).status,403)
+ }
 })
 
 function checkBatch(dir,loaded=[]){
@@ -239,6 +254,144 @@ test('Статьи · священник правит и публикует за
  await priest.post({...withdraw,rev:7},403,series)
  await owner.post({...withdraw,rev:7},303,series)
  assert.equal((await call(issue)).status,404)
+})
+
+test('Выпуски · личное чтение версии, отдельное согласование и перенос даты',async t=>{
+ const {login,call,dir}=await local(t,false,false)
+ const owner=await login(),email='reader@example.test',password=randomUUID()
+ await owner.post({email,password,rights:'articles',role:'staff'},303,'users')
+ const reader=await login(email,password)
+ const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
+ t.after(()=>db.close())
+ const id='V01',route='articles/series',card=route+'?id='+id
+ const mark={id,action:'read',rev:0,actor:'wrong@example.test'}
+ const reads=()=>db.prepare('SELECT version,actor,stamp FROM series_reads WHERE id=? ORDER BY version,stamp,actor').all(id)
+ const count=async(user,filter)=>(await user.get(route+'?f='+filter+'&find='+id))('article').length
+ const unread='articles/desk?type=series&filter=unread'
+ const fragment=db.prepare('SELECT body FROM series_work WHERE id=?').get(id).body.slice(0,75)
+ async function checkDesk(user,total,show){
+  const today=await user.get('today')
+  const link='.review-summary .review-group[data-kind=series] a[href="/admin/'+unread+'"] b'
+  assert.equal(today(link).text(),String(total))
+  const desk=await user.get(unread)
+  assert.equal(desk('article.review-item').length,total)
+  assert.equal(desk('article.review-item a[href="/admin/'+card+'"]').length,Number(show))
+  assert.ok(!desk('body').text().includes(fragment)&&!today('body').text().includes(fragment))
+ }
+ assert.equal((await reader.get(route))('article').length,52)
+ assert.equal((await reader.get(card))('button[value=read]').length,1)
+ assert.equal(await count(reader,'unread'),1)
+ assert.equal(await count(reader,'read'),0)
+ await checkDesk(reader,19,true)
+ assert.deepEqual(reads(),[])
+ await reader.post({...mark,csrf:''},403,route)
+ await reader.post({...mark,id:'W06'},400,route)
+ await reader.post(mark,303,route)
+ const first=reads()
+ assert.equal(first.length,1)
+ assert.equal(first[0].actor,email)
+ assert.equal(first[0].version,1)
+ assert.ok(first[0].stamp>0)
+ assert.equal(await count(reader,'read'),1)
+ assert.equal(await count(reader,'unread'),0)
+ assert.equal(await count(owner,'unread'),1)
+ await checkDesk(reader,18,false)
+ await checkDesk(owner,19,true)
+ assert.ok((await owner.get(card))('.series-readers').text().includes(email))
+ const byReader=route+'?find='+encodeURIComponent(email)
+ assert.equal((await owner.get(byReader))('article').length,1)
+ const queue=await reader.get(card+'&f=unread&s=V&sort=title')
+ const nextIssue=queue('.series-tools a[href^="?id="]').attr('href')
+ assert.ok(nextIssue)
+ const params=new URLSearchParams(nextIssue)
+ assert.match(params.get('id'),/^V\d\d$/)
+ assert.notEqual(params.get('id'),id)
+ assert.ok((await reader.get(route+nextIssue))('.series-editor textarea').val().trim())
+ assert.equal(params.get('f'),'unread')
+ assert.equal(params.get('s'),'V')
+ assert.equal(params.get('sort'),'title')
+ await reader.post(mark,303,route)
+ assert.deepEqual(reads(),first)
+ assert.equal(await count(owner,'согласовано'),0)
+ assert.equal((await call('/materials/?edition='+id)).status,404)
+ await owner.post({id,action:'check',rev:0},303,route)
+ assert.deepEqual(reads(),first)
+ await owner.post({id,action:'approve',rev:1},303,route)
+ assert.equal(await count(owner,'read'),1)
+ assert.equal(await count(reader,'согласовано'),1)
+ assert.equal(reads().length,2)
+ const approved=await owner.get(card)
+ const body=approved('.series-editor textarea').val()
+ await owner.post({id,action:'save',rev:2,body,date:'2099-12-01'},303,route)
+ await reader.post({...mark,rev:2},409,route)
+ assert.equal(await count(reader,'unread'),1)
+ await checkDesk(reader,19,true)
+ assert.equal(await count(owner,'согласовано'),0)
+ assert.equal((await owner.get(byReader))('article').length,0)
+ const next=await owner.get(card)
+ assert.ok(!next('.series-readers').text().includes(email))
+ assert.ok(next('.series-history').text().includes(email))
+ assert.equal(reads().length,2)
+})
+
+test('Выпуски · восстановление в новый черновик сохраняет адрес, публичный текст и прежние отметки',async t=>{
+ const {login,call,dir}=await local(t,false,false)
+ const owner=await login()
+ async function employee(email,rights){
+  const password=randomUUID()
+  await owner.post({email,password,rights,role:'staff'},303,'users')
+  return login(email,password)
+ }
+ const author='editor@example.test',witness='reader@example.test'
+ const priest=await employee(author,'priestArticles'),reader=await employee(witness,'articles')
+ const db=new DatabaseSync(join(dir,'kim.sqlite'),{readOnly:true})
+ t.after(()=>db.close())
+ const id='V02',route='articles/series',card=route+'?id='+id,url='/materials/?edition='+id
+ const draft={id,action:'save',rev:0,body:'Учебный текст до согласования',date:'2020-03-01'}
+ const release={id,action:'approvePublish',rev:1,body:'Учебный выпуск для просмотра',date:'2020-03-02',confirm:'yes'}
+ const restore={id,action:'restore',rev:2,version:2,confirm:'yes'}
+ const versions=()=>db.prepare('SELECT version FROM series_versions WHERE id=? ORDER BY version').all(id).map(v=>v.version)
+ await priest.post(draft,303,route)
+ await reader.post({id,action:'read',rev:1},303,route)
+ await priest.post({...release,confirm:''},400,route)
+ assert.deepEqual(versions(),[1,2])
+ assert.equal(db.prepare('SELECT count(*) n FROM series_reads WHERE id=? AND actor=?').get(id,author).n,0)
+ await priest.post(release,303,route)
+ const published=await owner.get(card)
+ assert.ok(published('.series-readers').text().includes(author))
+ assert.ok(!published('.series-readers').text().includes(witness))
+ assert.ok(published('.series-history').text().includes(witness))
+ assert.ok(published('.series-history button[value=restore]').length)
+ assert.equal((await reader.get(card))('button[value=restore]').length,0)
+ await reader.post(restore,403,route)
+ await priest.post({...restore,csrf:'wrong'},403,route)
+ await priest.post({...restore,rev:1},409,route)
+ await priest.post({...restore,version:99},400,route)
+ await priest.post({...restore,confirm:''},400,route)
+ assert.deepEqual(versions(),[1,2,3])
+ await priest.post({...restore,body:'Посторонняя правка',date:'2099-12-31'},303,route)
+ await priest.post(restore,409,route)
+ await priest.post({...restore,rev:3},400,route)
+ assert.deepEqual(versions(),[1,2,3,4])
+ const restored=await owner.get(card)
+ assert.equal(restored('.series-editor textarea').val(),draft.body)
+ assert.equal(restored('.series-editor input[name=date]').val(),draft.date)
+ assert.equal(db.prepare('SELECT count(*) n FROM series_reads WHERE id=? AND version=4').get(id).n,0)
+ assert.equal(db.prepare('SELECT reviewer FROM series_work WHERE id=?').get(id).reviewer,'')
+ assert.equal(db.prepare('SELECT version FROM series_public WHERE id=?').get(id).version,3)
+ const edits=db.prepare('SELECT version,editor,editedAt FROM series_versions WHERE id=? AND version>1 ORDER BY version').all(id)
+ assert.ok(edits.every(row=>row.editor===author&&row.editedAt>0))
+ const past=db.prepare('SELECT version,actor FROM series_reads WHERE id=? ORDER BY version').all(id)
+ assert.deepEqual(past.map(r=>[r.version,r.actor]),[[2,witness],[3,author]])
+ for(const path of [url,'/materials/']){
+  const response=await call(path)
+  assert.equal(response.status,200)
+  assert.match(response.headers.get('x-robots-tag'),/noindex/)
+  const html=await response.text()
+  if(path===url)assert.ok(html.includes(release.body))
+  assert.ok(!html.includes(draft.body))
+  assert.ok(!html.includes(author)&&!html.includes(witness))
+ }
 })
 
 test('Статьи · загрузка подборки через форму проверяет доступ, CSRF, состав и повтор',async t=>{

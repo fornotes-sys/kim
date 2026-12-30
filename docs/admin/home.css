@@ -36,3 +36,14 @@ a:hover,summary:hover{background:#edf4ef}
 .date.localized:focus-within{outline:2px solid var(--g)}
 .date.localized:has(input:focus-visible) label{display:none}
 .date.localized input:focus-visible{position:static;opacity:1}
+.review-summary{display:grid;grid-template-columns: minmax(145px,1fr) minmax(0,4fr);gap:5px 22px;padding:14px 18px;margin:0 0 16px}
+.review-caption{grid-row:span 2;align-self:center}
+.review-caption a{font:23px Old,Georgia,serif;display:flex;align-items:center;gap:8px;color:#15524c}
+.review-caption small{display:block;color:#546861;margin-top:5px;line-height:1.4}
+.review-group{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.review-group a{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px;color:#3d5d55;font-size:13px;border-radius:6px}
+.review-group b{font-variant-numeric:tabular-nums;font-size:15px}
+.review-group .review-title{font-weight:600;color:#14514a}
+.review-group .review-late{color:#923d16}
+@media(max-width:1480px){.review-summary{grid-template-columns:1fr}.review-caption{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}}
+@media(max-width:740px){.review-summary{padding:12px;gap:12px}.review-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 9px;border-top:var(--line)}.review-group .review-title{grid-column:span 2;font-size:15px}.review-group a{padding:6px 1px}.review-caption small{display:none}}

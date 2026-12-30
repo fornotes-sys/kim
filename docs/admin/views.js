@@ -2003,7 +2003,11 @@ const quick=latest&&priest&&shown.stage!=='archive'&&!scheduled&&online?.rev!==s
 
     ; __append("\n<div class=\"ar-options\"><a href=\"")
     ; __append(escapeFn(queue.link()))
-    ; __append("\">← К списку статей</a>\n<b class=\"ar-state ")
+    ; __append("\">← К списку статей</a>\n")
+    ;  if(locals.deskEnabled){
+    ; __append("<a href=\"/admin/articles/desk\">Что проверить</a>")
+    ;  }
+    ; __append("\n<b class=\"ar-state ")
     ; __append(escapeFn(signed?'ar-ok':''))
     ; __append("\">")
     ; __append(escapeFn(signed?'Согласована':'Не согласована'))
@@ -2509,7 +2513,11 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ;  if(!locals.viewingOnly){
-    ; __append("\n<p><a href=\"/admin/articles/series\">Календарь выпусков · 52 выпуска на 90 дней</a></p>\n<details class=\"ar-extra\"><summary>План и календарь</summary>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
+    ; __append("\n<p>")
+    ; if(locals.deskEnabled){
+    ; __append("<a href=\"/admin/articles/desk\">Что проверить</a>　")
+    ; }
+    ; __append("<a href=\"/admin/articles/series\">Календарь выпусков · 52 выпуска на 90 дней</a></p>\n<details class=\"ar-extra\"><summary>План и календарь</summary>\n<details class=\"box\"><summary>Проверить первые 12 материалов на сайте</summary>\n<p>Закрытый просмотр последней версии. До импорта показываем исходный текст.</p>\n")
     ;  for(const a of [...library.pilot].filter(a=>Number(a.id)<=12).sort((a,b)=>a.id.localeCompare(b.id))){
     ; __append("\n<p><a href=\"/admin/articles/pilot/")
     ; __append(escapeFn(a.id))
@@ -5153,6 +5161,36 @@ const date=new Date(now+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long'
     ; __append("\n</div>\n")
     ;  }
     ; __append("\n")
+    ;  if(locals.review){const {link,totals}=review
+    ; __append("\n<div class=\"review-summary paper\">\n<div class=\"review-caption\"><a href=\"/admin/articles/desk\">Что проверить ")
+    ; __append(icon(10))
+    ; __append("</a><small>По последней версии каждого текста</small></div>\n")
+    ; for(const [kind,title,main] of [['articles','Статьи','/admin/articles'],['series','Выпуски','/admin/articles/series']]){const n=totals[kind]
+    ; __append("\n<div class=\"review-group\" data-kind=\"")
+    ; __append(escapeFn(kind))
+    ; __append("\"><a class=\"review-title\" href=\"")
+    ; __append(escapeFn(main))
+    ; __append("\">")
+    ; __append(escapeFn(title))
+    ; __append(" · ")
+    ; __append(escapeFn(n.all))
+    ; __append("</a>\n")
+    ; for(const [f,label] of [['late','Срок прошёл'],['today','На сегодня'],['unread','Я не читал'],['pending','Не согласованы']]){
+    ; __append("\n<a class=\"")
+    ; __append(escapeFn(f==='late'&&n[f]?'review-late':''))
+    ; __append("\" href=\"")
+    ; __append(escapeFn(link(f,kind)))
+    ; __append("\"><span>")
+    ; __append(escapeFn(label))
+    ; __append("</span> <b>")
+    ; __append(escapeFn(n[f]))
+    ; __append("</b></a>\n")
+    ; }
+    ; __append("</div>")
+    ; }
+    ; __append("\n</div>")
+    ; }
+    ; __append("\n")
     ;  if(primary&&backupWarning){
     ; __append("<a class=\"backup-warning\" role=\"alert\" href=\"/admin/backups\">")
     ; __append(escapeFn(backupWarning))
@@ -5363,11 +5401,54 @@ function encode_char(c) {
   var __output = "";
   function __append(s) { if (s !== undefined && s !== null) __output += s }
   with (locals || {}) {
-    ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Календарь редакции · КиМ</title><link rel=\"stylesheet\" href=\"/admin/series.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n<body class=\"studio series-page\">")
+    ; __append("<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Календарь редакции · КиМ</title><link rel=\"stylesheet\" href=\"/admin/series.css\"><link rel=\"stylesheet\" href=\"/admin/studio.css\"></head>\n")
+    ;
+ const phases=[
+  ['unread','Я не читал',r=>r.body.trim()&&!r.read],
+  ['read','Я прочитал',r=>r.read],
+  ['late','Срок выпуска прошёл',r=>r.body.trim()&&!published(r)&&r.date<today],
+  ['ожидает','На согласовании',r=>r.body.trim()&&!r.reviewer],
+  ['согласовано','Согласовано',r=>r.reviewer],
+  ['опубликовано','Опубликовано',r=>r.online!=null],
+  ['правки','Правки после выпуска',r=>r.online!=null&&!published(r)],
+  ['пусто','Без текста',r=>!r.body.trim()],
+  ['текст','Проверить текст',r=>!r.checked],
+  ['согласование','Нужно согласование',r=>!r.reviewer],
+  ['запись','Нужна запись',r=>r.minutes&&!r.audio],
+  ['ракурс и подпись','Ракурс и подпись',r=>r.id==='L02'&&!r.image],
+  ['текст готов','Текст готов',r=>r.textReady],
+  ['готово','Все проверки пройдены',r=>!r.todo.length]]
+ const filter=phases.find(([key])=>key===q.f)?.[2]
+ const search=typeof q.find==='string'?q.find.trim().slice(0,120):''
+ const norm=s=>s.toLowerCase().replaceAll('ё','е')
+ const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!filter||filter(r))&&
+  (!search||norm([r.id,r.title,r.series,r.body,...r.readers.map(a=>a.actor)].join(' ')).includes(norm(search))))
+ const byName=(a,b)=>a.localeCompare(b,'ru',{numeric:true})
+ const orders={date:'По дате выпуска',title:'По названию',group:'По сериям',edited:'Сначала свежие правки'}
+ const sort=typeof q.sort==='string'&&Object.hasOwn(orders,q.sort)?q.sort:'date'
+ if(sort==='title')visible.sort((a,b)=>byName(a.title,b.title))
+ if(sort==='group')visible.sort((a,b)=>byName(a.series,b.series))
+ if(sort==='edited')visible.sort((a,b)=>(b.editedAt||0)-(a.editedAt||0))
+ function link(id){
+  const u=new URLSearchParams()
+  if(id)u.set('id',id)
+  for(const key of ['s','f','find','sort'])if(typeof q[key]==='string'&&q[key])u.set(key,q[key].slice(0,120))
+  return u.size?'?'+u:'/admin/articles/series'
+ }
+ const stamp=n=>n?new Date(n).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''
+ const readers=v=>v.readers.map(m=>m.actor+' · '+stamp(m.stamp)).join(', ')
+
+    ; __append("\n<body class=\"studio series-page\">")
     ; __append( include("rail") )
-    ; __append("<main><a href=\"/admin/articles\">← Материалы</a>　<a href=\"/admin/articles/series\">Календарь выпусков</a>\n")
+    ; __append("<main><nav class=\"series-tools\"><a href=\"/admin/articles\">← Материалы</a><a href=\"")
+    ; __append(escapeFn(link()))
+    ; __append("\">Календарь выпусков</a>\n")
+    ;  if(locals.deskEnabled){
+    ; __append("<a href=\"/admin/articles/desk\">Что проверить</a>")
+    ; }
+    ; __append("</nav>\n")
     ;  if(workstation){
-    ; __append("<p class=\"series-local\">Редакция на этом компьютере. Выпущенные здесь тексты видны только на нём. Сайт на Render не изменится.</p>")
+    ; __append("<p class=\"series-local\">Выпуск виден только на этом компьютере. Сайт на Render не изменится.</p>")
     ;  }
     ; __append("\n")
     ;  if(card){const r=card,{edit,review,combined,publish,media,withdraw}=rights,current=published(r),due=r.date<=today
@@ -5379,7 +5460,7 @@ function encode_char(c) {
     ; __append(escapeFn(r.format))
     ; __append("</p><h1>")
     ; __append(escapeFn(r.title))
-    ; __append("</h1>\n<details><summary>Задача и проверка выпуска</summary>\n<p>")
+    ; __append("</h1>\n<details><summary>Задание, чтение и ссылки</summary>\n<p>")
     ; __append(escapeFn(r.need))
     ; __append(". ")
     ; __append(escapeFn(r.context))
@@ -5393,7 +5474,7 @@ function encode_char(c) {
     ; __append(escapeFn(r.checkedBy||'пока не назначен'))
     ; __append(" · ")
     ; __append(escapeFn(r.checkedAt||'дата не указана'))
-    ; __append(".</p></details>\n<p>")
+    ; __append(".</p>\n<p>")
     ; __append(escapeFn(r.brief))
     ; __append(" ")
     ; __append(escapeFn(r.reading))
@@ -5419,7 +5500,7 @@ function encode_char(c) {
     ; __append(escapeFn(r.link))
     ; __append("</a> · ")
     ; __append(escapeFn(r.condition))
-    ; __append(". При переносе сверьте даты и доступность вручную.</p>\n")
+    ; __append(". При переносе сверьте даты и доступность вручную.</p></details>\n")
     ;  function hidden(){
     ; __append("<input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
@@ -5429,17 +5510,81 @@ function encode_char(c) {
     ; __append(escapeFn(r.rev))
     ; __append("\">")
     ;  }
-    ; __append("\n")
-    ;  if(r.body.trim()){
-    ; __append("<p><a href=\"/admin/articles/series/preview/")
-    ; __append(escapeFn(r.id))
-    ; __append("\">Прочитать и распечатать для проверки</a></p>")
+    ; __append("\n<div class=\"series-readers\">\n<div><strong>Версия ")
+    ; __append(escapeFn(r.version))
+    ; __append(" · ")
+    ; __append(escapeFn(r.read?'Вы прочитали':r.body.trim()?'Вы ещё не читали':'Без текста'))
+    ; __append("</strong>\n")
+    ;  if(r.editedAt){
+    ; __append("<p>Последняя правка · ")
+    ; __append(escapeFn(r.editor))
+    ; __append(" · ")
+    ; __append(escapeFn(stamp(r.editedAt)))
+    ; __append(" мск</p>")
     ;  }
+    ; __append("\n<p>")
+    ; __append(escapeFn(r.readers.length?'Прочитали · '+readers(r)+' мск':'Отметок о прочтении пока нет'))
+    ; __append("</p></div>\n")
+    ;  if(r.body.trim()&&!r.read){
+    ; __append("<form method=\"post\">")
+    ; hidden()
+    ; __append("\n<button name=\"action\" value=\"read\">Я прочитал</button><small>Без согласования</small></form>")
+    ; }
+    ; __append("\n</div>\n")
+    ; const start=visible.findIndex(v=>v.id===r.id)
+const nextUnread=visible.slice(start+1).concat(visible.slice(0,Math.max(start,0))).find(v=>v.id!==r.id&&!v.read&&v.body.trim())
+    ; __append("\n<p class=\"series-tools\">")
+    ;  if(r.body.trim()){
+    ; __append("<a href=\"/admin/articles/series/preview/")
+    ; __append(escapeFn(r.id))
+    ; __append("\">Прочитать и распечатать</a>")
+    ;  }
+    ; __append("\n")
+    ;  if(nextUnread){
+    ; __append("<a href=\"")
+    ; __append(escapeFn(link(nextUnread.id)))
+    ; __append("\">Следующий непрочитанный · ")
+    ; __append(escapeFn(nextUnread.id))
+    ; __append(" →</a>")
+    ; }
+    ; __append("</p>\n")
+    ;  if(history.length){
+    ; __append("<details class=\"series-history\"><summary>История правок · ")
+    ; __append(escapeFn(history.length))
+    ; __append("</summary>\n<p>Здесь сохранены прежние тексты, плановые даты и отметки о прочтении. Время московское.</p>\n")
+    ; for(const old of history){
+    ; __append("<details><summary>Версия ")
+    ; __append(escapeFn(old.version))
+    ; __append(" · ")
+    ; __append(escapeFn(old.editedAt?stamp(old.editedAt)+' · '+old.editor:'Дата правки неизвестна'))
+    ; __append(escapeFn(r.onlineVersion===old.version?' · На сайте':''))
+    ; __append("</summary>\n<p>Плановая дата · ")
+    ; __append(escapeFn(old.date.split('-').reverse().join('.')))
+    ; __append("</p>\n<p>")
+    ; __append(escapeFn(old.readers.length?'Прочитали · '+readers(old):'Отметок о прочтении нет'))
+    ; __append("</p>\n<div class=\"series-before\">")
+    ; __append(escapeFn(old.body||'В этой версии текста нет.'))
+    ; __append("</div>\n")
+    ;  if(edit&&(old.body!==r.body||old.date!==r.date)){
+    ; __append("\n<form method=\"post\">")
+    ; hidden()
+    ; __append("<input type=\"hidden\" name=\"version\" value=\"")
+    ; __append(escapeFn(old.version))
+    ; __append("\">\n<label><input required name=\"confirm\" type=\"checkbox\" value=\"yes\"> Вернуть текст и дату в новый черновик. Отметки останутся в истории. Публикация не изменится.</label>\n<button name=\"action\" value=\"restore\">Восстановить версию ")
+    ; __append(escapeFn(old.version))
+    ; __append("</button></form>\n")
+    ; }
+    ; __append("</details>")
+    ; }
+    ; __append("</details>")
+    ; }
     ; __append("\n")
     ;  if(r.online!=null){
     ; __append("\n<p class=\"series-notice\"><a href=\"/materials/?edition=")
     ; __append(escapeFn(r.id))
-    ; __append("\">Открыть опубликованный выпуск</a>\n")
+    ; __append("\">Открыть публикацию · версия ")
+    ; __append(escapeFn(r.onlineVersion))
+    ; __append("</a>\n")
     ; __append(escapeFn(current?'Эта версия уже опубликована.':'Для читателей пока доступна прежняя версия.'))
     ; __append(" Правки останутся в редакции до нового выпуска.</p>\n")
     ;  }
@@ -5449,14 +5594,14 @@ function encode_char(c) {
     ; __append(escapeFn(r.minutes?' без аудио':''))
     ; __append(".</label>")
     ;  }
-    ; __append("\n<form method=\"post\" class=\"series-editor\">")
+    ; __append("\n<form method=\"post\" class=\"series-editor\"><p role=\"status\" class=\"series-unsaved\" hidden>Есть несохранённые правки. Сохраните их перед другими действиями.</p>")
     ; hidden()
     ; __append("\n<label>Плановая дата по Москве <input type=\"date\" name=\"date\" required min=\"1901-01-01\" max=\"2099-12-31\" value=\"")
     ; __append(escapeFn(r.date))
     ; __append("\" ")
     ; __append(escapeFn(edit?'':'disabled'))
     ; __append("></label>\n<label>Текст · версия ")
-    ; __append(escapeFn(r.rev+1))
+    ; __append(escapeFn(r.version))
     ; __append("<textarea name=\"body\" rows=\"18\" maxlength=\"30000\" ")
     ; __append(escapeFn(edit?'':'readonly'))
     ; __append(">")
@@ -5538,23 +5683,8 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ; }else{
- const phases=[
-  ['ожидает','На согласовании',r=>r.body.trim()&&!r.reviewer],
-  ['согласовано','Согласовано',r=>r.reviewer],
-  ['опубликовано','Опубликовано',r=>r.online!=null],
-  ['правки','Правки после выпуска',r=>r.online!=null&&!published(r)],
-  ['пусто','Без текста',r=>!r.body.trim()],
-  ['текст','Проверить текст',r=>!r.checked],
-  ['согласование','Нужно согласование',r=>!r.reviewer],
-  ['запись','Нужна запись',r=>r.minutes&&!r.audio],
-  ['ракурс и подпись','Ракурс и подпись',r=>r.id==='L02'&&!r.image],
-  ['текст готов','Текст готов',r=>r.textReady],
-  ['готово','Все проверки пройдены',r=>!r.todo.length]]
- const filter=phases.find(([key])=>key===q.f)?.[2]
- const search=typeof q.find==='string'?q.find.trim().slice(0,120):''
- const visible=rows.filter(r=>(!q.s||q.s===r.id[0])&&(!filter||filter(r))&&(r.id+' '+r.title+' '+r.series).toLowerCase().includes(search.toLowerCase()))
 
-    ; __append("\n<h1>Календарь выпусков</h1>\n<p>Шесть серий на 90 дней. Они считаются отдельно от статей.</p>\n<details><summary>Отзывы взрослых за 28 и 90 дней</summary>\n<p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>\n")
+    ; __append("\n<h1>Календарь выпусков</h1>\n<p>Шесть серий на 90 дней. Выпуски считаются отдельно от статей.</p>\n<details><summary>Отзывы взрослых за 28 и 90 дней</summary>\n<p>Ответы сгруппированы по сериям. Число отметок не показывает, сколько человек участвовало.</p>\n")
     ;  if(!feedback.length){
     ; __append("<p>Отзывов пока нет.</p>")
     ;  }
@@ -5582,7 +5712,13 @@ function encode_char(c) {
     ; __append(escapeFn(rows.filter(r=>r.audio).length))
     ; __append(" из ")
     ; __append(escapeFn(rows.filter(r=>r.minutes).length))
-    ; __append("</p>\n<form class=\"series-filters\"><input type=\"search\" name=\"find\" aria-label=\"Заголовок или номер\" placeholder=\"Заголовок или номер\" maxlength=\"120\" value=\"")
+    ; __append("</p>\n<div class=\"series-tools\">\n<a href=\"?f=unread\">Я не читал · ")
+    ; __append(escapeFn(rows.filter(r=>r.body.trim()&&!r.read).length))
+    ; __append("</a>\n<a href=\"?f=read\">Я прочитал · ")
+    ; __append(escapeFn(rows.filter(r=>r.read).length))
+    ; __append("</a>\n<a href=\"?f=late\">Срок прошёл · ")
+    ; __append(escapeFn(rows.filter(r=>r.body.trim()&&!published(r)&&r.date<today).length))
+    ; __append("</a></div>\n<form class=\"series-filters\"><input type=\"search\" name=\"find\" aria-label=\"Номер, текст или читатель\" placeholder=\"Номер, текст или читатель\" maxlength=\"120\" value=\"")
     ; __append(escapeFn(search))
     ; __append("\"><select name=\"s\" aria-label=\"Серия\"><option value=\"\">Все серии</option>")
     ; for(const k of Object.keys(styles)){
@@ -5604,7 +5740,17 @@ function encode_char(c) {
     ; __append(escapeFn(label))
     ; __append("</option>")
     ; }
-    ; __append("</select><button>Показать</button> <a href=\"/admin/articles/series\">Сбросить</a></form>\n<p>В выборке ")
+    ; __append("</select>\n<select name=\"sort\" aria-label=\"Сортировка\">")
+    ; for(const [key,label] of Object.entries(orders)){
+    ; __append("<option value=\"")
+    ; __append(escapeFn(key))
+    ; __append("\" ")
+    ; __append(escapeFn(sort===key?'selected':''))
+    ; __append(">")
+    ; __append(escapeFn(label))
+    ; __append("</option>")
+    ; }
+    ; __append("</select>\n<button>Показать</button> <a href=\"/admin/articles/series\">Сбросить</a></form>\n<p>В выборке ")
     ; __append(escapeFn(visible.length))
     ; __append(" · план аудио ")
     ; __append(escapeFn(visible.reduce((a,r)=>a+r.minutes,0)))
@@ -5616,13 +5762,22 @@ function encode_char(c) {
     ; __append(escapeFn(r.series))
     ; __append(" · ")
     ; __append(escapeFn(r.id))
-    ; __append("</small><br><a href=\"?id=")
-    ; __append(escapeFn(r.id))
+    ; __append("</small><br><a href=\"")
+    ; __append(escapeFn(link(r.id)))
     ; __append("\">")
     ; __append(escapeFn(r.title))
-    ; __append("</a></div><small><b>")
+    ; __append("</a><br><small>Версия ")
+    ; __append(escapeFn(r.version))
+    ; __append(escapeFn(r.editedAt?' · '+stamp(r.editedAt)+' мск':''))
+    ; __append(escapeFn(r.readers.length?' · Прочитали · '+r.readers.map(v=>v.actor).join(', '):''))
+    ; __append("</small></div><small><b>")
     ; __append(escapeFn(published(r)?'Опубликовано':r.online!=null?'Правки после выпуска':!r.body.trim()?'Без текста':r.reviewer?'Согласовано':'На согласовании'))
     ; __append("</b>\n")
+    ; if(r.body.trim()){
+    ; __append("<br>")
+    ; __append(escapeFn(r.read?'Вы прочитали':'Вы ещё не читали'))
+    ; }
+    ; __append("\n")
     ; if(r.minutes&&!r.audio){
     ; __append("<br>Нужна запись · ")
     ; __append(escapeFn(r.minutes))
