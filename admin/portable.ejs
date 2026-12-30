@@ -1,0 +1,48 @@
+<%
+const p=portable
+const time=ts=>new Date(ts).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'})
+const command='/admin/backups/portable'
+%>
+<section id="portable" class="box backup-summary" aria-labelledby="portable-title">
+<div class="pc-line"><h2 id="portable-title">Полная копия редакции</h2>
+<span class="pc-mode"><%=p.enabled?'Каждые 24 часа':'Вручную'%></span></div>
+<p>Обе базы, замечания, поминовения и аудиозаписи. Каждую копию программа восстанавливает во временной папке и проверяет с вашим ключом.</p>
+<% if(p.notice){ %><p role="<%=p.notice.ok?'status':'alert'%>" class="<%=p.notice.ok?'pc-ok':'backup-warning'%>"><%=p.notice.text%></p><% } %>
+<% if(p.warning&&p.warning!==p.notice?.text){ %><p class="backup-warning" role="alert"><%=p.warning%></p><% } %>
+<% if(p.busy){ %><p>Идёт проверка. Обновите страницу через минуту.</p><% } %>
+<form method="post" action="<%=command%>" class="pc-actions">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<button name="action" value="create" <%=p.busy||p.broken?'disabled':''%>>Создать полную копию</button>
+<button class="pc-toggle" name="action" value="<%=p.enabled?'disable':'enable'%>" <%=p.busy||p.broken?'disabled':''%>><%=p.enabled?'Выключить ежедневные копии':'Включить ежедневные копии'%></button>
+</form>
+<p class="pc-hint">Ежедневные копии создаются, пока редакция открыта. Если срок прошёл, программа сделает одну копию при следующем запуске. Старые папки остаются на диске.</p>
+<% if(p.list.length){ %>
+<h3>Комплекты в папке KiM-Backups</h3>
+<%for(const row of p.list){const r=row.receipt,c=r?.counts%>
+<div data-portable-id="<%=row.name%>" class="pc-entry">
+<div class="pc-line"><div>
+<strong><%=row.failed?'Проверка не пройдена':r?'Копия от '+time(r.started)+' МСК':'Проверить с ключом редакции'%></strong>
+<small><%=row.name%></small></div>
+<form method="post" action="<%=command%>">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="name" value="<%=row.name%>">
+<button class="pc-toggle" name="action" value="verify" <%=p.busy||p.broken?'disabled':''%>>Проверить</button>
+</form></div>
+<%if(r&&!row.failed){%>
+<dl class="pc-stats">
+<%for(const [label,n,detail] of [['Статьи',c.articles,'Версий · '+c.articleVersions],['Выпуски',c.series,'Версий · '+c.seriesVersions],['Замечания',c.feedback,'Решений · '+c.decisions],['Записки',c.notes,'Поминовений · '+c.commemorations]]){%>
+<div><dt><%=label%></dt><dd><%=n%><small><%=detail%></small></dd></div>
+<%}%></dl>
+<small>Проверено <%=time(r.checked)%> МСК · Сборка <%=r.release.slice(0,7)%></small>
+<%}%>
+</div><%}%>
+<%if(p.list.length<p.total){%><small>Показаны последние шесть папок из <%=p.total%>. Для проверки более ранней копии откройте Verify-KiM.cmd.</small><%}%>
+<%}%>
+<%if(p.space){%><p class="pc-hint">Размер данных около <%=p.space.size%>. Свободно на диске с копиями <%=p.space.available%>.</p><%}%>
+<details><summary>Как перенести редакцию и проверить носитель</summary>
+<ol>
+<li>В Windows откройте <b>%USERPROFILE%\KiM-Backups</b>. Перенесите всю папку последней копии на защищённый носитель. Копия на одном диске с редакцией не защитит от его потери.</li>
+<li>Храните отдельно ключ <b>%LOCALAPPDATA%\KiM-Editor-200\local.key</b>. Без ключа открыть копию не получится.</li>
+<li>Откройте <b>Verify-KiM.cmd</b>. Укажите папку на носителе и файл ключа. Рабочие данные при проверке сохранятся.</li>
+<li>На новом компьютере до первого запуска откройте <b>Restore-KiM.cmd</b>. Для создания копии при закрытой редакции используйте <b>Backup-KiM.cmd</b>.</li>
+</ol></details>
+</section>

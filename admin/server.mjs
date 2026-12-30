@@ -28,6 +28,7 @@ import express from 'express'
 import {rateLimit} from 'express-rate-limit'
 import {decryptStored} from './backup-settings.mjs'
 import {localBackups} from './local-backups.mjs'
+import {portableCopies,mountPortable} from './portable-copies.mjs'
 import {PhotoError} from './photo-plan.mjs'
 import {photoUpload,photoPaths,preparePhotos} from './photos.mjs'
 import {DatabaseSync} from 'node:sqlite'
@@ -158,6 +159,7 @@ if(durable&&env.KIM_SAMPLE_NOTES==='1'&&!get('sample-notes-v1').initialized){
 if(durable)app.locals.sampleDay=get('sample-notes-v1').day||null
 const staff=team({app,admin,db,file:join(home,'subscriptions.sqlite'),mail,check,encrypt,decrypt,token,origin,hash,get,save})
 const local=localBackups({db,copies,key,record:staff.record,keepHourly:durable?24:undefined})
+const portable=workstation?portableCopies({home}):null
 let lastCPU=process.cpuUsage(),lastTime=performance.now(),lastNotice=0
 setInterval(()=>{
  const now=performance.now(),diff=process.cpuUsage(lastCPU)
@@ -204,6 +206,10 @@ admin.post('/notes/delivery',(req,res)=>{
  res.redirect(303,'/admin/notes')
 })
 admin.use(mailRouter)
+if(portable){
+ admin.get('/portable.css',(_req,res)=>res.sendFile(join(import.meta.dirname,'portable.css')))
+ mountPortable(admin,portable)
+}
 const testView=mailTest({admin,connections,get,save,encrypt,decrypt})
 admin.get('/',(req,res)=>res.redirect(staff.home(req.user)))
 admin.post('/exit',(req,res)=>{
@@ -255,7 +261,7 @@ function dashboard(req,res){
   if(bot.mailErrors)links.push({title:'Почтовые уведомления',ok:false,url:'/admin/routes',warning:'Проверить · '+bot.mailErrors})
   links.push({title:'MAX',ok:!offline&&bot.connected&&bot.bindings.some(b=>b.valid&&b.kinds.length)&&!bot.maxErrors,url:'/admin/routes#max',warning:offline?'Приостановлено':bot.maxErrors?'Ошибка доставки':bot.connected?'Проверить получателей':'Настроить'})
  }
- res.render('today',{...ctx,review:ctx.deskEnabled?queueFor(req.user):null,section:'today',day,now:today(),counts,links,backupWarning:ctx.primary?local.warning():'',
+ res.render('today',{...ctx,review:ctx.deskEnabled?queueFor(req.user):null,section:'today',day,now:today(),counts,links,backupWarning:ctx.primary?(local.warning()||portable?.warning()||''):'',
   inbox:ctx.names.questions?desk.overview(input):null})
 }
 admin.get('/notes/worship',(req,res)=>{
@@ -419,6 +425,10 @@ function panel(req,res,{section=req.params.section,preview=null,raw=''}={}){
  const service=section==='notes'&&staff.writable(req.user,'notes','worship')?
   services.view(req.query.day??previewDay??today(),req.query.from,req.query.to):null
  const snapshotInfo=section==='backups'?local.view(req.query.verify):{}
+ if(portable&&req.user.primary&&section==='backups'){
+  snapshotInfo.portable={...portable.view(),notice:req.user.portableResult}
+  delete req.user.portableResult
+ }
  res.render('panel',{...shell(req.user),formsEnabled,goals,reports:reports(),delivery:section==='notes'&&req.user.primary?mail.delivery():null,demoPayment:section==='bank'&&req.user.primary&&req.user.demoPayment?.until>Date.now()&&req.user.demoPayment.key===req.query.demo?req.user.demoPayment:null,payments:section==='bank'&&req.user.primary?payments.view():null,ownerView:req.user.primary,visits:section==='events'&&req.user.primary?visitRows(get('visit').rows||[]):null,alerts:section==='routes'&&req.user.primary?alerts.view():null,probe:section==='mailbox'?testView():null,testNotice:req.user.testNotice,mailNotice:req.user.mailNotice,connections:section==='mailbox'?connections.view():null,unreadCount:names.questions?desk.count():0,questions:section==='questions'?desk.view(req.query):null,report:section==='visibility'?{indexing:req.user.primary?policy.view():null,...search,webmasters:webmasters.view(search),showWeb:req.query.web==='1',ai:monitor.view(req.query),showAI:req.query.ai==='1',formats:formatStats.view(req.query.end||moscow()),showFormats:req.query.formats==='1',monthly:months.view(req.query),showMonth:!!req.query.month,preview,raw}:null,editor:section==='articles'?{...editorial.view(req.query,req.user.email),uploadDrafts:draftBatches.filter(canImportDrafts).map(b=>b.name)}:null,...staff.view(section,req.user),notes:section==='notes'?mail.inbox():[],ready:mail.ready,section,names,states,items,edit,form:!!edit||req.query.edit==='new',csrf:req.user.csrf,
  service,album:section==='events'&&(edit?.kind==='album'||req.query.kind==='album'),
  bank:{terminal:bank.terminal,configured:!!bank.secret,mode:bank.mode},metrics:get('metrics'),fund:get('fund'),...snapshotInfo,notice:req.user.notice})
@@ -543,4 +553,13 @@ app.use((err,req,res,next)=>{
 function auto(){setTimeout(auto,local.tick()).unref()}
 auto()
 export const server=app.listen(port,renderMode&&env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(origin+'/admin/'))
-export function editorialReady(){app.locals.editorialReady=true}
+export function editorialReady(){
+ if(app.locals.editorialReady)return
+ app.locals.editorialReady=true
+ if(portable){
+  void portable.tick()
+  const timer=setInterval(()=>void portable.tick(),60000)
+  timer.unref()
+  server.once('close',()=>clearInterval(timer))
+ }
+}

@@ -65,6 +65,18 @@ def close(p):
     p.close()
 
 
+def portable_copies(home):
+    return set((home / "KiM-Backups").glob("KiM-*"))
+
+
+def check_copy(folder):
+    assert folder.is_dir() and not folder.is_symlink()
+    assert not list(folder.rglob("*.key"))
+    assert (folder / "manifest.json").is_file()
+    for db in ["kim.sqlite", "subscriptions.sqlite"]:
+        assert (folder / db).is_file()
+
+
 def browser(home, browser, step):
     proc = run(home, step == 0)
     try:
@@ -321,7 +333,48 @@ def browser(home, browser, step):
         goto("/admin/visibility")
         assert w.locator('form[action="/admin/visibility/indexing"]').count() == 0
         goto("/admin/backups")
-        assert "Backup-KiM" in w.locator("body").inner_text()
+        portable = w.locator("#portable")
+        portable.locator("summary").click()
+        for command in ["Backup-KiM", "Verify-KiM", "Restore-KiM"]:
+            assert command in portable.inner_text()
+        portable.locator("summary").click()
+        cards = portable.locator("[data-portable-id]")
+
+        def action(name):
+            # Every action redirects back to the same URL. Wait for a new
+            # document even if the previous one already had the same fragment.
+            with w.expect_event(
+                "framenavigated", predicate=lambda f: f == w.main_frame, timeout=30000
+            ):
+                portable.locator(f'[name=action][value="{name}"]').click(timeout=30000)
+            w.wait_for_load_state("load")
+            assert w.url.split("#")[0] == url + "/admin/backups"
+            portable.wait_for()
+
+        if step == 0:
+            assert not portable_copies(home)
+            portable.locator("[value=enable]").wait_for()
+            action("create")
+            assert w.url.endswith("#portable")
+            cards.wait_for()
+            (created,) = portable_copies(home)
+            check_copy(created)
+            assert created.name in portable.inner_text()
+            assert str(home) not in portable.inner_text()
+            widths()
+            action("verify")
+            portable.locator("[role=status]").filter(has_text="Проверка пройдена").wait_for()
+            action("enable")
+            portable.locator("[value=disable]").wait_for()
+            assert portable_copies(home) == {created}
+        elif step == 1:
+            cards.wait_for()
+            assert len(portable_copies(home)) == 1
+            action("disable")
+            portable.locator("[value=enable]").wait_for()
+        elif step == 2:
+            portable.locator("[value=enable]").wait_for()
+            assert len(portable_copies(home)) == 1
         assert not errors, "Page execution error"
         assert w.request.get(url + "/sitemap.xml").status == 404
         assert "Disallow: /" in w.request.get(url + "/robots.txt").text()
@@ -353,11 +406,16 @@ with tempfile.TemporaryDirectory() as h, sync_playwright() as pw:
         )
         assert r.returncode == 0, (op, r.stderr.decode()[:105])
 
+    earlier = portable_copies(home)
     cli(home, "backup")
-    copy = next((home / "KiM-Backups").glob("KiM-*"))
+    (copy,) = portable_copies(home) - earlier
+    check_copy(copy)
     other = Path(h) / "Проверка переноса"
     other.mkdir()
-    cli(other, "restore", copy, home / ".kim-editor-200/local.key")
+    key = home / ".kim-editor-200/local.key"
+    cli(other, "verify", copy, key)
+    assert not (other / ".kim-editor-200").exists()
+    cli(other, "restore", copy, key)
     browser(other, b, 3)
     b.close()
 print("local UI ok")

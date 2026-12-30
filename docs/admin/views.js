@@ -1256,11 +1256,13 @@ function encode_char(c) {
     ;  }
     ; __append("\n")
     ;  }else{
-    ; __append("\n<form method=\"post\" action=\"")
+    ; __append("\n\n<form method=\"post\" action=\"")
     ; __append(escapeFn(url))
     ; __append("\" class=\"box backup-summary\"><input type=\"hidden\" name=\"csrf\" value=\"")
     ; __append(escapeFn(csrf))
-    ; __append("\">\n<h2>Последняя копия</h2>\n")
+    ; __append("\">\n<h2>")
+    ; __append(escapeFn(locals.portable?"Почасовая копия основной базы":"Последняя копия"))
+    ; __append("</h2>\n")
     ;  if(backupWarning){
     ; __append("<p role=\"alert\" class=\"backup-warning\">")
     ; __append(escapeFn(backupWarning))
@@ -1281,8 +1283,8 @@ function encode_char(c) {
     ; __append("</dd></div>\n<div><dt>Сколько ещё поместится</dt><dd>")
     ; __append(escapeFn(storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')))
     ; __append("</dd></div>\n</dl>\n<p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>\n")
-    ;  if(locals.workstation){
-    ; __append("<p>Для полной копии закройте редакцию и запустите <b>Backup-KiM.cmd</b>. Сохраните файл ключа отдельно.</p>")
+    ;  if(locals.workstation&&!locals.portable){
+    ; __append("<p>За полной копией обратитесь к владельцу редакции.</p>")
     ;  }
     ; __append("\n")
     ;  if(locals.durable){
