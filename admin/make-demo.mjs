@@ -13,6 +13,8 @@ const views=new Map()
 function compile(name){
  if(views.has(name))return
  let source=read(name+'.ejs').replace(/<script[^>]*><\/script>/g,'')
+ // A workstation backup cannot be created or checked from the static demo.
+ if(name==='panel')source=source.replace(/<% if\(locals\.portable\)\{ %>[\s\S]*?<% \} %>/g,'')
  if(name==='panel')source=source.replace('photo=i=>','photo=i=>i.image.startsWith("data:image/")?i.image:')
  if(name==='article-list')source=source.replace("<%- include('article-upload') %>",'')
  if(name==='rail')source=source.replace('Выйти','Сбросить демо')

@@ -3,6 +3,8 @@ import {spawn,spawnSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {existsSync,lstatSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {once} from 'node:events'
+import {DatabaseSync} from 'node:sqlite'
+import {inspectEditorial} from './editorial-integrity.mjs'
 import {inspectStore,markReady} from './render-store.mjs'
 import {localHome,readKey,reserve} from './workstation.mjs'
 import {dirname,join,resolve} from 'node:path'
@@ -27,6 +29,17 @@ async function newPassword(){
  }finally{rl.close()}
 }
 
+// Read before any importer can recreate a lost table or fill a missing record.
+function validateEdition(home,seal=false){
+ const db=new DatabaseSync(join(home,'kim.sqlite'),{readOnly:!seal})
+ try{
+  const marker=db.prepare("SELECT v FROM settings WHERE k='editorial-integrity-v1'").get()
+  if(marker&&JSON.parse(marker.v)?.done!==true)throw Error('Проверьте отметку версии редакции.')
+  inspectEditorial(db,{strict:!!marker||seal})
+  if(seal&&!marker)db.prepare("INSERT INTO settings(k,v) VALUES('editorial-integrity-v1',?)").run(JSON.stringify({done:true}))
+ }finally{db.close()}
+}
+
 async function start(){
  process.umask(0o077)
  const win=process.platform==='win32'
@@ -40,6 +53,7 @@ async function start(){
   if(!fresh&&(!lstatSync(home).isDirectory()||!existsSync(join(home,'kim.sqlite'))))throw Error('В папке редакции нет основной базы. Проверьте копию перед запуском.')
   key=fresh?randomBytes(32).toString('hex'):readKey(keyFile)
   const before=fresh?{}:inspectStore(home,Buffer.from(key,'hex'))
+  if(before.initialized)validateEdition(home)
   const stage=fresh?mkdtempSync(join(dirname(home),'.kim-new-')):home
   try{
    const result=spawnSync(process.execPath,[join(import.meta.dirname,'prepare-editorial.mjs')],{
@@ -68,6 +82,7 @@ async function start(){
   const store=inspectStore(home,Buffer.from(key,'hex'))
   if(!store.initialized)markReady(home)
   if(!inspectStore(home,Buffer.from(key,'hex')).initialized)throw Error('Редакция не готова.')
+  validateEdition(home,true)
   editorialReady()
  }catch(error){server.close();throw error}
  console.log('Откройте '+url+'\nОсновной администратор оставляет почту пустой. Для священника создайте запись в разделе «Пользователи».')

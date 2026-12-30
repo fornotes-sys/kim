@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=section==='notes'?'Записки и поминовения':names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"><link rel="stylesheet" href="/admin/studio.css?v=154"><% if(['merch','events','build'].includes(section)){ %><link rel="stylesheet" href="/admin/photos.css?v=1"><script defer src="/admin/photos.js?v=1"></script><% } %><% if(section==='notes'&&service){ %><script defer src="/admin/worship.js?v=154"></script><% } %><% if(section==='articles'){ %><script defer src="/admin/article-form.js?v=148"></script><% } %></head>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%=section==='notes'?'Записки и поминовения':names[section]%> · КиМ</title><link rel="stylesheet" href="/admin/panel.css?v=37"><link rel="stylesheet" href="/admin/studio.css?v=154"><% if(['merch','events','build'].includes(section)){ %><link rel="stylesheet" href="/admin/photos.css?v=1"><script defer src="/admin/photos.js?v=1"></script><% } %><% if(section==='notes'&&service){ %><script defer src="/admin/worship.js?v=154"></script><% } %><% if(section==='articles'){ %><script defer src="/admin/article-form.js?v=148"></script><% } %><% if(locals.portable){ %><link rel="stylesheet" href="/admin/portable.css"><% } %></head>
 <body class="studio<%=section==='notes'&&service?' worship':''%>"><% const s=section,url='/admin/'+s,content=['merch','events','build'].includes(s),r=edit||{},photo=i=>i.image.startsWith('/')?i.image.replace('/media/','/admin/image/'):'/'+i.image %>
 <%- include('rail') %>
 <% const gallery=s==='events', isAlbum=gallery&&typeof album!=='undefined'&&album, editing=content&&form %>
@@ -57,8 +57,9 @@
 <% if(bank.configured&&can("checkBank")){ %><form method="post" action="<%=url%>" class="box"><input type="hidden" name="csrf" value="<%=csrf%>"><label>Идентификатор платежа · PaymentId<input name="payment" inputmode="numeric" required></label><button name="action" value="check">Запросить статус</button></form><% } %><% if(bank.configured&&write){ %>
 <details class="box"><summary>Отключить терминал</summary><form method="post" action="<%=url%>"><input type="hidden" name="csrf" value="<%=csrf%>"><p>Сохранённые ранее резервные копии останутся без изменений.</p><button name="action" value="clear">Удалить настройки терминала</button></form></details><% } %>
 <% }else{ %>
+<% if(locals.portable){ %><%-include('portable')%><% } %>
 <form method="post" action="<%=url%>" class="box backup-summary"><input type="hidden" name="csrf" value="<%=csrf%>">
-<h2>Последняя копия</h2>
+<h2><%=locals.portable?"Почасовая копия основной базы":"Последняя копия"%></h2>
 <% if(backupWarning){ %><p role="alert" class="backup-warning"><%=backupWarning%></p><% } %>
 <% if(backups.length){ %><p><%=backups[0].time%> по Москве · <%=backups[0].health%></p><% } %>
 <dl class="backup-figures">
@@ -67,7 +68,7 @@
 <div><dt>Сколько ещё поместится</dt><dd><%=storage.count===null?'Нет данных':storage.count.toLocaleString('ru-RU')%></dd></div>
 </dl>
 <p>Расчёт учитывает нынешний размер базы. После загрузки новых фотографий копии займут больше места.</p>
-<% if(locals.workstation){ %><p>Для полной копии закройте редакцию и запустите <b>Backup-KiM.cmd</b>. Сохраните файл ключа отдельно.</p><% } %>
+<% if(locals.workstation&&!locals.portable){ %><p>За полной копией обратитесь к владельцу редакции.</p><% } %>
 <% if(locals.durable){ %><p>Сервер сохраняет 24 последние проверенные почасовые копии. Ручные копии остаются на том же диске. Для защиты от потери диска храните резервный комплект отдельно.</p><% } %>
 <p>Каждый час сохраняются материалы, фотографии и настройки на этом сервере. Для полного восстановления отдельно нужны реестр подписок, озвучка, файлы сайта и ключи.</p>
 <% if(write){ %><button>Создать и проверить копию</button><% } %></form>

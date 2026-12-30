@@ -33,11 +33,11 @@ if not exist "admin\start-local.mjs" goto extract
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)" >nul 2>nul
 if errorlevel 1 goto missing
 cd admin
-if exist node_modules\.kim-160 goto ready
+if exist node_modules\.kim-161 goto ready
 echo При первом запуске нужен интернет для загрузки компонентов.
 call npm ci --no-audit --no-fund --omit=dev --ignore-scripts
 if errorlevel 1 goto fail
-echo ok>node_modules\.kim-160
+echo ok>node_modules\.kim-161
 :ready
 set "KIM_DRAFTS_DIR="
 node COMMAND
@@ -189,6 +189,7 @@ exit /b 1
         for verb, command in [
             ("Start", "start-local.mjs"),
             ("Backup", "workstation.mjs backup"),
+            ("Verify", "workstation.mjs verify"),
             ("Restore", "workstation.mjs restore"),
         ]:
             add(
