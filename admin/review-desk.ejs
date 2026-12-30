@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Что проверить · КиМ</title>
-<link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"></head>
+<link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css"><%if(locals.proof){%><link rel="stylesheet" href="/admin/articles/proof/style.css"><%}%></head>
 <body class="studio series-page"><%- include("rail") %>
 <%const {totals,filter,filters,types,type,rows,link,today,end,page,pages}=desk
 const date=d=>d.split('-').reverse().join('.')
@@ -19,6 +19,22 @@ const active=(current,v)=>current===v?'page':'false'%>
 <% if(filter==='week'){ %><p>С <%=date(today)%> по <%=date(end)%> включительно.</p><% } %>
 <% if(filter==='all'){ %><p>Сначала материалы с прошедшим сроком, затем на сегодня, правки после выпуска и задания на неделю.</p><% } %>
 <% if(filter==='update'){ %><p>Статьи со сроком дополнения или датой следующей проверки.</p><% } %>
+<%if(locals.proof){%>
+<div class="proof-tools">
+<%if(proof.count){%><details><summary>Вычитка</summary>
+<form method="post" action="/admin/articles/proof/download">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="filter" value="<%=filter%>"><input type="hidden" name="type" value="<%=type%>">
+<input type="hidden" name="scope" value="<%=proof.manifest%>">
+<label>Что передать на вычитку
+<select name="pick"><option value="all">Весь отбор · <%=proof.count%> со всех страниц</option>
+<optgroup label="Один текст с этой страницы"><%for(const r of proof.choices){%><option value="<%=r.value%>"><%=r.label%></option><%}%></optgroup>
+</select></label>
+<p>Файл откроется в браузере без интернета и пароля. В нём будут черновики. Храните его в закрытой папке.</p>
+<button>Скачать HTML для вычитки</button>
+</form>
+</details><%}%>
+<a href="/admin/articles/proof">Замечания<%if(proof.remaining){%> · <%=proof.remaining%><%}%></a>
+</div><%}%>
 <% if(!rows.length){%><p class="series-local">По этому отбору материалов нет. <a href="/admin/articles/desk">Показать оба списка</a></p><%}%>
 <div class="review-rows">
 <% for(const r of rows){%>

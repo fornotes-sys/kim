@@ -7,6 +7,7 @@ import {mailTest} from './mail-test.mjs'
 import {questionDesk} from './questions.mjs'
 import {series} from './series.mjs'
 import {reviewDesk} from './review-desk.mjs'
+import {proofDesk} from './proof.mjs'
 import {audioLibrary} from './narration.mjs'
 import {visibility,visibilityPath} from './visibility.mjs'
 import {registerMonitor} from './ai-routes.mjs'
@@ -272,13 +273,15 @@ admin.post('/notes/worship',(req,res)=>{
 })
 const editions=series({shell,app,admin,staff,db,mail,origin,maintenance:offline,workstation,transaction})
 const editorial=articles(db,check)
+const proofs=workstation?proofDesk({admin,staff,db,editorial,editions,shell}):null
 function queueFor(user,query){
  return reviewDesk(editorial.progress(user.email),editions.queue(user.email),query)
 }
 admin.get('/articles/desk',(req,res)=>{
  const ctx=shell(req.user)
  if(!ctx.deskEnabled)return res.sendStatus(403)
- res.render('review-desk',{...ctx,section:'articles',desk:queueFor(req.user,req.query)})
+ const desk=queueFor(req.user,req.query)
+ res.render('review-desk',{...ctx,section:'articles',desk,proof:proofs?.summary(req.user,desk)})
 })
 // Keep the private packet outside both the public checkout and the web root.
 const canImportDrafts=batch=>!maintenance&&!get(batch.receipt).done

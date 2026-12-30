@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Замечания · КиМ</title>
+<link rel="stylesheet" href="/admin/series.css"><link rel="stylesheet" href="/admin/studio.css">
+<link rel="stylesheet" href="/admin/articles/proof/style.css"></head>
+<body class="studio series-page"><%- include("rail") %>
+<%const labels={pending:'На рассмотрении',stale:'К прежней версии',accepted:'В черновике',dismissed:'Отклонено',reviewed:'Рассмотрено'}
+const clock=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'})
+const base='/admin/articles/proof'
+const link=p=>base+'?closed='+(closed?'1':'0')+'&page='+p%>
+<main class="review-desk proof-inbox">
+<nav class="series-tools"><a href="/admin/articles/desk">← Что проверить</a><a href="/admin/articles">Статьи</a><a href="/admin/articles/series">Календарь выпусков</a></nav>
+<h1>Замечания</h1>
+<%if(notice){%><p class="series-local" role="status"><%=notice%></p><%}%>
+<%if(selected){const r=selected%>
+<a href="<%=link(page)%>">← К списку замечаний</a>
+<h2><%=r.id%> · <%=r.item?.title||'Материал недоступен'%></h2>
+<p><%=labels[r.state]%> · Версия <%=r.version%> · <a href="<%=r.link%>">Открыть в редакции</a></p>
+<small>Загрузка · <%=r.importedBy%> · <%=clock(r.importedAt)%> МСК</small>
+<%if(r.decidedAt){%><small>Решение · <%=r.decidedBy%> · <%=clock(r.decidedAt)%> МСК</small><%}%>
+<%if(r.note){%><section class="proof-note"><h3>Замечание из файла</h3><div class="proof-copy"><%=r.note%></div></section><%}%>
+<%if(r.state==='stale'){%><p class="series-local">После выгрузки материал изменился или больше недоступен. Сверьте замечания вручную. Заменить текст из этого файла нельзя.</p><%}%>
+<%if(r.body&&r.item&&!closed){const parts=changes(r.item.body,r.body)%>
+<p>Выделено от первого до последнего различия.</p>
+<div class="proof-compare"><%for(const [i,title] of ['Сейчас в редакции','Предложенный вариант'].entries()){const [before,change,after]=parts[i]%>
+<section><h3><%=title%></h3><div class="proof-copy"><%=before%><mark><%=change%></mark><%=after%></div></section>
+<%}%></div>
+<%}else if(r.body){%><section class="proof-note"><h3>Предложенный вариант</h3><div class="proof-copy"><%=r.body%></div></section><%}%>
+<%if(!closed){%>
+<form method="post" action="<%=base%>/decide" class="proof-decision">
+<input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="key" value="<%=r.key%>">
+<%if(r.state==='pending'&&r.body){%>
+<label><input name="confirm" type="checkbox" value="yes" required> Я сравнил варианты и хочу сохранить предложенный текст. Новую версию нужно согласовать заново. На сайте ничего не изменится.</label>
+<button name="decision" value="accept">Сохранить новый черновик</button>
+<%}else if(r.state==='pending'){%><button name="decision" value="review">Отметить рассмотренным</button><%}%>
+<button class="proof-secondary" name="decision" value="dismiss" formnovalidate>Отклонить</button>
+</form>
+<%}%>
+<%}else{%>
+<form method="post" action="<%=base%>/import" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="<%=csrf%>">
+<label>Выберите JSON с замечаниями, сохранённый при вычитке
+<input type="file" name="feedback" accept=".json,application/json" required></label>
+<button>Загрузить замечания</button>
+<small>До 24 МБ. Загрузка не меняет тексты, согласования и отметки о прочтении. Автор файла не подтверждён.</small>
+</form>
+<nav class="review-kinds"><a href="<%=base%>" aria-current="<%=closed?'false':'page'%>">Разобрать · <%=pending%></a>
+<a href="<%=base%>?closed=1" aria-current="<%=closed?'page':'false'%>">Решения · <%=done%></a></nav>
+<%if(!rows.length){%><p class="series-local"><%=closed?'Пока нет решений.':'Здесь появятся замечания из файла. Передать материалы на вычитку можно в разделе «Что проверить».'%></p><%}%>
+<%for(const r of rows){%><article class="review-item" data-state="<%=r.state%>">
+<div><small><%=r.kind==='article'?'Статья':'Выпуск'%> · <%=r.id%> · версия <%=r.version%></small><a href="<%=link(page)%>&amp;key=<%=r.key%>"><%=r.item?.title||'Материал недоступен'%></a></div>
+<div><%=r.hasBody?'Вариант текста':'Замечание'%><small><%=clock(r.importedAt)%> МСК</small></div>
+<b><%=labels[r.state]%></b></article><%}%>
+<%if(pages>1){%><nav class="series-tools review-pages">
+<%if(page>1){%><a href="<%=link(page-1)%>">← Назад</a><%}%><span>Страница <%=page%> из <%=pages%></span>
+<%if(page<pages){%><a href="<%=link(page+1)%>">Дальше →</a><%}%></nav><%}%>
+<%}%>
+</main></body></html>

@@ -5,8 +5,8 @@ const read=name=>readFileSync(new URL('../project/adults-90/'+name,import.meta.u
 const month=JSON.parse(read('month.json'))
 export const styles=month.styles
 export const plan=read('releases.tsv').trim().split(/\r?\n/).slice(1).map(line=>{
- const [id,,date,,series,title,format,brief,,reading,link,condition,reviewers,,minutes]=line.split('\t')
- return {id,date:date.split('.').reverse().join('-'),series,title,format,brief,reading,link,condition,reviewers,minutes:+minutes}
+ const [id,,date,,series,title,format,brief,related,reading,link,condition,reviewers,,minutes]=line.split('\t')
+ return {id,date:date.split('.').reverse().join('-'),series,title,format,brief,related,reading,link,condition,reviewers,minutes:+minutes}
 })
 const missing=plan.filter(p=>!month.drafts[p.id]?.trim())
 export const packetName='KiM-Series-158.json'

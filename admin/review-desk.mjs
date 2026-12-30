@@ -57,5 +57,5 @@ export function reviewDesk(articles,series,query={},now=Date.now()){
   if(p!==1)q.set('page',p)
   return root+(q.size?'?'+q:'')
  }
- return {filters,filter,types,type,totals,today,end,pages,page,link,rows:filtered.slice((page-1)*25,page*25)}
+ return {filters,filter,types,type,totals,today,end,pages,page,link,selection:filtered.map(({type,id})=>({type,id})),rows:filtered.slice((page-1)*25,page*25)}
 }

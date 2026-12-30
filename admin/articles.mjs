@@ -100,6 +100,19 @@ export function articles(db,check){
   const overview=release.overview()
   return articleQueue(tasks.decorate(all().map(a=>({...a,...overview(a.id)}))),{},actor,moscow(),topicsFor).rows
  }
+ // The decision and its draft share a transaction. No fields except the text come from the file.
+ function applyProof(id,version,body,actor){
+  check(db.isTransaction&&typeof id==='string'&&typeof actor==='string'&&actor.trim())
+  const v=history(id)[0]
+  check(v&&v.rev===version&&v.stage!=='archive'&&!release.status(id).scheduled,'Проверьте версию статьи и отложенный выпуск.')
+  check(typeof body==='string'&&body.length<=30000&&body.isWellFormed()&&!body.includes('\0'))
+  const clean=s=>s.replace(/\r\n?/g,'\n').trim()
+  const text=clean(body)
+  check(text&&text!==clean(v.doc.body),'Текст пуст или совпадает с текущей версией.')
+  add({...resetChecks(v.doc),body:text},version+1,'draft',actor,'Правка после вычитки версии '+version)
+  tasks.edited(id,version+1)
+  return id
+ }
  function view(query,actor=''){
   const {id,version,q='',status=''}=query
   for(const key of ['q','status','topic','sort','filter','page'])check(query[key]===undefined||typeof query[key]==='string'&&query[key].length<=200)
@@ -252,5 +265,5 @@ export function articles(db,check){
   }
   return doc.id
  }
- return {progress,importBatch,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
+ return {progress,proofBrief:brief,applyProof,importBatch,requestTopic:shelf.request,groups:list=>groups(cycles,list),reserve:day=>preparation(release.overview(),day).reserve,view,change,live:release.live,render:text=>md.render(text)}
 }

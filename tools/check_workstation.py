@@ -1,6 +1,7 @@
 """Isolated browser check for a trusted, unpacked KiM desktop build on Linux."""
 
 import argparse
+import json
 import os
 import secrets
 import subprocess
@@ -89,6 +90,7 @@ def browser(home, browser, step):
             )
 
         def widths():
+            w.wait_for_load_state("load")
             for width in [320, 390, 768, 1440]:
                 w.set_viewport_size({"width": width, "height": 920})
                 w.wait_for_timeout(90)
@@ -114,6 +116,98 @@ def browser(home, browser, step):
         w.wait_for_load_state("networkidle")
         widths()
         assert w.locator("article.review-item").count() == 25
+        if step == 0:
+            w.click(".proof-tools summary")
+            widths()
+            with w.expect_download() as download:
+                w.click(".proof-tools button", no_wait_after=True)
+            assert download.value.suggested_filename == "KiM-Review-252.html"
+            manuscript = home / "Review.html"
+            download.value.save_as(manuscript)
+            reader = browser.new_page(viewport={"width": 1440, "height": 940})
+            reader.set_default_timeout(10000)
+            requests = []
+            reader.on("pageerror", lambda e: errors.append(str(e)[:75]))
+            reader.on("request", lambda r: requests.append(r.url.split(":")[0]))
+            reader.on("dialog", lambda dialog: dialog.accept())
+            reader.goto(manuscript.as_uri())
+            assert reader.locator("#list button").count() == 252
+            assert reader.locator("#save").is_disabled()
+            for width in [320, 390, 768, 1440]:
+                reader.set_viewport_size({"width": width, "height": 920})
+                assert reader.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            reader.select_option("#kind", "article")
+            assert reader.locator("#list button").count() == 200
+            reader.click('#list button[data-id="102"]')
+            message = "Замечание к статье <i>без разметки</i>"
+            reader.fill("#note", message)
+            reader.select_option("#kind", "series")
+            assert reader.locator("#list button").count() == 52
+            reader.click('#list button[data-id="V06"]')
+            reader.click("#amend summary")
+            text = reader.locator("#body").input_value()
+            correction = "Предложение после вычитки."
+            reader.fill("#body", text + "\n\n" + correction)
+            with reader.expect_download() as returned:
+                reader.click("#save", no_wait_after=True)
+            feedback = home / "Feedback.json"
+            returned.value.save_as(feedback)
+            assert len(json.loads(feedback.read_text())["items"]) == 2
+            reader.reload()
+            reader.set_input_files("#resume", feedback)
+            reader.wait_for_selector("#only:checked")
+            assert reader.locator("#list button").count() == 2
+            reader.click('#list button[data-id="102"]')
+            assert reader.locator("#note").input_value() == message
+            reader.click('#list button[data-id="V06"]')
+            assert correction in reader.locator("#body").input_value()
+            assert not {"https", "http"}.intersection(requests)
+            reader.close()
+            w.click('.proof-tools a')
+            w.wait_for_selector('input[name="feedback"]')
+            widths()
+
+            def receive(path):
+                w.set_input_files('input[name="feedback"]', path)
+                w.click('form[action$="/import"] button')
+                w.wait_for_load_state("networkidle")
+                return w.locator("main [role=status]").inner_text()
+
+            assert "Добавлено — 2" in receive(feedback)
+            assert "Повторов — 2" in receive(feedback)
+            assert w.locator("[data-state=pending]").count() == 2
+            w.locator('article').filter(has_text="102").locator("a").click()
+            assert w.locator(".proof-copy").inner_text() == message
+            assert not w.locator(".proof-copy i, [value=accept]").count()
+            w.click('button[value="review"]')
+            w.wait_for_load_state("networkidle")
+            w.click('article[data-state=pending] a')
+            w.wait_for_selector(".proof-compare")
+            widths()
+            assert w.locator(".proof-compare mark").last.inner_text().strip() == correction
+            w.check(".proof-decision [name=confirm]")
+            w.click('button[value="accept"]')
+            w.wait_for_selector("main [role=status]")
+            w.wait_for_load_state("networkidle")
+            assert "Сохранён новый черновик" in w.locator("main [role=status]").inner_text()
+            previous = json.loads(feedback.read_text())
+            previous["items"][1]["note"] = "К прежней версии"
+            feedback.write_text(json.dumps(previous, ensure_ascii=False))
+            assert "к прежним версиям — 1" in receive(feedback)
+            w.click("article[data-state=stale] a")
+            assert not w.locator("[value=accept]").count()
+            w.click("[value=dismiss]")
+            w.wait_for_load_state("networkidle")
+            assert not w.locator("article[data-state]").count()
+            goto("/admin/articles/desk")
+        else:
+            goto("/admin/articles/proof?closed=1")
+            assert w.locator("article[data-state]").count() == 3
+            assert w.locator("article[data-state=accepted]").count() == 1
+            goto("/admin/articles/series?id=V06")
+            assert "Предложение после вычитки." in w.locator(".series-editor textarea").input_value()
+            assert w.request.get(url + "/materials/?edition=V06").status == 404
+            goto("/admin/articles/desk")
         w.click('.review-kinds a[href$="type=series"]')
         w.click('.review-filters a[href$="filter=unread"]')
         w.wait_for_load_state("networkidle")
@@ -223,7 +317,7 @@ def browser(home, browser, step):
             target.locator("summary").first.click()
             target.locator('button[value="done"]').click()
             w.wait_for_load_state("networkidle")
-        assert "осталось 36" in target.locator(".nd-status").text_content()
+        target.locator(".nd-status").filter(has_text="осталось 36").wait_for(state="attached")
         goto("/admin/visibility")
         assert w.locator('form[action="/admin/visibility/indexing"]').count() == 0
         goto("/admin/backups")
